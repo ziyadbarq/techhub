@@ -217,6 +217,22 @@ export class Person {
     this.props.updatedAt = new Date();
   }
 
+  /**
+   * Link this person to their Microsoft Entra ID account — for a person who
+   * existed before the directory sync (imported or entered by hand). The ID
+   * is immutable: a person already linked to a different one is refused.
+   */
+  linkToEntra(azureAdId: string): void {
+    if (!azureAdId.trim()) {
+      throw new Error("Entra ID cannot be empty");
+    }
+    if (this.props.azureAdId && this.props.azureAdId !== azureAdId) {
+      throw new Error("Person is already linked to a different Entra ID");
+    }
+    this.props.azureAdId = azureAdId;
+    this.props.updatedAt = new Date();
+  }
+
   exclude(): void {
     this.props.isExcluded = true;
     this.props.updatedAt = new Date();

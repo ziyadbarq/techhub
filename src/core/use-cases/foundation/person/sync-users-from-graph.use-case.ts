@@ -338,9 +338,30 @@ export class SyncUsersFromGraphUseCase {
           );
 
           // Find existing person by azureAdId (NOT by email!)
-          const existingPerson = await this.personRepository.findByAzureAdId(
+          let existingPerson = await this.personRepository.findByAzureAdId(
             personData.azureAdId,
           );
+
+          // A person who existed before the sync (imported or entered by
+          // hand) has no azureAdId yet: adopt them by email instead of
+          // creating a duplicate the unique email would refuse. Never one
+          // already linked to another Entra account.
+          if (!existingPerson && personData.email) {
+            const byEmail =
+              (await this.personRepository.findByEmail(personData.email)) ??
+              (await this.personRepository.findByEmail(
+                personData.email.toLowerCase(),
+              ));
+            if (byEmail && !byEmail.azureAdId) {
+              if (!options?.dryRun) byEmail.linkToEntra(personData.azureAdId);
+              existingPerson = byEmail;
+              result.linked = (result.linked ?? 0) + 1;
+              this.logger.info("Linked existing person to Entra by email", {
+                personId: byEmail.id,
+                azureAdId: personData.azureAdId,
+              });
+            }
+          }
 
           if (existingPerson) {
             // Update existing person (including email, org unit, location which may change)

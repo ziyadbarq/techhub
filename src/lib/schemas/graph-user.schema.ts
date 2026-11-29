@@ -142,6 +142,11 @@ export interface SyncResult {
   deactivated: number;
   /** Users auto-excluded due to missing department (service accounts) */
   excluded: number;
+  /**
+   * Existing persons (imported or entered by hand, no Entra ID yet) linked
+   * to their Entra account by email. Also counted in `updated`.
+   */
+  linked?: number;
   errors: Array<{
     azureAdId: string;
     email?: string;
