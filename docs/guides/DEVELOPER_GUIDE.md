@@ -172,12 +172,14 @@ If validation fails, the user is redirected to `/auth/blocked` with an appropria
 
 **Email/password login** still allows Person auto-creation for initial admin setup (bootstrapping).
 
-**Implementation**: See `src/lib/auth/better-auth.ts` - `validatePersonForSSO()` function and `after` hook.
+**Implementation**: See `src/infrastructure/services/auth/better-auth.ts` - `validatePersonForSSO()` function and `after` hook.
 
 **Workflow for new employees:**
 1. Run MS Graph user sync to populate Person records
 2. Employees can then sign in via Microsoft OAuth
 3. Person record is automatically linked to User on first login
+
+**Every Microsoft sign-in** (`sso-user-defaults.ts`) marks the email verified — Microsoft just authenticated it — and gives a user with no role the **Viewer** role (the employee baseline). A user who already has any role keeps exactly what an administrator gave them. This also covers accounts created before the first sign-in (by an admin, the access-service picker or the forms script), which start unverified. The migration `backfill_sso_users_viewer_and_verified` applied the same to users who had signed in before.
 
 **ENCRYPTION_KEY Requirement:**
 

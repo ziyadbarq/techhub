@@ -1,4 +1,5 @@
 import type { IEmailService } from "@/core/services/email.service.interface";
+import { ensureSsoUserDefaults } from "./sso-user-defaults";
 import type { ILoggerService } from "@/core/services/logger.service.interface";
 import type { IIdGenerator } from "@/core/services/id-generator.service.interface";
 import { getContainer } from "@/di/container";
@@ -1099,6 +1100,32 @@ const createAuth = () =>
             userId: user.id,
             personId: linkResult.personId,
           });
+        }
+
+        // Every Microsoft sign-in: the email is verified (Microsoft just
+        // authenticated it) and the user has at least the Viewer role. An
+        // account created before the first sign-in (by an admin, the
+        // access-service picker or the forms script) needs both.
+        if (isOAuthCallback) {
+          try {
+            const defaults = await ensureSsoUserDefaults(
+              getPrismaWithEncryption(),
+              user.id,
+              () => getIdGenerator().generateId(),
+            );
+            if (defaults.verifiedEmail || defaults.grantedViewer) {
+              getLogger().info("SSO user defaults applied", {
+                userId: user.id,
+                ...defaults,
+              });
+            }
+          } catch (error) {
+            getLogger().error(
+              "Failed to apply SSO user defaults",
+              error instanceof Error ? error : new Error(String(error)),
+              { userId: user.id },
+            );
+          }
         }
 
         // Mark only the newly established Microsoft OAuth session. The account

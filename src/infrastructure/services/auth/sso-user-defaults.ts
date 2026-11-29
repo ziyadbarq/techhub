@@ -1,0 +1,70 @@
+/**
+ * What every Microsoft sign-in guarantees about the user, whichever way their
+ * account came to exist (first sign-in, or created earlier by an admin, the
+ * access-service picker or the forms script):
+ *
+ * - Their email is verified: Microsoft just authenticated it. An account
+ *   created ahead of sign-in starts unverified, and linking Microsoft to it
+ *   doesn't update the flag on its own.
+ * - They have at least the Viewer role (the employee baseline). Someone with
+ *   any role already keeps exactly what an administrator gave them.
+ *
+ * Idempotent: safe on every sign-in, and when two run at once.
+ */
+
+export const DEFAULT_SSO_ROLE = "viewer";
+
+export interface SsoDefaultsResult {
+  verifiedEmail: boolean;
+  grantedViewer: boolean;
+}
+
+interface Db {
+  user: {
+    updateMany(args: {
+      where: { id: string; emailVerified: null };
+      data: { emailVerified: Date };
+    }): Promise<{ count: number }>;
+  };
+  userRole: {
+    count(args: { where: { userId: string } }): Promise<number>;
+    createMany(args: {
+      data: Array<{ id: string; userId: string; roleId: string }>;
+      skipDuplicates: boolean;
+    }): Promise<{ count: number }>;
+  };
+  role: {
+    findUnique(args: {
+      where: { name: string };
+      select: { id: true };
+    }): Promise<{ id: string } | null>;
+  };
+}
+
+export async function ensureSsoUserDefaults(
+  db: Db,
+  userId: string,
+  newId: () => string,
+): Promise<SsoDefaultsResult> {
+  const verified = await db.user.updateMany({
+    where: { id: userId, emailVerified: null },
+    data: { emailVerified: new Date() },
+  });
+
+  let grantedViewer = false;
+  if ((await db.userRole.count({ where: { userId } })) === 0) {
+    const viewer = await db.role.findUnique({
+      where: { name: DEFAULT_SSO_ROLE },
+      select: { id: true },
+    });
+    if (viewer) {
+      const created = await db.userRole.createMany({
+        data: [{ id: newId(), userId, roleId: viewer.id }],
+        skipDuplicates: true,
+      });
+      grantedViewer = created.count > 0;
+    }
+  }
+
+  return { verifiedEmail: verified.count > 0, grantedViewer };
+}
