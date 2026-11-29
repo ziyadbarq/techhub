@@ -1,4 +1,6 @@
+import { format } from "date-fns";
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { notFound, redirect } from "next/navigation";
 
 import { Badge, Card, LinkButton } from "@/components/design";
@@ -17,6 +19,7 @@ import {
   type StepPeople,
   type StepPeopleContext,
 } from "@/lib/workflows/step-people";
+import { stepName } from "@/lib/workflows/builder/graph";
 import { canSeeRequest, getFormAccess } from "@/lib/workflows/request-access";
 import { PERMISSIONS } from "@/core/domain/value-objects/permission-key";
 import { hasPermission } from "@/lib/permissions/server";
@@ -258,216 +261,370 @@ export default async function RequestDetailPage({
     }),
   );
 
+  // ---- What the page shows ------------------------------------------------
+
+  const isTerminal = req.status === "CLOSED" || req.status === "CANCELLED";
+  // The person who can move the request now gets the action first, at the
+  // top of the page; everyone else finds hold / cancel in the side panel.
+  const yourTurn =
+    (!!activeStep &&
+      (isAssignee || formAccess.canActOnAnyStep) &&
+      req.status !== "ON_HOLD" &&
+      !isTerminal) ||
+    (req.status === "DRAFT" && isRequester);
+  const graphSteps = (
+    (
+      req.workflowVersion.graphJson as {
+        steps?: Array<{ key: string; name?: string; position: number }>;
+      } | null
+    )?.steps ?? []
+  ).sort((a, b) => a.position - b.position);
+  const activeIndex = activeStep
+    ? graphSteps.findIndex((g) => g.key === activeStep.stepKey)
+    : -1;
+  const activeName = activeStep
+    ? stepName({
+        key: activeStep.stepKey,
+        name: graphSteps.find((g) => g.key === activeStep.stepKey)?.name,
+      })
+    : null;
+  // Answers, without the requester's own details (shown on their card).
+  const answers = visibleFields
+    .filter((f) => f.type !== "SYSTEM_FIELD")
+    .sort((a, b) => a.position - b.position)
+    .map((f) => {
+      const value = fieldValues[f.key];
+      const isAccessServiceLookup =
+        f.type === "LOOKUP" &&
+        (f.config?.dataSource as string | undefined) === "ACCESS_SERVICES";
+      const serviceName = isAccessServiceLookup
+        ? (serviceNameByFieldKey.get(f.key) ?? null)
+        : null;
+      const linkInfo =
+        f.type === "REQUEST_LINK" && typeof value === "string"
+          ? linkRefById.get(value)
+          : undefined;
+      const people =
+        f.type === "USER_PICKER" && typeof value === "string"
+          ? [userNameById.get(value) ?? value]
+          : f.type === "MULTI_USER_PICKER" && Array.isArray(value)
+            ? value.map((id) =>
+                typeof id === "string" ? (userNameById.get(id) ?? id) : "",
+              )
+            : null;
+      const empty =
+        !serviceName && (isBlank(value) || (people !== null && !people.length));
+      const wide =
+        f.type === "LONG_TEXT" ||
+        f.type === "FILE" ||
+        f.type === "REPEATER" ||
+        (typeof value === "string" && value.length > 60);
+      let node: ReactNode;
+      if (serviceName) node = serviceName;
+      else if (people) node = people.filter(Boolean).join(", ");
+      else if (f.type === "FILE") node = <FileList value={value} />;
+      else if (linkInfo)
+        node = (
+          <span className="inline-flex flex-wrap items-center gap-2">
+            <span className="text-charcoal font-mono">{linkInfo.ref}</span>
+            {linkInfo.title ? (
+              <Badge tone="yellow">{linkInfo.title}</Badge>
+            ) : null}
+          </span>
+        );
+      else if (
+        Array.isArray(value) &&
+        value.every((v) => typeof v === "string")
+      )
+        node = (
+          <span className="flex flex-wrap gap-1.5">
+            {value.map((v) => (
+              <span
+                key={v}
+                className="text-caption rounded-full border border-[var(--color-hairline)] bg-[var(--color-surface-soft)] px-2.5 py-0.5 text-[var(--color-ink)]"
+              >
+                {v}
+              </span>
+            ))}
+          </span>
+        );
+      else node = renderFieldValue(value, f);
+      return {
+        field: f,
+        node,
+        empty,
+        wide,
+        adminOnly: (f.visibility ?? "VISIBLE") === "ADMINISTRATIVE",
+      };
+    });
+  const answered = answers.filter((a) => !a.empty);
+  const blank = answers.filter((a) => a.empty);
+
+  const requesterName =
+    systemFieldSnapshotValues.REQUESTER_NAME ||
+    req.requester.name ||
+    req.requester.email;
+  const requesterEmail =
+    systemFieldSnapshotValues.REQUESTER_EMAIL || req.requester.email;
+
+  const actions = (
+    <RequestActions
+      requestId={req.id}
+      formId={req.form.id}
+      activeStepInstanceId={activeStep?.id ?? null}
+      activeStepKey={activeStep?.stepKey ?? null}
+      activeStepType={activeStepType}
+      status={req.status}
+      isAssignee={isAssignee}
+      isRequester={isRequester}
+      isFormOwner={formAccess.canActOnAnyStep}
+      activeStepUnassigned={!!activeStep && activeStep.snapshots.length === 0}
+      holdReasons={holdReasons}
+      orgUsers={orgUsers}
+      schema={schema as never}
+      currentValues={fieldValues}
+    />
+  );
+
   return (
-    <div className="space-y-8">
+    <div className="mx-auto max-w-6xl space-y-6">
       <LinkButton href="/workflows/requests" variant="ghost" size="sm">
         ← Requests
       </LinkButton>
 
-      {/* Header band */}
-      <Card tone={req.status === "ON_HOLD" ? "yellow" : "white"} size="feature">
-        <div className="flex flex-wrap items-start justify-between gap-6">
-          <div>
-            <p className="text-caption text-stone font-mono">
-              {req.referenceNumber}
-            </p>
-            <h1 className="text-h2 mt-2">{req.form.name}</h1>
-            <p className="text-body-md text-slate mt-1">
-              Submitted by{" "}
-              <span className="text-charcoal">
-                {req.requester.name || req.requester.email}
-              </span>
-              {req.submittedAt
-                ? ` · ${new Date(req.submittedAt).toLocaleString()}`
-                : null}
-            </p>
-          </div>
-          <div className="flex max-w-md flex-col items-end gap-2">
-            {statusBadge(req.status, req.outcome)}
-            {req.outcome &&
-            (req.status === "CLOSED" || req.status === "CANCELLED") ? (
-              <span className="text-caption text-charcoal">
-                Outcome: <span className="font-mono">{req.outcome}</span>
-                {req.outcomeCode ? (
-                  <>
-                    {" · "}
-                    <span className="font-mono">{req.outcomeCode.key}</span>
-                  </>
-                ) : null}
-              </span>
+      {/* Header: what it is, where it stands */}
+      <header className="flex flex-wrap items-start justify-between gap-4">
+        <div className="min-w-0">
+          <p className="text-caption text-stone font-mono">
+            {req.referenceNumber}
+          </p>
+          <h1 className="text-h2 mt-1">{req.form.name}</h1>
+          <p className="text-body-sm text-slate mt-1">
+            {req.submittedAt
+              ? `Submitted ${format(new Date(req.submittedAt), "EEE, d MMM yyyy 'at' HH:mm")}`
+              : "Not submitted yet"}
+            {activeName && !isTerminal ? (
+              <>
+                {" · Now at "}
+                <span className="text-ink font-medium">{activeName}</span>
+                {activeIndex >= 0
+                  ? ` (step ${activeIndex + 1} of ${graphSteps.length})`
+                  : null}
+              </>
             ) : null}
-            {req.outcomeNotes ? (
-              <span className="text-caption text-charcoal text-right whitespace-pre-wrap">
-                <span className="text-stone">Notes:</span> {req.outcomeNotes}
-              </span>
-            ) : null}
-            {req.holdReason ? (
-              <span className="text-caption text-[var(--color-yellow-dark)]">
-                Hold reason: {req.holdReason.label}
-              </span>
-            ) : null}
-          </div>
+          </p>
         </div>
-      </Card>
+        <div className="flex flex-col items-end gap-2">
+          {statusBadge(req.status, req.outcome)}
+          {req.holdReason ? (
+            <span className="text-caption text-[var(--color-yellow-dark)]">
+              On hold: {req.holdReason.label}
+            </span>
+          ) : null}
+        </div>
+      </header>
 
-      <div className="space-y-5">
-        {/* Submission */}
-        <Card>
-          <h2 className="text-h4">Submission</h2>
-          <dl className="mt-4 divide-y divide-[var(--color-hairline-soft)]">
-            {visibleFields
-              .sort((a, b) => a.position - b.position)
-              .map((f) => {
-                const isAdminOnly =
-                  (f.visibility ?? "VISIBLE") === "ADMINISTRATIVE";
-                const value = fieldValues[f.key];
-                const linkInfo =
-                  f.type === "REQUEST_LINK" && typeof value === "string"
-                    ? linkRefById.get(value)
-                    : undefined;
-                // SYSTEM_FIELD: display from immutable snapshot, not live session
-                const systemKey =
-                  f.type === "SYSTEM_FIELD"
-                    ? ((f.config?.systemField as string | undefined) ?? "")
-                    : "";
-                const systemDisplay = systemKey
-                  ? (systemFieldSnapshotValues[systemKey] ?? "—")
-                  : null;
-                // LOOKUP[ACCESS_SERVICES]: display snapshotted service name
-                const isAccessServiceLookup =
-                  f.type === "LOOKUP" &&
-                  (f.config?.dataSource as string | undefined) ===
-                    "ACCESS_SERVICES";
-                const accessServiceName = isAccessServiceLookup
-                  ? (serviceNameByFieldKey.get(f.key) ??
-                    renderFieldValue(value, f))
-                  : null;
-                const userPickerDisplay =
-                  f.type === "USER_PICKER" && typeof value === "string"
-                    ? (userNameById.get(value) ?? value)
-                    : f.type === "MULTI_USER_PICKER" && Array.isArray(value)
-                      ? value
-                          .map((id) =>
-                            typeof id === "string"
-                              ? (userNameById.get(id) ?? id)
-                              : String(id),
-                          )
-                          .join(", ")
-                      : null;
-                return (
-                  <div key={f.key} className="grid grid-cols-3 gap-4 py-3">
-                    <dt className="text-body-sm text-stone flex flex-wrap items-center gap-2">
-                      {f.label}
-                      {isAdminOnly ? (
+      {isTerminal && (req.outcome || req.outcomeNotes) ? (
+        <Card tone={req.outcome === "SUCCESSFUL" ? "white" : "yellow"}>
+          <p className="text-body-sm-medium text-ink">
+            {req.status === "CANCELLED" ? "Cancelled" : "Completed"}
+            {req.outcome ? (
+              <>
+                {" — "}
+                {workflowLabel(req.outcome)}
+              </>
+            ) : null}
+            {req.outcomeCode ? (
+              <span className="text-stone font-normal">
+                {" · "}
+                {req.outcomeCode.label}
+              </span>
+            ) : null}
+          </p>
+          {req.outcomeNotes ? (
+            <p className="text-body-sm text-charcoal mt-1 whitespace-pre-wrap">
+              {req.outcomeNotes}
+            </p>
+          ) : null}
+        </Card>
+      ) : null}
+
+      <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start lg:gap-8">
+        {/* Main column */}
+        <div className="min-w-0 space-y-6">
+          {yourTurn ? (
+            <Card
+              size="feature"
+              className="border-blue-600/40 ring-1 ring-blue-600/20"
+            >
+              <h2 className="text-h4">
+                {req.status === "DRAFT"
+                  ? "Returned to you"
+                  : isAssignee
+                    ? "Waiting for you"
+                    : "You can act on this step"}
+              </h2>
+              <p className="text-body-sm text-stone mt-1">
+                {req.status === "DRAFT"
+                  ? "Edit what was asked and send it again."
+                  : isAssignee
+                    ? `“${activeName}” is waiting for your decision.`
+                    : `As the form's owner you can move “${activeName}”.`}
+              </p>
+              <div className="mt-4">{actions}</div>
+            </Card>
+          ) : null}
+
+          <Card size="feature">
+            <h2 className="text-h4">Details</h2>
+            {answered.length > 0 ? (
+              <dl className="mt-5 grid gap-x-8 gap-y-5 sm:grid-cols-2">
+                {answered.map((a) => (
+                  <div
+                    key={a.field.key}
+                    className={a.wide ? "min-w-0 sm:col-span-2" : "min-w-0"}
+                  >
+                    <dt className="text-caption text-stone flex flex-wrap items-center gap-2">
+                      {a.field.label}
+                      {a.adminOnly ? (
                         <span className="rounded-full bg-[var(--color-yellow-light)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--color-yellow-dark)]">
                           Admin only
                         </span>
                       ) : null}
                     </dt>
-                    <dd className="text-body-md text-ink col-span-2 wrap-break-word">
-                      {systemDisplay !== null ? (
-                        systemDisplay
-                      ) : accessServiceName !== null ? (
-                        accessServiceName
-                      ) : userPickerDisplay !== null ? (
-                        userPickerDisplay || "—"
-                      ) : f.type === "FILE" ? (
-                        <FileList value={value} />
-                      ) : linkInfo ? (
-                        <span className="inline-flex flex-wrap items-center gap-2">
-                          <span className="text-charcoal font-mono">
-                            {linkInfo.ref}
-                          </span>
-                          {linkInfo.title ? (
-                            <Badge tone="yellow">{linkInfo.title}</Badge>
-                          ) : null}
-                        </span>
-                      ) : (
-                        renderFieldValue(value, f)
-                      )}
+                    <dd className="text-body-md text-ink mt-1 wrap-break-word whitespace-pre-wrap">
+                      {a.node}
                     </dd>
                   </div>
-                );
-              })}
-          </dl>
-        </Card>
+                ))}
+              </dl>
+            ) : (
+              <p className="text-body-sm text-stone mt-3">No answers.</p>
+            )}
+            {blank.length > 0 ? (
+              <p className="text-caption text-stone mt-5 border-t border-[var(--color-hairline-soft)] pt-4">
+                Left blank: {blank.map((b) => b.field.label).join(", ")}
+              </p>
+            ) : null}
+          </Card>
 
-        {/* Timeline + actions */}
-        <Card>
-          <h2 className="text-h4">Timeline</h2>
-          <div className="mt-4">
-            <WorkflowGraph
-              graph={req.workflowVersion.graphJson as never}
-              stepInstances={stepInstances.map((s) => ({
-                stepKey: s.stepKey,
-                status: s.status,
-              }))}
-              activeStepKey={activeStep?.stepKey ?? null}
-              people={stepPeople}
-            />
-          </div>
-
-          <div className="mt-6 border-t border-[var(--color-hairline-soft)] pt-4">
-            <RequestActions
+          {formAccess.canCorrectFields &&
+          !["DRAFT", "CLOSED", "CANCELLED"].includes(req.status) ? (
+            <CorrectFieldsPanel
               requestId={req.id}
-              formId={req.form.id}
-              activeStepInstanceId={activeStep?.id ?? null}
-              activeStepKey={activeStep?.stepKey ?? null}
-              activeStepType={activeStepType}
-              status={req.status}
-              isAssignee={isAssignee}
-              isRequester={isRequester}
-              isFormOwner={formAccess.canActOnAnyStep}
-              activeStepUnassigned={
-                !!activeStep && activeStep.snapshots.length === 0
-              }
-              holdReasons={holdReasons}
+              schema={req.formVersion.schemaJson as never}
+              values={fieldValues}
               orgUsers={orgUsers}
-              schema={schema as never}
-              currentValues={fieldValues}
             />
+          ) : null}
+
+          <CommentThread requestId={req.id} />
+
+          {canOverride ? (
+            <Card tone="lavender" size="feature">
+              <h2 className="text-h4">Admin overrides</h2>
+              <p className="text-body-sm text-charcoal/80 mt-1">
+                Use only when the standard flow is stuck. Every override is
+                recorded in the audit trail.
+              </p>
+              <div className="mt-4">
+                <AdminOverridePanel
+                  requestId={req.id}
+                  activeStepInstanceId={activeStep?.id ?? null}
+                  isTerminal={isTerminal}
+                  orgUsers={orgUsers}
+                />
+              </div>
+            </Card>
+          ) : null}
+        </div>
+
+        {/* Side panel: stays in view while the page scrolls */}
+        <aside className="mt-6 space-y-4 lg:sticky lg:top-20 lg:mt-0 lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto">
+          <div className="rounded-lg border border-[var(--color-hairline)] bg-[var(--color-canvas)] p-4">
+            <p className="text-caption text-stone">Requested by</p>
+            <div className="mt-2 flex items-center gap-3">
+              <span
+                aria-hidden
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--color-ink)] text-xs font-semibold text-[var(--color-canvas)]"
+              >
+                {initials(requesterName)}
+              </span>
+              <div className="min-w-0">
+                <p className="text-body-sm-medium text-ink truncate">
+                  {requesterName}
+                </p>
+                <p className="text-caption text-stone truncate">
+                  {requesterEmail}
+                </p>
+              </div>
+            </div>
+            {systemFieldSnapshotValues.REQUESTER_MANAGER_NAME ? (
+              <p className="text-caption text-stone mt-3 border-t border-[var(--color-hairline-soft)] pt-3">
+                Line manager{" "}
+                <span className="text-ink font-medium">
+                  {systemFieldSnapshotValues.REQUESTER_MANAGER_NAME}
+                </span>
+              </p>
+            ) : null}
           </div>
 
-          <Link
-            href={`/workflows/requests/${req.id}/timeline`}
-            className="text-body-sm-medium mt-5 inline-block text-[var(--color-brand-blue)] hover:underline"
-          >
-            View full audit log →
-          </Link>
-        </Card>
+          <div className="rounded-lg border border-[var(--color-hairline)] bg-[var(--color-canvas)] p-4">
+            <div className="flex items-baseline justify-between gap-2">
+              <p className="text-body-sm-medium text-ink">Progress</p>
+              {activeIndex >= 0 && !isTerminal ? (
+                <p className="text-caption text-stone">
+                  Step {activeIndex + 1} of {graphSteps.length}
+                </p>
+              ) : null}
+            </div>
+            <div className="mt-4">
+              <WorkflowGraph
+                graph={req.workflowVersion.graphJson as never}
+                stepInstances={stepInstances.map((s) => ({
+                  stepKey: s.stepKey,
+                  status: s.status,
+                }))}
+                activeStepKey={activeStep?.stepKey ?? null}
+                people={stepPeople}
+                compact
+              />
+            </div>
+            <Link
+              href={`/workflows/requests/${req.id}/timeline`}
+              className="text-caption-bold mt-4 inline-block text-[var(--color-brand-blue)] hover:underline"
+            >
+              Full history →
+            </Link>
+          </div>
+
+          {!yourTurn ? (
+            <div className="rounded-lg border border-[var(--color-hairline)] bg-[var(--color-canvas)] p-4">
+              <p className="text-body-sm-medium text-ink mb-3">Manage</p>
+              {actions}
+            </div>
+          ) : null}
+        </aside>
       </div>
-
-      {formAccess.canCorrectFields &&
-      !["DRAFT", "CLOSED", "CANCELLED"].includes(req.status) ? (
-        <CorrectFieldsPanel
-          requestId={req.id}
-          schema={req.formVersion.schemaJson as never}
-          values={fieldValues}
-          orgUsers={orgUsers}
-        />
-      ) : null}
-
-      <CommentThread requestId={req.id} />
-
-      {canOverride ? (
-        <Card tone="lavender" size="feature">
-          <h2 className="text-h4">Admin overrides</h2>
-          <p className="text-body-sm text-charcoal/80 mt-1">
-            Use only when the standard flow is stuck. Every override is recorded
-            in the audit trail.
-          </p>
-          <div className="mt-4">
-            <AdminOverridePanel
-              requestId={req.id}
-              activeStepInstanceId={activeStep?.id ?? null}
-              isTerminal={req.status === "CLOSED" || req.status === "CANCELLED"}
-              orgUsers={orgUsers}
-            />
-          </div>
-        </Card>
-      ) : null}
     </div>
   );
+}
+
+function isBlank(value: unknown): boolean {
+  return (
+    value === null ||
+    value === undefined ||
+    (typeof value === "string" && value.trim() === "") ||
+    (Array.isArray(value) && value.length === 0)
+  );
+}
+
+function initials(name: string): string {
+  const parts = name.split(/[\s@.]+/).filter(Boolean);
+  return (
+    (parts[0]?.[0] ?? "?") +
+    (parts.length > 1 ? parts[parts.length - 1][0] : "")
+  ).toUpperCase();
 }
 
 /** A FILE field's attachments as download links (the route checks access). */
@@ -497,8 +654,15 @@ function FileList({ value }: { value: unknown }) {
 
 function renderFieldValue(v: unknown, field?: { type: string }): string {
   if (v === null || v === undefined) return "—";
+  if (field?.type === "DATE" && typeof v === "string") {
+    const d = new Date(`${v.slice(0, 10)}T00:00:00`);
+    return Number.isNaN(d.getTime()) ? v : format(d, "EEE, d MMM yyyy");
+  }
   if (field?.type === "DATETIME" && typeof v === "string") {
-    return v.replace("T", " ");
+    const d = new Date(v);
+    return Number.isNaN(d.getTime())
+      ? v.replace("T", " ")
+      : format(d, "EEE, d MMM yyyy 'at' HH:mm");
   }
   if (typeof v === "boolean") return v ? "Yes" : "No";
   if (Array.isArray(v)) return v.length === 0 ? "—" : v.join(", ");

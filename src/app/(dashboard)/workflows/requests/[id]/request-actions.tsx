@@ -312,12 +312,7 @@ export function RequestActions({
 
       {canTakeAction ? (
         <div className="rounded-[16px] border border-[var(--color-hairline-soft)] bg-[var(--color-surface-soft)] p-4">
-          <p className="text-micro-uppercase text-stone">
-            Take action on{" "}
-            <span className="text-charcoal font-mono normal-case">
-              {activeStepKey}
-            </span>
-          </p>
+          <p className="text-micro-uppercase text-stone">Your decision</p>
           {activeStepUnassigned ? (
             <p className="text-caption mt-2 rounded-md bg-[var(--color-surface-soft)] px-2.5 py-1.5 text-[var(--color-charcoal)]">
               No one is assigned to this step, so it waits for you.

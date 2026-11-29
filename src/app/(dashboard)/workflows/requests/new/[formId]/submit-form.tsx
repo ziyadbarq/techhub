@@ -196,7 +196,7 @@ export function SubmitRequestForm({
       </Card>
 
       {isWide ? (
-        <aside className="sticky top-6 max-h-[calc(100vh-3rem)] space-y-4 overflow-y-auto">
+        <aside className="sticky top-20 max-h-[calc(100vh-6rem)] space-y-4 overflow-y-auto">
           <div ref={setRequesterPanel} />
           <div ref={setRoutePanel} className="empty:hidden" />
           <div className="rounded-lg border border-[var(--color-hairline)] bg-[var(--color-canvas)] p-4">

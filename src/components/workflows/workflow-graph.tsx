@@ -7,6 +7,7 @@
  * approved → the approve route; rejected → back to the requester.
  */
 import {
+  Check,
   CheckCircle2,
   CornerUpLeft,
   Flag,
@@ -60,12 +61,18 @@ export function WorkflowGraph({
   stepInstances = [],
   activeStepKey,
   people,
+  compact = false,
 }: {
   graph: Graph;
   stepInstances?: StepInstanceLite[];
   activeStepKey?: string | null;
   /** Who each step is for, by step key (see `@/lib/workflows/step-people`). */
   people?: Record<string, StepPeople>;
+  /**
+   * One line per step and who it is for, without routing details — for a
+   * narrow side panel.
+   */
+  compact?: boolean;
 }) {
   if (!graph?.steps?.length) {
     return (
@@ -82,6 +89,84 @@ export function WorkflowGraph({
     const target = graph.steps.find((s) => s.key === key);
     return target ? stepName(target) : stepName({ key });
   };
+
+  if (compact) {
+    return (
+      <ol>
+        {sorted.map((step, i) => {
+          const status = statusByKey.get(step.key);
+          const isActive = step.key === activeStepKey;
+          const skipped = status === "SKIPPED";
+          const done = status === "COMPLETED";
+          const failed = status === "FAILED";
+          const upcoming = !status && !isActive;
+          return (
+            <li key={step.key} className="relative flex gap-3 pb-4 last:pb-0">
+              {i < sorted.length - 1 ? (
+                <span
+                  aria-hidden
+                  className={cn(
+                    "absolute top-7 bottom-0 left-[13px] w-px",
+                    done
+                      ? "bg-emerald-600/40 dark:bg-emerald-400/40"
+                      : "bg-[var(--color-hairline)]",
+                  )}
+                />
+              ) : null}
+              <span
+                className={cn(
+                  "relative z-[1] flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold",
+                  failed
+                    ? "bg-rose-600 text-white"
+                    : done
+                      ? "bg-emerald-600 text-white dark:bg-emerald-500"
+                      : isActive
+                        ? "bg-blue-600 text-white ring-4 ring-blue-600/15 dark:bg-blue-500"
+                        : skipped
+                          ? "border border-dashed border-[var(--color-hairline-strong)] text-[var(--color-stone)]"
+                          : "border border-[var(--color-hairline-strong)] bg-[var(--color-canvas)] text-[var(--color-stone)]",
+                )}
+              >
+                {done ? (
+                  <Check className="h-3.5 w-3.5" strokeWidth={3} />
+                ) : skipped ? (
+                  "–"
+                ) : (
+                  i + 1
+                )}
+              </span>
+              <div className="min-w-0 flex-1 pt-1">
+                <div className="flex items-center gap-2">
+                  <p
+                    className={cn(
+                      "text-body-sm-medium truncate",
+                      upcoming || skipped
+                        ? "text-[var(--color-stone)]"
+                        : "text-[var(--color-ink)]",
+                    )}
+                  >
+                    {stepName(asStepDef(step))}
+                  </p>
+                  {isActive ? (
+                    <span className="shrink-0 rounded-full bg-blue-600 px-1.5 py-px text-[10px] font-semibold text-white dark:bg-blue-500">
+                      Now
+                    </span>
+                  ) : null}
+                </div>
+                {skipped ? (
+                  <p className="text-caption mt-0.5 text-[var(--color-stone)]">
+                    Not needed for this request
+                  </p>
+                ) : people?.[step.key] ? (
+                  <StepPeopleLine people={people[step.key]} indent="" />
+                ) : null}
+              </div>
+            </li>
+          );
+        })}
+      </ol>
+    );
+  }
 
   return (
     <ol className="space-y-2">
@@ -199,11 +284,20 @@ export function WorkflowGraph({
   );
 }
 
-function StepPeopleLine({ people }: { people: StepPeople }) {
+function StepPeopleLine({
+  people,
+  indent = "pl-11",
+}: {
+  people: StepPeople;
+  /** Left padding lining the line up under the step name. */
+  indent?: string;
+}) {
   if (people.state === "done") {
     if (people.actors.length === 0) {
       return people.assigned.length > 0 ? (
-        <p className="text-caption mt-1 flex items-start gap-1.5 pl-11 text-[var(--color-stone)]">
+        <p
+          className={`text-caption mt-1 flex items-start gap-1.5 ${indent} text-[var(--color-stone)]`}
+        >
           <Users className="mt-0.5 h-3.5 w-3.5 shrink-0" />
           <span>
             Assigned to{" "}
@@ -215,7 +309,9 @@ function StepPeopleLine({ people }: { people: StepPeople }) {
       ) : null;
     }
     return (
-      <div className="text-caption mt-1 space-y-0.5 pl-11 text-[var(--color-stone)]">
+      <div
+        className={`text-caption mt-1 space-y-0.5 ${indent} text-[var(--color-stone)]`}
+      >
         {people.actors.map((actor, index) => (
           <p
             key={`${actor.name}-${index}`}
@@ -239,7 +335,9 @@ function StepPeopleLine({ people }: { people: StepPeople }) {
 
   if (people.state === "waiting") {
     return (
-      <p className="text-caption mt-1 flex items-start gap-1.5 pl-11 text-[var(--color-stone)]">
+      <p
+        className={`text-caption mt-1 flex items-start gap-1.5 ${indent} text-[var(--color-stone)]`}
+      >
         <Hourglass className="mt-0.5 h-3.5 w-3.5 shrink-0 text-blue-600 dark:text-blue-400" />
         {people.assigned.length > 0 ? (
           <span title={people.assigned.join(", ")}>
@@ -259,7 +357,9 @@ function StepPeopleLine({ people }: { people: StepPeople }) {
 
   if (people.expected.length === 0) return null;
   return (
-    <p className="text-caption mt-1 flex items-start gap-1.5 pl-11 text-[var(--color-stone)]">
+    <p
+      className={`text-caption mt-1 flex items-start gap-1.5 ${indent} text-[var(--color-stone)]`}
+    >
       <Users className="mt-0.5 h-3.5 w-3.5 shrink-0" />
       <span title={people.expected.join(", ")}>
         Goes to{" "}

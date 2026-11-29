@@ -71,7 +71,7 @@ describe("expectedAssignees", () => {
         ctx({ fieldValues: { products: ["Cards", "Gaming"] } }),
       ),
     ).toEqual(["Ahmed Ali", "Sara Omar", "Fahad Saleh"]);
-    expect(expectedAssignees([spec], ctx())).toEqual(["Depends on “products”"]);
+    expect(expectedAssignees([spec], ctx())).toEqual(["Whoever is chosen in “products”"]);
   });
 
   it("names the person picked in a field", () => {

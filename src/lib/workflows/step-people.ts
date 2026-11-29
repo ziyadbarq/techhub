@@ -108,7 +108,9 @@ function expectedFor(raw: unknown, ctx: StepPeopleContext): string[] {
       const chosen = asList(ctx.fieldValues[key]);
       const ids = chosen.flatMap((option) => asList(options[option]));
       const people = names(ids, ctx);
-      return people.length > 0 ? people : [`Depends on ${ctx.fieldLabel(key)}`];
+      return people.length > 0
+        ? people
+        : [`Whoever is chosen in ${ctx.fieldLabel(key)}`];
     }
     case "FALLBACK": {
       const primary = expectedFor(spec.primary, ctx);
