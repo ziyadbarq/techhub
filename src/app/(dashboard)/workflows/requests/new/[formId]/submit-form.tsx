@@ -196,10 +196,11 @@ export function SubmitRequestForm({
       </Card>
 
       {isWide ? (
-        <aside className="sticky top-20 max-h-[calc(100vh-6rem)] space-y-4 overflow-y-auto">
-          <div ref={setRequesterPanel} />
-          <div ref={setRoutePanel} className="empty:hidden" />
-          <div className="rounded-lg border border-[var(--color-hairline)] bg-[var(--color-canvas)] p-4">
+        // The submit card comes first, so it is in view from the start and
+        // while scrolling; only the details under it scroll, and only when
+        // they are taller than the screen.
+        <aside className="sticky top-20 flex max-h-[calc(100vh-6rem)] flex-col gap-4">
+          <div className="shrink-0 rounded-lg border border-[var(--color-hairline)] bg-[var(--color-canvas)] p-4 shadow-sm">
             <div className="flex items-baseline justify-between gap-2">
               <p className="text-body-sm-medium text-[var(--color-ink)]">
                 {remaining.length === 0
@@ -220,7 +221,7 @@ export function SubmitRequestForm({
             </div>
             {remaining.length > 0 ? (
               <ul className="mt-3 space-y-1">
-                {remaining.map((f) => (
+                {remaining.slice(0, MAX_LISTED).map((f) => (
                   <li key={f.key}>
                     <button
                       type="button"
@@ -238,6 +239,11 @@ export function SubmitRequestForm({
                     </button>
                   </li>
                 ))}
+                {remaining.length > MAX_LISTED ? (
+                  <li className="text-caption px-1.5 py-1 text-[var(--color-stone)]">
+                    and {remaining.length - MAX_LISTED} more
+                  </li>
+                ) : null}
               </ul>
             ) : (
               <p className="text-caption mt-3 flex items-center gap-1.5 text-[var(--color-stone)]">
@@ -250,11 +256,18 @@ export function SubmitRequestForm({
               <div className="[&>button]:w-full">{submitButton}</div>
             </div>
           </div>
+          <div className="min-h-0 space-y-4 overflow-y-auto overscroll-contain">
+            <div ref={setRequesterPanel} />
+            <div ref={setRoutePanel} className="empty:hidden" />
+          </div>
         </aside>
       ) : null}
     </div>
   );
 }
+
+/** Required answers named in the submit card; the rest are counted. */
+const MAX_LISTED = 4;
 
 /** Fields the requester doesn't fill in. */
 const NOT_ANSWERED_BY_REQUESTER = new Set([
