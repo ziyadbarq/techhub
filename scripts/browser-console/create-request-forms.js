@@ -236,6 +236,19 @@
     "Nawaf Abdulmohsen Aljuhaimi",
     "Njoud Fahad Algifari",
   ];
+  // Who Data Governance can choose as the assignee (the last step goes to
+  // the one chosen). To change it on a live form, use
+  // limit-data-request-assignees.js.
+  const DATA_ASSIGNEES = [
+    "Ghadah Khalid Alqahtani",
+    "Hatoon Fahad Aloqaily",
+    "Hessah Fahad Alsawed",
+    "Nawaf Abdulmohsen Aljuhaimi",
+    "Njoud Fahad Algifari",
+    "Satheesh Sekar",
+    "Saad Mohammed Alrukhaimi",
+    "Sarah Saud Altukhayfi",
+  ];
 
   const dataRequest = {
     name: "Data Request",
@@ -346,9 +359,10 @@
         // Chosen by Data Governance; hidden from the requester.
         key: "assignee",
         label: "Assignee",
-        type: "USER_PICKER",
+        type: "DROPDOWN",
         required: true,
         position: 16,
+        config: { options: DATA_ASSIGNEES },
       },
     ],
     hiddenAtSubmit: ["assignee"],
@@ -400,7 +414,16 @@
         name: "Assignee",
         config: {
           type: "EXECUTION",
-          assignees: [{ kind: "FIELD_USER", fieldKey: "assignee" }],
+          // The person chosen in Assignee.
+          assignees: [
+            {
+              kind: "OPTION_USERS",
+              fieldKey: "assignee",
+              options: Object.fromEntries(
+                DATA_ASSIGNEES.map((name) => [name, [name]]),
+              ),
+            },
+          ],
         },
       },
     ],
