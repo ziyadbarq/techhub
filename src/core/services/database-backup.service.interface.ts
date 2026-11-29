@@ -58,4 +58,13 @@ export interface IDatabaseBackupService {
    * Restore database from an existing backup file.
    */
   restoreFromBackup(options: RestoreBackupOptions): Promise<void>;
+
+  /** Whether a backup's file is still there (on disk, or in the bucket). */
+  backupFileExists(filePath: string): Promise<boolean>;
+
+  /** A backup's bytes, for download. */
+  readBackupFile(filePath: string): Promise<Buffer>;
+
+  /** Remove a backup's file, wherever it is. */
+  deleteBackupFile(filePath: string): Promise<void>;
 }

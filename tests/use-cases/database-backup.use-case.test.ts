@@ -1,4 +1,3 @@
-import fs from "node:fs/promises";
 import { describe, it, expect, beforeEach, vi, afterEach } from "vitest";
 import { Container } from "inversify";
 import { format } from "date-fns";
@@ -236,6 +235,16 @@ class MockBackupService implements IDatabaseBackupService {
   async restoreFromBackup() {
     return;
   }
+  deleted: string[] = [];
+  async backupFileExists() {
+    return true;
+  }
+  async readBackupFile() {
+    return Buffer.from("-- backup");
+  }
+  async deleteBackupFile(filePath: string) {
+    this.deleted.push(filePath);
+  }
 }
 
 describe("Database Backup Use Cases", () => {
@@ -329,7 +338,7 @@ describe("Database Backup Use Cases", () => {
   });
 
   it("queues restore job and updates initial progress", async () => {
-    const accessSpy = vi.spyOn(fs, "access").mockResolvedValueOnce();
+    const existsSpy = vi.spyOn(backupService, "backupFileExists");
     const backup = await repository.create({
       filename: "file.sql",
       filePath: "/tmp/file.sql",
@@ -344,7 +353,7 @@ describe("Database Backup Use Cases", () => {
 
     await useCase.execute({ backupId: backup.toJSON().id, userId: "u1" });
 
-    expect(accessSpy).toHaveBeenCalled();
+    expect(existsSpy).toHaveBeenCalled();
     expect(repository.progressCalls.at(-1)?.data).toMatchObject({
       status: BackupStatus.RUNNING,
       stage: BackupStage.INITIALIZING,
@@ -380,7 +389,6 @@ describe("Database Backup Use Cases", () => {
   it("soft deletes a completed backup", async () => {
     const backup = buildBackup({ status: BackupStatus.COMPLETED });
     repository["backups"].set(backup.toJSON().id, backup);
-    const unlinkSpy = vi.spyOn(fs, "unlink").mockResolvedValueOnce();
     const useCase = container.get<DeleteDatabaseBackupUseCase>(
       DI_TOKENS.DeleteDatabaseBackupUseCase,
     );
@@ -390,7 +398,8 @@ describe("Database Backup Use Cases", () => {
       deletedById: "admin",
     });
 
-    expect(unlinkSpy).toHaveBeenCalled();
+    // The file goes too, wherever it is (disk or bucket).
+    expect(backupService.deleted).toHaveLength(1);
     expect(
       repository["backups"].get(backup.toJSON().id)?.toJSON().deletedAt,
     ).toBeInstanceOf(Date);

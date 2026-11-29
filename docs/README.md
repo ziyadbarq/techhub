@@ -269,3 +269,5 @@ When adding new documentation:
 ---
 
 **Last Updated**: December 2025
+
+- [File Storage](infrastructure/FILE_STORAGE.md) - Where every file is kept (private GCS bucket) and how it is served

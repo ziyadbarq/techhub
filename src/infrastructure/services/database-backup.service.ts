@@ -2,6 +2,7 @@ import { spawn } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs/promises";
 import { constants as fsConstants } from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { performance } from "node:perf_hooks";
 import { inject, injectable } from "inversify";
@@ -19,6 +20,9 @@ import {
 } from "@/core/domain/entities/database-backup.entity";
 import type { ILoggerService } from "@/core/services";
 import type { IConfigService } from "@/core/services/config.service.interface";
+import type { IFileStorageService } from "@/core/services/file-storage.service.interface";
+import { getContainer } from "@/di/container";
+import { hasPrivateGcs } from "@/lib/storage/private-file-storage";
 
 @injectable()
 export class DatabaseBackupService implements IDatabaseBackupService {
@@ -130,6 +134,26 @@ export class DatabaseBackupService implements IDatabaseBackupService {
       options.onProgress,
     );
 
+    // Deployed: the file goes to the private bucket and leaves the pod's
+    // disk (gone on restart, and not shared between pods).
+    let storedPath = filePath;
+    const bucket = this.bucket();
+    if (bucket) {
+      await this.emitProgress(options.onProgress, {
+        backupId: options.backupId,
+        status: BackupStatus.RUNNING,
+        stage: BackupStage.FINALIZING,
+        percentage: 98,
+        currentStep: "Saving backup to storage",
+      });
+      storedPath = await bucket.uploadFile(
+        await fs.readFile(filePath),
+        options.filename,
+        "application/sql",
+      );
+      await fs.rm(filePath, { force: true });
+    }
+
     await this.emitProgress(options.onProgress, {
       backupId: options.backupId,
       status: BackupStatus.COMPLETED,
@@ -139,13 +163,13 @@ export class DatabaseBackupService implements IDatabaseBackupService {
     });
 
     this.logger.endTimer(timer, {
-      filePath,
+      filePath: storedPath,
       fileSize: fileStats.size,
       durationSeconds,
     });
 
     return {
-      filePath,
+      filePath: storedPath,
       fileSize: fileStats.size,
       durationSeconds,
       tableCount: metadata.tableCount,
@@ -168,49 +192,54 @@ export class DatabaseBackupService implements IDatabaseBackupService {
       throw new Error("DATABASE_URL is not configured");
     }
 
-    await fs.access(options.filePath, fsConstants.R_OK);
+    // The file is fetched (from the bucket, when it is there) before
+    // anything is dropped, so a failed fetch leaves the database as it is.
+    const local = await this.localCopy(options.filePath);
+    try {
+      await this.emitProgress(options.onProgress, {
+        backupId: options.backupId,
+        status: BackupStatus.RUNNING,
+        stage: BackupStage.INITIALIZING,
+        percentage: 5,
+        currentStep: "Preparing restore operation",
+      });
 
-    await this.emitProgress(options.onProgress, {
-      backupId: options.backupId,
-      status: BackupStatus.RUNNING,
-      stage: BackupStage.INITIALIZING,
-      percentage: 5,
-      currentStep: "Preparing restore operation",
-    });
+      const psqlPath = (await this.configService.get("PSQL_PATH")) || "psql";
+      const rawPsqlFlags = await this.configService.get("PSQL_FLAGS");
+      const extraPsqlFlags = rawPsqlFlags?.split(/\s+/).filter(Boolean) ?? [];
+      await this.runCommand(
+        psqlPath,
+        [
+          `--dbname=${databaseUrl}`,
+          "--set",
+          "ON_ERROR_STOP=1",
+          "-c",
+          "DROP SCHEMA public CASCADE; CREATE SCHEMA public;",
+          ...extraPsqlFlags,
+        ],
+        options.backupId,
+        options.onProgress,
+        "Dropping existing schema",
+      );
 
-    const psqlPath = (await this.configService.get("PSQL_PATH")) || "psql";
-    const rawPsqlFlags = await this.configService.get("PSQL_FLAGS");
-    const extraPsqlFlags = rawPsqlFlags?.split(/\s+/).filter(Boolean) ?? [];
-    await this.runCommand(
-      psqlPath,
-      [
-        `--dbname=${databaseUrl}`,
-        "--set",
-        "ON_ERROR_STOP=1",
-        "-c",
-        "DROP SCHEMA public CASCADE; CREATE SCHEMA public;",
-        ...extraPsqlFlags,
-      ],
-      options.backupId,
-      options.onProgress,
-      "Dropping existing schema",
-    );
-
-    await this.runCommand(
-      psqlPath,
-      [
-        `--dbname=${databaseUrl}`,
-        "--set",
-        "ON_ERROR_STOP=1",
-        "--single-transaction",
-        "-f",
-        options.filePath,
-        ...extraPsqlFlags,
-      ],
-      options.backupId,
-      options.onProgress,
-      "Restoring from backup file",
-    );
+      await this.runCommand(
+        psqlPath,
+        [
+          `--dbname=${databaseUrl}`,
+          "--set",
+          "ON_ERROR_STOP=1",
+          "--single-transaction",
+          "-f",
+          local.path,
+          ...extraPsqlFlags,
+        ],
+        options.backupId,
+        options.onProgress,
+        "Restoring from backup file",
+      );
+    } finally {
+      await local.release();
+    }
 
     await this.emitProgress(options.onProgress, {
       backupId: options.backupId,
@@ -221,6 +250,68 @@ export class DatabaseBackupService implements IDatabaseBackupService {
     });
 
     this.logger.endTimer(timer, { backupId: options.backupId });
+  }
+
+  /** The private bucket, when the deployment has one; else files stay on disk. */
+  private bucket(): IFileStorageService | null {
+    return hasPrivateGcs()
+      ? getContainer().get<IFileStorageService>(DI_TOKENS.IFileStorageService)
+      : null;
+  }
+
+  private async onDisk(filePath: string): Promise<boolean> {
+    try {
+      await fs.access(filePath, fsConstants.R_OK);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  /** Whether the backup's file is still there (on disk, or in the bucket). */
+  async backupFileExists(filePath: string): Promise<boolean> {
+    if (await this.onDisk(filePath)) return true;
+    const bucket = this.bucket();
+    return bucket ? bucket.fileExists(filePath) : false;
+  }
+
+  /** The backup's bytes, for download. */
+  async readBackupFile(filePath: string): Promise<Buffer> {
+    if (await this.onDisk(filePath)) return fs.readFile(filePath);
+    const bucket = this.bucket();
+    if (!bucket) throw new Error("BACKUP_FILE_NOT_FOUND");
+    return bucket.readFile(filePath, "binary");
+  }
+
+  async deleteBackupFile(filePath: string): Promise<void> {
+    if (await this.onDisk(filePath)) {
+      await fs.rm(filePath, { force: true });
+      return;
+    }
+    const bucket = this.bucket();
+    if (bucket && (await bucket.fileExists(filePath))) {
+      await bucket.deleteFile(filePath);
+    }
+  }
+
+  /**
+   * A local path to the backup for psql: the file itself when it is on
+   * disk (older backups), else a temporary copy from the bucket.
+   */
+  private async localCopy(
+    filePath: string,
+  ): Promise<{ path: string; release: () => Promise<void> }> {
+    if (await this.onDisk(filePath)) {
+      return { path: filePath, release: async () => {} };
+    }
+    const bytes = await this.readBackupFile(filePath);
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), "techhub-restore-"));
+    const tmp = path.join(dir, "backup.sql");
+    await fs.writeFile(tmp, bytes, { mode: 0o600 });
+    return {
+      path: tmp,
+      release: () => fs.rm(dir, { recursive: true, force: true }),
+    };
   }
 
   private async computeChecksum(filePath: string): Promise<string> {

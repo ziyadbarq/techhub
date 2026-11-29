@@ -1,4 +1,3 @@
-import fs from "node:fs/promises";
 import { ValidationError } from "@/core/domain/errors/validation.error";
 import { inject, injectable } from "inversify";
 import { DI_TOKENS } from "@/di/types";
@@ -53,10 +52,8 @@ export class RestoreDatabaseFromBackupUseCase {
       );
     }
 
-    try {
-      await fs.access(backupData.filePath);
-    } catch {
-      throw new ValidationError("Backup file is missing on disk");
+    if (!(await this.backupService.backupFileExists(backupData.filePath))) {
+      throw new ValidationError("The backup file is missing");
     }
 
     const hasWorkers = await this.jobQueue.hasActiveWorkers(

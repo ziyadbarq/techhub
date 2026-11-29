@@ -168,6 +168,7 @@ export class CreateDatabaseBackupUseCase {
           stage: BackupStage.FINALIZING,
           percentage: 100,
           completedAt: new Date(),
+          filePath: result.filePath,
           durationSeconds: result.durationSeconds,
           fileSize: result.fileSize,
           tableCount: result.tableCount,
