@@ -1,6 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { ensureSsoUserDefaults } from "../sso-user-defaults";
+import { betterAuth } from "better-auth";
+import { memoryAdapter } from "better-auth/adapters/memory";
+import { createAuthMiddleware } from "better-auth/api";
+
+import {
+  ensureSsoUserDefaults,
+  isMicrosoftCallback,
+} from "../sso-user-defaults";
 
 function fakeDb(state: {
   verified: boolean;
@@ -54,5 +61,64 @@ describe("ensureSsoUserDefaults", () => {
 
     expect(result.grantedViewer).toBe(false);
     expect(db.userRole.createMany).not.toHaveBeenCalled();
+  });
+});
+
+describe("isMicrosoftCallback", () => {
+  it("matches the callback as Better Auth hands it to hooks", () => {
+    // What hooks receive on GET /api/auth/callback/microsoft.
+    expect(isMicrosoftCallback("/callback/:id", { id: "microsoft" })).toBe(
+      true,
+    );
+  });
+
+  it("still matches a literal callback path", () => {
+    expect(isMicrosoftCallback("/callback/microsoft", undefined)).toBe(true);
+  });
+
+  it("ignores other providers and other routes", () => {
+    expect(isMicrosoftCallback("/callback/:id", { id: "google" })).toBe(false);
+    expect(isMicrosoftCallback("/sign-in/email", { id: "microsoft" })).toBe(
+      false,
+    );
+    expect(isMicrosoftCallback("/sign-in/social", {})).toBe(false);
+    expect(isMicrosoftCallback(undefined, undefined)).toBe(false);
+  });
+});
+
+describe("isMicrosoftCallback with Better Auth itself", () => {
+  it("is true in an after hook on the Microsoft callback", async () => {
+    const seen: boolean[] = [];
+    const auth = betterAuth({
+      baseURL: "http://localhost:3000",
+      secret: "test-secret-that-is-long-enough-for-better-auth",
+      database: memoryAdapter({
+        user: [],
+        session: [],
+        account: [],
+        verification: [],
+      }),
+      socialProviders: {
+        microsoft: {
+          clientId: "id",
+          clientSecret: "secret",
+          tenantId: "common",
+        },
+      },
+      logger: { disabled: true },
+      hooks: {
+        after: createAuthMiddleware(async (ctx) => {
+          seen.push(isMicrosoftCallback(ctx.path, ctx.params));
+        }),
+      },
+    });
+
+    await auth.handler(
+      new Request(
+        "http://localhost:3000/api/auth/callback/microsoft?error=access_denied&state=x",
+      ),
+    );
+
+    expect(seen).toEqual([true]);
   });
 });

@@ -1,5 +1,8 @@
 import type { IEmailService } from "@/core/services/email.service.interface";
-import { ensureSsoUserDefaults } from "./sso-user-defaults";
+import {
+  ensureSsoUserDefaults,
+  isMicrosoftCallback,
+} from "./sso-user-defaults";
 import type { ILoggerService } from "@/core/services/logger.service.interface";
 import type { IIdGenerator } from "@/core/services/id-generator.service.interface";
 import { getContainer } from "@/di/container";
@@ -929,7 +932,7 @@ const createAuth = () =>
       }),
       after: createAuthMiddleware(async (ctx) => {
         const path = ctx.path || "";
-        const isOAuthCallback = path.includes("/callback/microsoft");
+        const isOAuthCallback = isMicrosoftCallback(path, ctx.params);
         const isEmailAuth =
           path.includes("/sign-in/email") || path.includes("/sign-up/email");
 

@@ -68,3 +68,25 @@ export async function ensureSsoUserDefaults(
 
   return { verifiedEmail: verified.count > 0, grantedViewer };
 }
+
+/**
+ * Whether an auth hook is running for the Microsoft sign-in callback.
+ *
+ * Better Auth hands hooks the route's pattern as `ctx.path`
+ * ("/callback/:id") and the provider in `ctx.params.id`, so the path alone
+ * never names Microsoft. Matching "/callback/microsoft" in the path (what
+ * this used to do) was always false: none of the Microsoft-only steps ran.
+ * The literal path is still accepted in case a version passes the URL.
+ */
+export function isMicrosoftCallback(
+  path: string | undefined,
+  params: unknown,
+): boolean {
+  const p = path ?? "";
+  if (p.includes("/callback/microsoft")) return true;
+  const id =
+    params && typeof params === "object"
+      ? (params as { id?: unknown }).id
+      : undefined;
+  return p.startsWith("/callback") && id === "microsoft";
+}
