@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { formatDate } from "@/lib/utils/date-format";
 import {
@@ -16,11 +16,15 @@ import {
   ExternalLink,
   Clock3,
   RotateCcw,
+  ListTree,
+  Tags,
 } from "lucide-react";
 import { usePermissions } from "@/hooks/use-permissions";
 import { PERMISSIONS } from "@/core/domain/value-objects/permission-key";
 import { parseBlocks } from "@/lib/knowledge-base/schema";
-import { KnowledgeBlocksView } from "./KnowledgeBlocksView";
+import { parseProperties } from "@/lib/knowledge-base/markdown";
+import { KnowledgeBlocksView, outlineOf } from "./KnowledgeBlocksView";
+import { Anchor, InlineText } from "./inline-text";
 import { ProtectedPdfViewer } from "./ProtectedPdfViewer";
 import {
   AgreementReportPanel,
@@ -99,6 +103,35 @@ export function KnowledgeReader({
   useEffect(() => {
     void reload();
   }, [reload]);
+
+  // "On this page" follows the reader: the heading at the top of the view,
+  // or near the end of the page (where headings can't reach the top) the
+  // last one in view. A heading picked from the list is shown right away.
+  const [currentHeading, setCurrentHeading] = useState<string | null>(null);
+  const pickedAt = useRef(0);
+  useEffect(() => {
+    if (!document) return;
+    const headings = Array.from(
+      window.document.querySelectorAll<HTMLElement>("article [id^='kb-']"),
+    );
+    if (headings.length === 0) return;
+    const onScroll = () => {
+      if (Date.now() - pickedAt.current < 800) return;
+      const atEnd =
+        window.innerHeight + window.scrollY >=
+        window.document.documentElement.scrollHeight - 4;
+      const line = atEnd ? window.innerHeight * 0.6 : 120;
+      let current: string | null = headings[0].id;
+      for (const heading of headings) {
+        if (heading.getBoundingClientRect().top <= line) current = heading.id;
+        else break;
+      }
+      setCurrentHeading(current);
+    };
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, [document]);
 
   async function action(name: "publish" | "archive") {
     if (!document || busy) return;
@@ -205,6 +238,11 @@ export function KnowledgeReader({
   const blocks =
     document.sourceType === "EDITOR" ? parseBlocks(document.blocks) : [];
   const isPending = document.publishedVersion !== document.latestVersion;
+  // Shown beside the article: its outline and its properties (front matter).
+  const outline = outlineOf(blocks);
+  const properties = blocks
+    .filter((b) => b.type === "properties")
+    .flatMap((b) => parseProperties(b.text));
   const revisionQuery = historicalVersion
     ? "?version=" + historicalVersion
     : draft
@@ -212,7 +250,7 @@ export function KnowledgeReader({
       : "";
 
   return (
-    <div className="mx-auto max-w-7xl space-y-7 pb-14">
+    <div className="w-full space-y-7 pb-14">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Link
           href="/knowledge-base"
@@ -296,7 +334,7 @@ export function KnowledgeReader({
         </p>
       )}
 
-      <div className="grid gap-7 lg:grid-cols-[minmax(0,1fr)_280px]">
+      <div className="grid gap-7 lg:grid-cols-[minmax(0,1fr)_300px] lg:items-start">
         <article className="bg-card min-w-0 overflow-hidden rounded-xl border shadow-sm">
           <div className="bg-muted/30 border-b px-7 py-8 sm:px-11 sm:py-10">
             <div className="text-muted-foreground flex flex-wrap items-center gap-3 text-xs font-semibold tracking-[.14em] uppercase">
@@ -359,7 +397,69 @@ export function KnowledgeReader({
             )}
         </article>
 
-        <aside className="space-y-5">
+        {/* Stays in view while reading */}
+        <aside className="space-y-5 lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto lg:pr-1">
+          {outline.length > 1 ? (
+            <nav
+              aria-label="On this page"
+              className="bg-card rounded-xl border p-5 shadow-sm"
+            >
+              <div className="flex items-center gap-2">
+                <ListTree className="text-muted-foreground h-4 w-4" />
+                <h2 className="text-sm font-semibold">On this page</h2>
+              </div>
+              <ol className="mt-3 space-y-0.5 text-sm">
+                {outline.map((entry) => (
+                  <li key={entry.id}>
+                    <a
+                      href={`#${entry.id}`}
+                      title={entry.text}
+                      onClick={() => {
+                        pickedAt.current = Date.now();
+                        setCurrentHeading(entry.id);
+                      }}
+                      aria-current={
+                        currentHeading === entry.id ? "location" : undefined
+                      }
+                      className={
+                        "hover:text-foreground hover:bg-muted block truncate rounded-md border-l-2 px-2 py-1 transition-colors " +
+                        (currentHeading === entry.id
+                          ? "border-barq-yellow text-foreground bg-muted/60 font-medium "
+                          : "text-muted-foreground border-transparent ") +
+                        (entry.level === 2
+                          ? "pl-5 text-[13px]"
+                          : entry.level === 3
+                            ? "pl-8 text-[12.5px]"
+                            : "")
+                      }
+                    >
+                      {entry.text}
+                    </a>
+                  </li>
+                ))}
+              </ol>
+            </nav>
+          ) : null}
+          {properties.length > 0 ? (
+            <div className="bg-card rounded-xl border p-5 shadow-sm">
+              <div className="flex items-center gap-2">
+                <Tags className="text-muted-foreground h-4 w-4" />
+                <h2 className="text-sm font-semibold">Properties</h2>
+              </div>
+              <dl className="mt-3 space-y-2.5 text-sm">
+                {properties.map((property, i) => (
+                  <div key={`${property.key}-${i}`} className="min-w-0">
+                    <dt className="text-muted-foreground text-xs">
+                      {humanizeKey(property.key)}
+                    </dt>
+                    <dd className="mt-0.5 font-medium break-words">
+                      <PropertyValue value={property.value} />
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
+          ) : null}
           <div className="bg-card rounded-xl border p-6 shadow-sm">
             <div className="flex items-center gap-2">
               <BookOpen className="text-muted-foreground h-5 w-5" />
@@ -452,4 +552,25 @@ export function KnowledgeReader({
       </div>
     </div>
   );
+}
+
+/** "publishedAt" → "Published at", "doc_url" → "Doc url". */
+function humanizeKey(key: string): string {
+  const words = key
+    .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+    .replace(/[_-]+/g, " ")
+    .trim()
+    .toLowerCase();
+  return words ? words[0].toUpperCase() + words.slice(1) : key;
+}
+
+/** A property's value: links open, dates read as dates. */
+function PropertyValue({ value }: { value: string }) {
+  if (/^https?:\/\/\S+$/.test(value)) {
+    return <Anchor href={value}>{value.replace(/^https?:\/\//, "")}</Anchor>;
+  }
+  if (/^\d{4}-\d{2}-\d{2}(T[\d:.]+Z?)?$/.test(value)) {
+    return <>{formatDate(value)}</>;
+  }
+  return <InlineText text={value} />;
 }

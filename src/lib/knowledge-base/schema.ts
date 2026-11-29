@@ -1,23 +1,39 @@
 import { z } from "zod";
 
 // Block editor: typed text only. Never persist or render arbitrary HTML.
+// - code: `text` is the code, `lang` its language.
+// - table: `text` is a Markdown pipe table (header, separator, rows).
+// - divider: a horizontal rule; `text` is empty.
+// - minorheading: a third heading level (#### or a bold line on its own,
+//   such as a question in an FAQ).
+// - properties: "key: value" lines (a Markdown file's front matter), shown
+//   beside the article rather than in it.
 export const BLOCK_TYPES = [
   "paragraph",
   "heading",
   "subheading",
+  "minorheading",
   "bullet",
   "numbered",
   "quote",
+  "code",
+  "table",
+  "divider",
+  "properties",
 ] as const;
+/** Generous limits: a long guide or a pasted reference page fits. */
+export const MAX_KNOWLEDGE_BLOCKS = 5000;
+export const MAX_KNOWLEDGE_BLOCK_TEXT = 100000;
 export const knowledgeBlockSchema = z.object({
   id: z.string().min(1).max(80),
   type: z.enum(BLOCK_TYPES),
-  text: z.string().max(12000),
+  text: z.string().max(MAX_KNOWLEDGE_BLOCK_TEXT),
+  lang: z.string().trim().max(40).optional(),
 });
 export const knowledgeBlocksSchema = z
   .array(knowledgeBlockSchema)
   .min(1)
-  .max(150);
+  .max(MAX_KNOWLEDGE_BLOCKS);
 export type KnowledgeBlock = z.infer<typeof knowledgeBlockSchema>;
 
 export const KNOWLEDGE_CATEGORIES = [
@@ -90,9 +106,10 @@ export type PdfMetadataInput = z.infer<typeof pdfMetadataSchema>;
 
 export function blocksToText(blocks: KnowledgeBlock[]): string {
   return blocks
+    .filter((block) => block.type !== "divider")
     .map((block) => block.text)
     .join("\n")
-    .slice(0, 120000);
+    .slice(0, 500000);
 }
 
 export function parseBlocks(input: unknown): KnowledgeBlock[] {

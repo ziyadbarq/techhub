@@ -754,6 +754,19 @@ export function KnowledgeComposer({
                 onChange={updateBlocks}
                 disabled={busy}
                 toolbarTarget={dockTools}
+                onImportMeta={({ title, summary }) =>
+                  // A pasted document's title and description fill empty
+                  // fields; what the author already wrote stays.
+                  setMetadata((previous) => ({
+                    ...previous,
+                    title: previous.title.trim()
+                      ? previous.title
+                      : (title ?? "").slice(0, 200),
+                    summary: previous.summary.trim()
+                      ? previous.summary
+                      : (summary ?? "").slice(0, 1500),
+                  }))
+                }
               />
             </>
           )}

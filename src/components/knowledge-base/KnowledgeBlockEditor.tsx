@@ -15,15 +15,20 @@ import { toast } from "sonner";
 import {
   ArrowDown,
   ArrowUp,
+  Code2,
   Copy,
   GripVertical,
   Heading1,
   Heading2,
+  Heading3,
   List,
   ListOrdered,
   Pilcrow,
   Plus,
+  Minus,
   Quote,
+  Table2,
+  Tags,
   Trash2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -47,12 +52,17 @@ import {
   MAX_BLOCK_TEXT,
   countWords,
   detectShortcut,
+  MULTILINE_TYPES,
   nextBlockType,
   parsePastedText,
   type BlockType,
 } from "@/lib/knowledge-base/editor";
+import {
+  importMarkdown,
+  looksLikeMarkdown,
+} from "@/lib/knowledge-base/markdown";
 import { cn } from "@/lib/utils";
-import { listNumbers } from "./KnowledgeBlocksView";
+import { listNumbers, TableBlock } from "./KnowledgeBlocksView";
 
 export const BLOCK_STYLES: ReadonlyArray<{
   type: BlockType;
@@ -63,27 +73,47 @@ export const BLOCK_STYLES: ReadonlyArray<{
   { type: "paragraph", label: "Text", hint: "", icon: Pilcrow },
   { type: "heading", label: "Heading", hint: "#", icon: Heading1 },
   { type: "subheading", label: "Subheading", hint: "##", icon: Heading2 },
+  {
+    type: "minorheading",
+    label: "Small heading",
+    hint: "###",
+    icon: Heading3,
+  },
   { type: "bullet", label: "Bulleted list", hint: "-", icon: List },
   { type: "numbered", label: "Numbered list", hint: "1.", icon: ListOrdered },
   { type: "quote", label: "Quote / note", hint: ">", icon: Quote },
+  { type: "code", label: "Code", hint: "```", icon: Code2 },
+  { type: "table", label: "Table", hint: "| |", icon: Table2 },
+  { type: "divider", label: "Divider", hint: "---", icon: Minus },
+  { type: "properties", label: "Properties", hint: "", icon: Tags },
 ];
 
 const TEXT_STYLE: Record<BlockType, string> = {
   paragraph: "text-[15px] leading-7",
   heading: "text-2xl font-semibold leading-snug tracking-tight",
   subheading: "text-lg font-semibold leading-snug",
+  minorheading: "text-[15px] font-semibold leading-7",
   bullet: "text-[15px] leading-7",
   numbered: "text-[15px] leading-7",
   quote: "text-[15px] italic leading-7",
+  code: "font-mono text-[13px] leading-6 whitespace-pre",
+  table: "font-mono text-[13px] leading-6 whitespace-pre",
+  divider: "",
+  properties: "font-mono text-[13px] leading-6",
 };
 
 const PLACEHOLDER: Record<BlockType, string> = {
   paragraph: "Type here — use # for a heading, - for a list, 1. for steps",
   heading: "Heading",
   subheading: "Subheading",
+  minorheading: "Small heading — a question, a step name",
   bullet: "List item",
   numbered: "Step",
   quote: "Quote or important note",
+  code: "Paste or type code",
+  table: "| Column | Column |\n| --- | --- |\n| Value | Value |",
+  divider: "",
+  properties: "key: value — one per line (shown beside the article)",
 };
 
 export function newBlockId(): string {
@@ -118,9 +148,18 @@ export function KnowledgeBlockEditor({
   toolbarEnd,
   toolbarTarget,
   disabled = false,
+  onImportMeta,
 }: {
   blocks: KnowledgeBlock[];
   onChange: (next: KnowledgeBlock[]) => void;
+  /**
+   * A pasted Markdown document's title and description (front matter or
+   * its first heading), for the article's title and summary.
+   */
+  onImportMeta?: (meta: {
+    title: string | null;
+    summary: string | null;
+  }) => void;
   toolbarEnd?: ReactNode;
   /**
    * Render the text-style buttons into this element (a floating dock)
@@ -284,6 +323,23 @@ export function KnowledgeBlockEditor({
       return;
     }
 
+    // Code, tables and properties keep their own lines: Enter adds one;
+    // Ctrl/Cmd+Enter starts a new block after them.
+    if (MULTILINE_TYPES.has(block.type) && event.key === "Enter") {
+      if (!event.metaKey && !event.ctrlKey) return;
+      event.preventDefault();
+      const created: KnowledgeBlock = {
+        id: newBlockId(),
+        type: "paragraph",
+        text: "",
+      };
+      const next = [...blocks];
+      next.splice(index + 1, 0, created);
+      onChange(next);
+      focusLater(created.id, 0);
+      return;
+    }
+
     if (
       event.key === "Enter" &&
       !event.shiftKey &&
@@ -313,6 +369,7 @@ export function KnowledgeBlockEditor({
     }
 
     if (event.key === "Backspace" && collapsed && start === 0) {
+      if (MULTILINE_TYPES.has(block.type) && block.text) return;
       if (block.type !== "paragraph") {
         event.preventDefault();
         setType(block.id, "paragraph");
@@ -371,9 +428,21 @@ export function KnowledgeBlockEditor({
     index: number,
   ) {
     const raw = event.clipboardData.getData("text/plain");
+    // Inside code or a table, paste is just text.
+    if (MULTILINE_TYPES.has(block.type)) return;
     if (!raw.trim().includes("\n")) return;
-    const parsed = parsePastedText(raw);
-    if (parsed.length < 2) return;
+    // A Markdown document keeps its structure: front matter, headings,
+    // code, tables and lists, instead of one block per line.
+    const markdown = looksLikeMarkdown(raw) ? importMarkdown(raw) : null;
+    if (markdown && (markdown.title || markdown.summary)) {
+      onImportMeta?.({ title: markdown.title, summary: markdown.summary });
+    }
+    const parsed = markdown ? markdown.blocks : parsePastedText(raw);
+    if (parsed.length === 0) {
+      if (markdown) event.preventDefault();
+      return;
+    }
+    if (parsed.length < 2 && !markdown) return;
     event.preventDefault();
 
     const element = event.currentTarget;
@@ -384,14 +453,23 @@ export function KnowledgeBlockEditor({
     const kept = rest.slice(0, Math.max(0, room));
     if (kept.length < rest.length)
       toast.warning(
-        "Some pasted lines were skipped — articles are limited to " +
+        "Some pasted content was skipped — articles are limited to " +
           MAX_BLOCKS +
           " blocks.",
+      );
+    if (markdown)
+      toast.success(
+        `Imported ${parsed.length} block${parsed.length === 1 ? "" : "s"} from Markdown`,
       );
 
     const replaceCurrent = !before.trim() && !after.trim();
     const head: KnowledgeBlock = replaceCurrent
-      ? { ...block, type: first.type, text: first.text }
+      ? {
+          ...block,
+          type: first.type,
+          text: first.text,
+          ...(first.lang ? { lang: first.lang } : {}),
+        }
       : { ...block, text: (before + first.text).slice(0, MAX_BLOCK_TEXT) };
     const created = kept.map((entry) => ({ ...entry, id: newBlockId() }));
     const last = created.at(-1) ?? head;
@@ -489,6 +567,7 @@ export function KnowledgeBlockEditor({
                     "group/block relative flex items-start gap-3",
                     block.type === "heading" && index > 0 && "pt-4",
                     block.type === "subheading" && index > 0 && "pt-2",
+                    block.type === "minorheading" && index > 0 && "pt-1",
                   )}
                 >
                   {/* Block menu */}
@@ -584,41 +663,125 @@ export function KnowledgeBlockEditor({
                     </span>
                   )}
 
-                  <div
-                    className={cn(
-                      "min-w-0 flex-1",
-                      block.type === "quote" &&
-                        "border-barq-yellow bg-muted/50 border-l-4 px-4 py-1.5",
-                    )}
-                  >
-                    <textarea
-                      ref={register(block.id)}
-                      rows={1}
-                      value={block.text}
-                      maxLength={MAX_BLOCK_TEXT}
-                      disabled={disabled}
-                      spellCheck
-                      aria-label={
-                        (BLOCK_STYLES.find((style) => style.type === block.type)
-                          ?.label ?? "Text") +
-                        " block " +
-                        (index + 1)
-                      }
-                      placeholder={
-                        showPlaceholder ? PLACEHOLDER[block.type] : undefined
-                      }
-                      onFocus={() => setActiveId(block.id)}
-                      onChange={(event) =>
-                        handleChange(block, event.currentTarget)
-                      }
-                      onKeyDown={(event) => handleKeyDown(event, block, index)}
-                      onPaste={(event) => handlePaste(event, block, index)}
+                  {block.type === "divider" ? (
+                    <button
+                      type="button"
+                      aria-label={"Divider block " + (index + 1)}
+                      onClick={() => setActiveId(block.id)}
+                      className="min-w-0 flex-1 py-3"
+                    >
+                      <hr className="border-border" />
+                    </button>
+                  ) : (
+                    <div
                       className={cn(
-                        "placeholder:text-muted-foreground/50 block w-full resize-none overflow-hidden bg-transparent outline-none disabled:opacity-60",
-                        TEXT_STYLE[block.type],
+                        "min-w-0 flex-1",
+                        block.type === "quote" &&
+                          "border-barq-yellow bg-muted/50 border-l-4 px-4 py-1.5",
+                        block.type === "code" &&
+                          "overflow-hidden rounded-lg border bg-zinc-950 text-zinc-100 dark:bg-zinc-900",
+                        block.type === "table" && "rounded-lg",
+                        block.type === "properties" &&
+                          "bg-muted/40 rounded-lg border border-dashed px-3 py-2",
                       )}
-                    />
-                  </div>
+                    >
+                      {block.type === "code" ? (
+                        <div className="flex items-center border-b border-white/10 px-3 py-1">
+                          <input
+                            value={block.lang ?? ""}
+                            disabled={disabled}
+                            onChange={(event) =>
+                              onChange(
+                                blocks.map((entry) =>
+                                  entry.id === block.id
+                                    ? {
+                                        ...entry,
+                                        lang: event.target.value
+                                          .replace(/\s/g, "")
+                                          .slice(0, 40),
+                                      }
+                                    : entry,
+                                ),
+                              )
+                            }
+                            placeholder="language"
+                            aria-label="Code language"
+                            className="w-32 bg-transparent font-mono text-[11px] tracking-wide text-zinc-400 uppercase outline-none placeholder:text-zinc-600"
+                          />
+                        </div>
+                      ) : null}
+                      {block.type === "properties" ? (
+                        <p className="text-muted-foreground mb-1 text-[11px] font-semibold tracking-wide uppercase">
+                          Properties · shown beside the article
+                        </p>
+                      ) : null}
+                      {block.type === "table" &&
+                      !isActive &&
+                      block.text.trim() ? (
+                        <div
+                          role="button"
+                          tabIndex={0}
+                          aria-label={"Table block " + (index + 1) + ", edit"}
+                          onClick={() => {
+                            setActiveId(block.id);
+                            focusLater(block.id, -1);
+                          }}
+                          onKeyDown={(event) => {
+                            if (event.key === "Enter") {
+                              event.preventDefault();
+                              setActiveId(block.id);
+                              focusLater(block.id, -1);
+                            }
+                          }}
+                          className="hover:ring-ring/30 cursor-text rounded-lg transition-shadow hover:ring-2"
+                        >
+                          <TableBlock source={block.text} />
+                        </div>
+                      ) : (
+                        <textarea
+                          ref={register(block.id)}
+                          rows={1}
+                          value={block.text}
+                          maxLength={MAX_BLOCK_TEXT}
+                          disabled={disabled}
+                          spellCheck={!MULTILINE_TYPES.has(block.type)}
+                          wrap={
+                            block.type === "code" || block.type === "table"
+                              ? "off"
+                              : undefined
+                          }
+                          aria-label={
+                            (BLOCK_STYLES.find(
+                              (style) => style.type === block.type,
+                            )?.label ?? "Text") +
+                            " block " +
+                            (index + 1)
+                          }
+                          placeholder={
+                            showPlaceholder || MULTILINE_TYPES.has(block.type)
+                              ? PLACEHOLDER[block.type]
+                              : undefined
+                          }
+                          onFocus={() => setActiveId(block.id)}
+                          onChange={(event) =>
+                            handleChange(block, event.currentTarget)
+                          }
+                          onKeyDown={(event) =>
+                            handleKeyDown(event, block, index)
+                          }
+                          onPaste={(event) => handlePaste(event, block, index)}
+                          className={cn(
+                            "placeholder:text-muted-foreground/50 block w-full resize-none overflow-hidden bg-transparent outline-none disabled:opacity-60",
+                            TEXT_STYLE[block.type],
+                            block.type === "code" &&
+                              "overflow-x-auto px-3 py-2 placeholder:text-zinc-600",
+                            block.type === "table" &&
+                              "bg-muted/30 overflow-x-auto rounded-lg border px-3 py-2",
+                          )}
+                        />
+                      )}
+                    </div>
+                  )}
                 </div>
               );
             })}
@@ -636,11 +799,12 @@ export function KnowledgeBlockEditor({
 
         <div className="bg-muted/30 text-muted-foreground flex flex-wrap items-center justify-between gap-2 rounded-b-xl border-t px-4 py-2 text-xs">
           <span>
-            {words} {words === 1 ? "word" : "words"} · {blocks.length}/
-            {MAX_BLOCKS} blocks
+            {words} {words === 1 ? "word" : "words"} · {blocks.length}{" "}
+            {blocks.length === 1 ? "block" : "blocks"}
           </span>
           <span>
-            Paste from Word or email — lines and lists are split automatically.
+            Paste Markdown (with its --- header), Word or email — headings,
+            code, tables and lists keep their shape.
           </span>
         </div>
       </div>

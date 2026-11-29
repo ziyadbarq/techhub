@@ -1,11 +1,25 @@
-import type { KnowledgeBlock } from "./schema";
+import {
+  MAX_KNOWLEDGE_BLOCKS,
+  MAX_KNOWLEDGE_BLOCK_TEXT,
+  type KnowledgeBlock,
+} from "./schema";
 
 export type BlockType = KnowledgeBlock["type"];
 
-export const MAX_BLOCKS = 150;
-export const MAX_BLOCK_TEXT = 12000;
+export const MAX_BLOCKS = MAX_KNOWLEDGE_BLOCKS;
+export const MAX_BLOCK_TEXT = MAX_KNOWLEDGE_BLOCK_TEXT;
+
+/** Blocks whose text keeps its own line breaks (Enter adds a line). */
+export const MULTILINE_TYPES: ReadonlySet<BlockType> = new Set([
+  "code",
+  "table",
+  "properties",
+]);
 
 const SHORTCUTS: ReadonlyArray<[RegExp, BlockType]> = [
+  [/^```\s*$/, "code"],
+  [/^---\s*$/, "divider"],
+  [/^###\s+/, "minorheading"],
   [/^##\s+/, "subheading"],
   [/^#\s+/, "heading"],
   [/^[-*•]\s+/, "bullet"],
@@ -35,7 +49,7 @@ export function detectShortcut(
  */
 export function parsePastedText(
   raw: string,
-): Array<{ type: BlockType; text: string }> {
+): Array<{ type: BlockType; text: string; lang?: string }> {
   const lines = raw.replace(/\r\n?/g, "\n").split("\n");
   const result: Array<{ type: BlockType; text: string }> = [];
   for (const line of lines) {
@@ -56,6 +70,11 @@ export function nextBlockType(type: BlockType): BlockType {
   return type === "bullet" || type === "numbered" ? type : "paragraph";
 }
 
+/** Blocks a reader sees in the body (properties sit beside it). */
+export function isBodyBlock(block: KnowledgeBlock): boolean {
+  return block.type !== "properties";
+}
+
 export function countWords(blocks: readonly KnowledgeBlock[]): number {
   let words = 0;
   for (const block of blocks) {
@@ -66,5 +85,7 @@ export function countWords(blocks: readonly KnowledgeBlock[]): number {
 }
 
 export function hasContent(blocks: readonly KnowledgeBlock[]): boolean {
-  return blocks.some((block) => block.text.trim().length > 0);
+  return blocks.some(
+    (block) => block.type === "divider" || block.text.trim().length > 0,
+  );
 }

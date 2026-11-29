@@ -7,6 +7,8 @@ import {
   createKnowledgeSchema,
   editKnowledgeSchema,
   knowledgeBlocksSchema,
+  MAX_KNOWLEDGE_BLOCK_TEXT,
+  MAX_KNOWLEDGE_BLOCKS,
   pdfMetadataSchema,
 } from "../schema";
 
@@ -40,10 +42,38 @@ describe("Knowledge Base document validation", () => {
     ).toThrow();
     expect(() =>
       knowledgeBlocksSchema.parse([
-        { id: "p", type: "paragraph", text: "x".repeat(12001) },
+        {
+          id: "p",
+          type: "paragraph",
+          text: "x".repeat(MAX_KNOWLEDGE_BLOCK_TEXT + 1),
+        },
       ]),
     ).toThrow();
     expect(() => knowledgeBlocksSchema.parse([])).toThrow();
+    expect(() =>
+      knowledgeBlocksSchema.parse(
+        Array.from({ length: MAX_KNOWLEDGE_BLOCKS + 1 }, (_, i) => ({
+          id: `b${i}`,
+          type: "paragraph",
+          text: "x",
+        })),
+      ),
+    ).toThrow();
+  });
+
+  it("accepts long articles, code, tables, dividers and properties", () => {
+    const blocks = [
+      ...Array.from({ length: 400 }, (_, i) => ({
+        id: `p${i}`,
+        type: "paragraph" as const,
+        text: "Line",
+      })),
+      { id: "c", type: "code" as const, text: "x".repeat(20000), lang: "tsx" },
+      { id: "t", type: "table" as const, text: "| a |\n| --- |\n| 1 |" },
+      { id: "d", type: "divider" as const, text: "" },
+      { id: "m", type: "properties" as const, text: "license: MIT" },
+    ];
+    expect(knowledgeBlocksSchema.parse(blocks)).toHaveLength(404);
   });
 
   it("rejects unknown classifications", () => {
