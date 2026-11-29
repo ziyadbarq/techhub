@@ -430,9 +430,15 @@ export function KnowledgeComposer({
           },
         );
       }
-      const result = await response.json();
-      if (!response.ok)
-        throw new Error(result.error || "Unable to save the document.");
+      // A gateway in front of the app (file too large, timeout) answers
+      // with a page, not JSON: say what happened instead of a parse error.
+      const result = (await response.json().catch(() => null)) as {
+        id?: string;
+        version?: number;
+        error?: string;
+      } | null;
+      if (!response.ok || !result)
+        throw new Error(saveErrorMessage(response.status, result?.error));
       nextId = result.id as string;
       const nextVersion = result.version as number;
       setVersion(nextVersion);
@@ -1076,4 +1082,30 @@ export function KnowledgeComposer({
       </AlertDialog>
     </div>
   );
+}
+
+const SAVE_ERRORS: Record<string, string> = {
+  PRIVATE_GCS_STORAGE_REQUIRED:
+    "File storage isn't configured on this server, so PDFs can't be saved. Ask DevOps to set the storage bucket.",
+  PDF_TOO_LARGE: "The PDF is larger than 10 MB.",
+  INVALID_PDF_SIZE: "The PDF is empty or larger than 10 MB.",
+  ONLY_PDF_FILES_ALLOWED: "Only PDF files can be uploaded.",
+  INVALID_PDF_SIGNATURE:
+    "This file isn't a real PDF (it may be renamed). Export it as PDF and try again.",
+  VERSION_CONFLICT:
+    "Someone saved this document after you opened it. Reload to get their changes.",
+  RESTRICTED_DOCUMENT_ACCESS_REQUIRED: "You can't save restricted documents.",
+  INVALID_INPUT: "Some details are missing or invalid.",
+  KNOWLEDGE_REQUEST_FAILED:
+    "The server couldn't save the document. The reason is in the server logs (“Knowledge Base request failed”).",
+};
+
+/** A readable reason a save failed, with the status for whoever investigates. */
+function saveErrorMessage(status: number, code: string | undefined): string {
+  if (code && SAVE_ERRORS[code]) return SAVE_ERRORS[code];
+  if (status === 413)
+    return "The file is too large for the server's gateway (HTTP 413). Ask DevOps to raise the upload limit.";
+  if (status === 502 || status === 503 || status === 504)
+    return `The server didn't answer in time (HTTP ${status}). Try again; if it keeps happening, ask DevOps.`;
+  return `Unable to save the document (HTTP ${status}${code ? ` · ${code}` : ""}).`;
 }

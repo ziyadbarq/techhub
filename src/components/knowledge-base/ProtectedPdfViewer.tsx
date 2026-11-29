@@ -48,13 +48,17 @@ export function ProtectedPdfViewer({ src }: { src: string }) {
             error?: string;
           } | null;
           throw new Error(
-            ERRORS[body?.error ?? ""] ?? "The document couldn't be opened.",
+            ERRORS[body?.error ?? ""] ??
+              `The document couldn't be opened (HTTP ${response.status}${body?.error ? ` · ${body.error}` : ""}).`,
           );
         }
         const data = new Uint8Array(await response.arrayBuffer());
-        const pdfjs = await import("pdfjs-dist");
+        // The legacy build: the modern one needs very recent browsers
+        // (URL.parse, Promise.withResolvers…) and fails on an older Safari
+        // or a managed browser with only "couldn't be opened".
+        const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
         pdfjs.GlobalWorkerOptions.workerSrc = new URL(
-          "pdfjs-dist/build/pdf.worker.min.mjs",
+          "pdfjs-dist/legacy/build/pdf.worker.min.mjs",
           import.meta.url,
         ).toString();
         const task = pdfjs.getDocument({ data });
@@ -64,13 +68,20 @@ export function ProtectedPdfViewer({ src }: { src: string }) {
         setState({ status: "ready", pdf });
       } catch (error) {
         if (cancelled) return;
+        // For whoever investigates: the real reason, in the browser console.
+        console.error("[Knowledge Base] PDF viewer failed", error);
+        const known =
+          error instanceof Error &&
+          Object.values(ERRORS).includes(error.message);
         setState({
           status: "error",
-          message:
-            error instanceof Error &&
-            Object.values(ERRORS).includes(error.message)
-              ? error.message
-              : "The document couldn't be opened.",
+          message: known
+            ? (error as Error).message
+            : `The document couldn't be opened${
+                error instanceof Error && error.message
+                  ? ` (${error.message.slice(0, 120)})`
+                  : ""
+              }.`,
         });
       }
     })();
