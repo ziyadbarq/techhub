@@ -773,116 +773,176 @@ export function KnowledgeComposer({
         </div>
 
         {/* Sidebar */}
-        <aside className="space-y-4 lg:sticky lg:top-20">
-          <div className="bg-card space-y-4 rounded-xl border p-5 shadow-sm">
-            <h3 className="font-semibold">Details</h3>
-            <div className="space-y-1.5">
-              <Label htmlFor="knowledge-folder">Folder</Label>
-              <Select
-                value={metadata.folderId ?? ROOT}
-                onValueChange={(value) =>
-                  updateMeta("folderId", value === ROOT ? null : value)
-                }
+        {/* Save / publish come first and stay in view; the settings under
+            them scroll on their own when taller than the screen. */}
+        <aside className="flex flex-col gap-4 lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)]">
+          <div className="bg-card hidden shrink-0 rounded-xl border p-5 shadow-sm lg:block">
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge variant="outline" className="font-normal">
+                {status}
+              </Badge>
+              {dirty ? (
+                <Badge className="border-transparent bg-amber-100 font-normal text-amber-800 shadow-none hover:bg-amber-100 dark:bg-amber-900/40 dark:text-amber-200">
+                  Unsaved changes
+                </Badge>
+              ) : null}
+            </div>
+            <div className="mt-4 space-y-2">
+              {canPublish ? (
+                <Button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => {
+                    void submit(true);
+                  }}
+                  className="bg-barq-yellow text-barq-black hover:bg-barq-yellow/90 w-full"
+                >
+                  {busy ? <Loader2 className="animate-spin" /> : <Send />}
+                  Save &amp; publish
+                </Button>
+              ) : null}
+              <Button
+                type="button"
+                variant="outline"
+                disabled={busy}
+                onClick={() => {
+                  void submit(false);
+                }}
+                className="w-full"
               >
-                <SelectTrigger id="knowledge-folder" className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value={ROOT}>Library (top level)</SelectItem>
-                  {folders
-                    .map((folder) => ({
-                      id: folder.id,
-                      label: folderLabel(folder, folders),
-                    }))
-                    .sort((a, b) => a.label.localeCompare(b.label))
-                    .map((folder) => (
-                      <SelectItem key={folder.id} value={folder.id}>
-                        {folder.label}
-                      </SelectItem>
-                    ))}
-                </SelectContent>
-              </Select>
+                {busy && !canPublish ? (
+                  <Loader2 className="animate-spin" />
+                ) : (
+                  <Save />
+                )}
+                Save draft
+                <kbd className="bg-muted text-muted-foreground ml-auto rounded border px-1.5 font-mono text-[10px]">
+                  Ctrl S
+                </kbd>
+              </Button>
             </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="knowledge-classification">Access</Label>
-              <Select
-                value={metadata.classification}
-                onValueChange={(value) =>
-                  updateMeta(
-                    "classification",
-                    value as Metadata["classification"],
-                  )
-                }
-              >
-                <SelectTrigger id="knowledge-classification" className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="INTERNAL">
-                    Internal — all viewers
-                  </SelectItem>
-                  {(canRestrict ||
-                    metadata.classification === "RESTRICTED") && (
-                    <SelectItem value="RESTRICTED" disabled={!canRestrict}>
-                      Restricted — elevated access
-                    </SelectItem>
-                  )}
-                </SelectContent>
-              </Select>
-              {metadata.classification === "RESTRICTED" && (
-                <p className="flex gap-1.5 text-xs text-amber-700 dark:text-amber-300">
-                  <LockKeyhole className="mt-px size-3.5 shrink-0" /> Only
-                  accounts with restricted access can open it.
-                </p>
-              )}
-            </div>
-            <div className="flex items-start justify-between gap-3 rounded-lg border p-3">
-              <div className="space-y-0.5">
-                <Label htmlFor="knowledge-ack">
-                  Require employee agreement
-                </Label>
-                <p className="text-muted-foreground text-xs">
-                  Turn on only for policies employees must formally accept. They
-                  agree to each published version and you see who has. Off:
-                  employees just read it.
-                </p>
-              </div>
-              <Switch
-                id="knowledge-ack"
-                checked={metadata.requiresAcknowledgement}
-                onCheckedChange={(checked) =>
-                  updateMeta("requiresAcknowledgement", checked)
-                }
-              />
-            </div>
+            <p className="text-muted-foreground mt-3 text-xs">
+              {canPublish
+                ? "Publishing makes this version the one readers see."
+                : "Saving keeps a private draft until someone publishes it."}
+            </p>
           </div>
+          <div className="min-h-0 space-y-4 lg:overflow-y-auto lg:overscroll-contain lg:pr-1">
+            <div className="bg-card space-y-4 rounded-xl border p-5 shadow-sm">
+              <h3 className="font-semibold">Details</h3>
+              <div className="space-y-1.5">
+                <Label htmlFor="knowledge-folder">Folder</Label>
+                <Select
+                  value={metadata.folderId ?? ROOT}
+                  onValueChange={(value) =>
+                    updateMeta("folderId", value === ROOT ? null : value)
+                  }
+                >
+                  <SelectTrigger id="knowledge-folder" className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value={ROOT}>Library (top level)</SelectItem>
+                    {folders
+                      .map((folder) => ({
+                        id: folder.id,
+                        label: folderLabel(folder, folders),
+                      }))
+                      .sort((a, b) => a.label.localeCompare(b.label))
+                      .map((folder) => (
+                        <SelectItem key={folder.id} value={folder.id}>
+                          {folder.label}
+                        </SelectItem>
+                      ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="knowledge-classification">Access</Label>
+                <Select
+                  value={metadata.classification}
+                  onValueChange={(value) =>
+                    updateMeta(
+                      "classification",
+                      value as Metadata["classification"],
+                    )
+                  }
+                >
+                  <SelectTrigger
+                    id="knowledge-classification"
+                    className="w-full"
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="INTERNAL">
+                      Internal — all viewers
+                    </SelectItem>
+                    {(canRestrict ||
+                      metadata.classification === "RESTRICTED") && (
+                      <SelectItem value="RESTRICTED" disabled={!canRestrict}>
+                        Restricted — elevated access
+                      </SelectItem>
+                    )}
+                  </SelectContent>
+                </Select>
+                {metadata.classification === "RESTRICTED" && (
+                  <p className="flex gap-1.5 text-xs text-amber-700 dark:text-amber-300">
+                    <LockKeyhole className="mt-px size-3.5 shrink-0" /> Only
+                    accounts with restricted access can open it.
+                  </p>
+                )}
+              </div>
+              <div className="flex items-start justify-between gap-3 rounded-lg border p-3">
+                <div className="space-y-0.5">
+                  <Label htmlFor="knowledge-ack">
+                    Require employee agreement
+                  </Label>
+                  <p className="text-muted-foreground text-xs">
+                    Turn on only for policies employees must formally accept.
+                    They agree to each published version and you see who has.
+                    Off: employees just read it.
+                  </p>
+                </div>
+                <Switch
+                  id="knowledge-ack"
+                  checked={metadata.requiresAcknowledgement}
+                  onCheckedChange={(checked) =>
+                    updateMeta("requiresAcknowledgement", checked)
+                  }
+                />
+              </div>
+            </div>
 
-          {error && (
-            <p
-              role="alert"
-              className="bg-destructive/10 text-destructive flex items-start gap-2 rounded-lg p-3 text-xs leading-5"
-            >
-              <AlertCircle className="size-4 shrink-0" /> {error}
-            </p>
-          )}
-          <p className="text-muted-foreground flex items-start gap-2 px-1 text-xs">
-            <ShieldCheck className="mt-px size-3.5 shrink-0" />
-            Every save keeps a revision, so earlier versions stay available for
-            audit.
-          </p>
-
-          {sourceType === "EDITOR" && (
+            {error && (
+              <p
+                role="alert"
+                className="bg-destructive/10 text-destructive flex items-start gap-2 rounded-lg p-3 text-xs leading-5"
+              >
+                <AlertCircle className="size-4 shrink-0" /> {error}
+              </p>
+            )}
             <p className="text-muted-foreground flex items-start gap-2 px-1 text-xs">
-              <BookOpen className="mt-px size-3.5 shrink-0" />
-              <span>
-                Tip: type <kbd className="rounded border px-1 font-mono">#</kbd>{" "}
-                for a heading,{" "}
-                <kbd className="rounded border px-1 font-mono">-</kbd> for a
-                list or <kbd className="rounded border px-1 font-mono">1.</kbd>{" "}
-                for steps. Alt+Shift+↑↓ moves a line.
-              </span>
+              <ShieldCheck className="mt-px size-3.5 shrink-0" />
+              Every save keeps a revision, so earlier versions stay available
+              for audit.
             </p>
-          )}
+
+            {sourceType === "EDITOR" && (
+              <p className="text-muted-foreground flex items-start gap-2 px-1 text-xs">
+                <BookOpen className="mt-px size-3.5 shrink-0" />
+                <span>
+                  Tip: type{" "}
+                  <kbd className="rounded border px-1 font-mono">#</kbd> for a
+                  heading,{" "}
+                  <kbd className="rounded border px-1 font-mono">-</kbd> for a
+                  list or{" "}
+                  <kbd className="rounded border px-1 font-mono">1.</kbd> for
+                  steps. Alt+Shift+↑↓ moves a line.
+                </span>
+              </p>
+            )}
+          </div>
         </aside>
       </div>
 
@@ -944,46 +1004,49 @@ export function KnowledgeComposer({
                 </span>
               </Button>
               <span
-                className="bg-border mx-1 h-6 w-px shrink-0"
+                className="bg-border mx-1 h-6 w-px shrink-0 lg:hidden"
                 aria-hidden="true"
               />
             </>
           )}
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            disabled={busy}
-            onClick={() => {
-              void submit(false);
-            }}
-          >
-            {busy && !canPublish ? (
-              <Loader2 className="animate-spin" />
-            ) : (
-              <Save />
-            )}
-            <span className="hidden sm:inline">Save draft</span>
-            <span className="sm:hidden">Save</span>
-            <kbd className="bg-muted text-muted-foreground hidden rounded border px-1.5 font-mono text-[10px] md:inline">
-              Ctrl S
-            </kbd>
-          </Button>
-          {canPublish && (
+          {/* Wide screens: save / publish sit in the side panel instead. */}
+          <div className="flex items-center gap-1 lg:hidden">
             <Button
               type="button"
+              variant="ghost"
               size="sm"
               disabled={busy}
               onClick={() => {
-                void submit(true);
+                void submit(false);
               }}
-              className="bg-barq-yellow text-barq-black hover:bg-barq-yellow/90 rounded-xl"
             >
-              {busy ? <Loader2 className="animate-spin" /> : <Send />}
-              <span className="hidden sm:inline">Save &amp; publish</span>
-              <span className="sm:hidden">Publish</span>
+              {busy && !canPublish ? (
+                <Loader2 className="animate-spin" />
+              ) : (
+                <Save />
+              )}
+              <span className="hidden sm:inline">Save draft</span>
+              <span className="sm:hidden">Save</span>
+              <kbd className="bg-muted text-muted-foreground hidden rounded border px-1.5 font-mono text-[10px] md:inline">
+                Ctrl S
+              </kbd>
             </Button>
-          )}
+            {canPublish && (
+              <Button
+                type="button"
+                size="sm"
+                disabled={busy}
+                onClick={() => {
+                  void submit(true);
+                }}
+                className="bg-barq-yellow text-barq-black hover:bg-barq-yellow/90 rounded-xl"
+              >
+                {busy ? <Loader2 className="animate-spin" /> : <Send />}
+                <span className="hidden sm:inline">Save &amp; publish</span>
+                <span className="sm:hidden">Publish</span>
+              </Button>
+            )}
+          </div>
         </div>
       </div>
 
