@@ -12,6 +12,7 @@ import {
   useState,
   useEffect,
   useCallback,
+  useRef,
   type ReactNode,
 } from "react";
 import { useSessionContext } from "@/contexts/session-context";
@@ -53,47 +54,66 @@ interface PermissionsProviderProps {
  */
 export function PermissionsProvider({ children }: PermissionsProviderProps) {
   const { user, isPending } = useSessionContext();
+  const userId = user?.id ?? null;
   const rolePreview = useOptionalRolePreviewContext();
   const [permissions, setPermissions] = useState<PermissionKey[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  // Whose permissions are loaded. Loading shows only until the first answer
+  // for the signed-in user: the session is refetched whenever the browser
+  // tab regains focus, and showing "loading" again then emptied the sidebar
+  // and hid every permission-gated button until the answer came back.
+  const [loadedFor, setLoadedFor] = useState<string | null>(null);
   const [isError, setIsError] = useState(false);
+  const latestUserId = useRef(userId);
+  const loadedForRef = useRef<string | null>(null);
 
   const fetchPermissions = useCallback(async () => {
-    if (!user) {
+    const forUser = latestUserId.current;
+    if (!forUser) {
       setPermissions([]);
-      setIsLoading(false);
+      loadedForRef.current = null;
+      setLoadedFor(null);
       setIsError(false);
       return;
     }
 
     try {
-      setIsLoading(true);
+      const response = await fetch("/api/rbac/my-permissions", {
+        cache: "no-store",
+      });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const data = await response.json();
+      if (latestUserId.current !== forUser) return; // signed-in user changed
+      const next: PermissionKey[] = data.permissions || [];
+      // Same permissions: keep the same array, so nothing re-renders.
+      setPermissions((previous) =>
+        sameList(previous, next) ? previous : next,
+      );
       setIsError(false);
-      const response = await fetch("/api/rbac/my-permissions");
-      if (response.ok) {
-        const data = await response.json();
-        const userPermissions = data.permissions || [];
-        setPermissions(userPermissions);
-      } else {
-        // Server returned error - mark as error state, keep empty permissions
-        setIsError(true);
+    } catch (_error) {
+      if (latestUserId.current !== forUser) return;
+      // A failed refresh keeps what was already loaded; only a failed first
+      // load is an error.
+      if (loadedForRef.current !== forUser) {
         setPermissions([]);
+        setIsError(true);
       }
-    } catch (error) {
-      console.error("Failed to fetch permissions:", error);
-      // Network/fetch error - mark as error state, keep empty permissions
-      setIsError(true);
-      setPermissions([]);
     } finally {
-      setIsLoading(false);
+      if (latestUserId.current === forUser) {
+        loadedForRef.current = forUser;
+        setLoadedFor(forUser);
+      }
     }
-  }, [user]);
+  }, []);
 
+  // On sign-in, and silently each time the session is refetched (returning
+  // to the tab), so a role change made by an admin still arrives without a
+  // reload — and changes nothing on screen when the permissions are the same.
   useEffect(() => {
-    if (!isPending) {
-      fetchPermissions();
-    }
-  }, [fetchPermissions, isPending, user?.id]);
+    latestUserId.current = userId;
+    if (!isPending) fetchPermissions();
+  }, [fetchPermissions, isPending, userId, user]);
+
+  const isLoading = isPending || (userId !== null && loadedFor !== userId);
 
   const effectivePermissions = rolePreview?.previewPermissions ?? permissions;
   const hasNoEffectivePermissions = effectivePermissions.length === 0;
@@ -124,7 +144,7 @@ export function PermissionsProvider({ children }: PermissionsProviderProps) {
       value={{
         permissions: effectivePermissions,
         actualPermissions: permissions,
-        isLoading: isPending || isLoading,
+        isLoading,
         isError,
         hasNoPermissions: hasNoEffectivePermissions,
         isPreviewing: rolePreview?.isPreviewing ?? false,
@@ -153,4 +173,8 @@ export function usePermissionsContext(): PermissionsContextValue {
     );
   }
   return context;
+}
+
+function sameList(a: readonly string[], b: readonly string[]): boolean {
+  return a.length === b.length && a.every((value, i) => value === b[i]);
 }

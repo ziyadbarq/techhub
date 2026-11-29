@@ -82,7 +82,15 @@ export function FeatureFlagsProvider({ children }: FeatureFlagsProviderProps) {
         return;
       }
 
-      setEnabledFeatures(new Set(data.features));
+      // Polled every 30s and on returning to the tab: keep the same Set when
+      // nothing changed, so the sidebar and every gated component don't
+      // re-render for nothing.
+      const next = new Set<string>(data.features);
+      setEnabledFeatures((previous) =>
+        previous.size === next.size && [...next].every((f) => previous.has(f))
+          ? previous
+          : next,
+      );
       setError(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Unknown error occurred");
