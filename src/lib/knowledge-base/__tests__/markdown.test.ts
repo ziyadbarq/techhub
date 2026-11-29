@@ -161,3 +161,11 @@ describe("parseProperties", () => {
     );
   });
 });
+
+describe("looksLikeMarkdown on a pasted Word table", () => {
+  it("does not take a lone # column header for a heading", () => {
+    expect(
+      looksLikeMarkdown("4.1. Board\n#\nResponsibilities\n1\nAllocate budget."),
+    ).toBe(false);
+  });
+});

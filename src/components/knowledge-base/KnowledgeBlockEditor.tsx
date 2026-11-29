@@ -57,6 +57,7 @@ import {
   parsePastedText,
   type BlockType,
 } from "@/lib/knowledge-base/editor";
+import { htmlHasStructure, importHtml } from "@/lib/knowledge-base/html-import";
 import {
   importMarkdown,
   looksLikeMarkdown,
@@ -428,12 +429,20 @@ export function KnowledgeBlockEditor({
     index: number,
   ) {
     const raw = event.clipboardData.getData("text/plain");
+    const html = event.clipboardData.getData("text/html");
     // Inside code or a table, paste is just text.
     if (MULTILINE_TYPES.has(block.type)) return;
     if (!raw.trim().includes("\n")) return;
-    // A Markdown document keeps its structure: front matter, headings,
-    // code, tables and lists, instead of one block per line.
-    const markdown = looksLikeMarkdown(raw) ? importMarkdown(raw) : null;
+    // A document keeps its structure instead of one block per line. The
+    // formatted copy a browser or Word puts on the clipboard comes first
+    // (its headings, tables and lists — read as text, never kept as HTML);
+    // else Markdown source (front matter, headings, code, tables, lists).
+    const fromHtml = !!html && htmlHasStructure(html);
+    const markdown = fromHtml
+      ? importHtml(html)
+      : looksLikeMarkdown(raw)
+        ? importMarkdown(raw)
+        : null;
     if (markdown && (markdown.title || markdown.summary)) {
       onImportMeta?.({ title: markdown.title, summary: markdown.summary });
     }
@@ -459,7 +468,7 @@ export function KnowledgeBlockEditor({
       );
     if (markdown)
       toast.success(
-        `Imported ${parsed.length} block${parsed.length === 1 ? "" : "s"} from Markdown`,
+        `Imported ${parsed.length} block${parsed.length === 1 ? "" : "s"} from ${fromHtml ? "the copied page" : "Markdown"}`,
       );
 
     const replaceCurrent = !before.trim() && !after.trim();

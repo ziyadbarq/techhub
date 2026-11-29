@@ -229,7 +229,7 @@ export function TableBlock({ source }: { source: string }) {
                 scope="col"
                 className="text-foreground border-b px-3 py-2 font-semibold whitespace-nowrap"
               >
-                <InlineText text={cell} />
+                <CellText text={cell} />
               </th>
             ))}
           </tr>
@@ -239,7 +239,7 @@ export function TableBlock({ source }: { source: string }) {
             <tr key={r} className="even:bg-muted/25 border-b last:border-b-0">
               {head.map((_, c) => (
                 <td key={c} className="px-3 py-2 align-top">
-                  {row[c] ? <InlineText text={row[c]} /> : null}
+                  {row[c] ? <CellText text={row[c]} /> : null}
                 </td>
               ))}
             </tr>
@@ -247,5 +247,20 @@ export function TableBlock({ source }: { source: string }) {
         </tbody>
       </table>
     </div>
+  );
+}
+
+/** A table cell's text; `<br>` (as GitHub Markdown writes it) is a new line. */
+function CellText({ text }: { text: string }) {
+  const lines = text.split(/<br\s*\/?>/i);
+  return (
+    <>
+      {lines.map((line, i) => (
+        <span key={i}>
+          {i > 0 ? <br /> : null}
+          <InlineText text={line} />
+        </span>
+      ))}
+    </>
   );
 }

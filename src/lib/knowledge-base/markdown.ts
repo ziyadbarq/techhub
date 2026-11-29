@@ -40,7 +40,7 @@ export function looksLikeMarkdown(raw: string): boolean {
     /^---\n[\s\S]*?\n---\s*(\n|$)/.test(text.trimStart()) ||
     /^```/m.test(text) ||
     /^\s*\|.+\|\s*\n\s*\|?\s*:?-{3,}/m.test(text) ||
-    /^#{1,6}\s+\S/m.test(text)
+    /^#{1,6}[ \t]+\S/m.test(text)
   );
 }
 
