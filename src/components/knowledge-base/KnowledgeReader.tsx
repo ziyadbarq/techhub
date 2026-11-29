@@ -249,6 +249,93 @@ export function KnowledgeReader({
       ? "?draft=1"
       : "";
 
+  const showPendingLink =
+    !draft &&
+    !historicalVersion &&
+    document.canEdit &&
+    !!document.publishedVersion &&
+    isPending;
+  const showPublishedLink =
+    (!!draft || !!historicalVersion) && !!document.publishedVersion;
+  const showEdit = mayEdit && document.canEdit;
+  const showPublish =
+    mayPublish &&
+    document.canEdit &&
+    !historicalVersion &&
+    (draft || !document.publishedVersion);
+  const showArchive = mayArchive && document.canEdit;
+  const hasActions =
+    showPendingLink ||
+    showPublishedLink ||
+    showEdit ||
+    showPublish ||
+    showArchive;
+  // A policy this reader is asked to agree to (the published version).
+  const agreementHere =
+    document.requiresAcknowledgement &&
+    document.publishedVersion === document.version &&
+    !draft &&
+    !historicalVersion;
+  const actionButtons = (
+    <>
+      {!draft &&
+        !historicalVersion &&
+        document.canEdit &&
+        document.publishedVersion &&
+        isPending && (
+          <Link
+            href={`/knowledge-base/${articleId}?draft=1`}
+            className="hover:bg-muted rounded-xl border px-3 py-2 text-xs font-semibold"
+          >
+            View pending draft
+          </Link>
+        )}
+      {(draft || historicalVersion) && document.publishedVersion && (
+        <Link
+          href={"/knowledge-base/" + articleId}
+          className="hover:bg-muted rounded-xl border px-3 py-2 text-xs font-semibold"
+        >
+          Published version
+        </Link>
+      )}
+      {mayEdit && document.canEdit && (
+        <Link
+          href={`/knowledge-base/${articleId}/edit`}
+          className="hover:bg-muted inline-flex items-center gap-2 rounded-xl border px-4 py-2 text-sm font-semibold"
+        >
+          <Edit3 className="h-4 w-4" /> Edit
+        </Link>
+      )}
+      {mayPublish &&
+        document.canEdit &&
+        !historicalVersion &&
+        (draft || !document.publishedVersion) && (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => {
+              void action("publish");
+            }}
+            className="bg-barq-yellow text-barq-black inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold disabled:opacity-50"
+          >
+            <Send className="h-4 w-4" /> Publish v{document.latestVersion}
+          </button>
+        )}
+      {mayArchive && document.canEdit && (
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => {
+            void action("archive");
+          }}
+          className="inline-flex items-center gap-2 rounded-xl border border-red-300/30 px-4 py-2 text-sm font-semibold text-red-600 disabled:opacity-50 dark:text-red-300"
+        >
+          <Archive className="h-4 w-4" /> Archive
+        </button>
+      )}
+    </>
+  );
+
   return (
     <div className="w-full space-y-7 pb-14">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -258,63 +345,8 @@ export function KnowledgeReader({
         >
           <ArrowLeft className="h-4 w-4" /> Back to Knowledge Base
         </Link>
-        <div className="flex flex-wrap gap-2">
-          {!draft &&
-            !historicalVersion &&
-            document.canEdit &&
-            document.publishedVersion &&
-            isPending && (
-              <Link
-                href={`/knowledge-base/${articleId}?draft=1`}
-                className="hover:bg-muted rounded-xl border px-3 py-2 text-xs font-semibold"
-              >
-                View pending draft
-              </Link>
-            )}
-          {(draft || historicalVersion) && document.publishedVersion && (
-            <Link
-              href={"/knowledge-base/" + articleId}
-              className="hover:bg-muted rounded-xl border px-3 py-2 text-xs font-semibold"
-            >
-              Published version
-            </Link>
-          )}
-          {mayEdit && document.canEdit && (
-            <Link
-              href={`/knowledge-base/${articleId}/edit`}
-              className="hover:bg-muted inline-flex items-center gap-2 rounded-xl border px-4 py-2 text-sm font-semibold"
-            >
-              <Edit3 className="h-4 w-4" /> Edit
-            </Link>
-          )}
-          {mayPublish &&
-            document.canEdit &&
-            !historicalVersion &&
-            (draft || !document.publishedVersion) && (
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => {
-                  void action("publish");
-                }}
-                className="bg-barq-yellow text-barq-black inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold disabled:opacity-50"
-              >
-                <Send className="h-4 w-4" /> Publish v{document.latestVersion}
-              </button>
-            )}
-          {mayArchive && document.canEdit && (
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => {
-                void action("archive");
-              }}
-              className="inline-flex items-center gap-2 rounded-xl border border-red-300/30 px-4 py-2 text-sm font-semibold text-red-600 disabled:opacity-50 dark:text-red-300"
-            >
-              <Archive className="h-4 w-4" /> Archive
-            </button>
-          )}
-        </div>
+        {/* Wide screens: these sit in the side panel, always in view. */}
+        <div className="flex flex-wrap gap-2 lg:hidden">{actionButtons}</div>
       </div>
 
       {error && (
@@ -387,167 +419,207 @@ export function KnowledgeReader({
             document.publishedVersion === document.version &&
             !draft &&
             !historicalVersion && (
-              <PolicyAgreementCard
-                version={document.version}
-                agreedAt={document.acknowledgedAt}
-                previousAgreedVersion={document.previousAgreedVersion}
-                busy={busy}
-                onAgree={acknowledge}
-              />
+              <div id="kb-agreement" className="scroll-mt-24">
+                <PolicyAgreementCard
+                  version={document.version}
+                  agreedAt={document.acknowledgedAt}
+                  previousAgreedVersion={document.previousAgreedVersion}
+                  busy={busy}
+                  onAgree={acknowledge}
+                />
+              </div>
             )}
         </article>
 
         {/* Stays in view while reading */}
-        <aside className="space-y-5 lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto lg:pr-1">
-          {outline.length > 1 ? (
-            <nav
-              aria-label="On this page"
-              className="bg-card rounded-xl border p-5 shadow-sm"
-            >
-              <div className="flex items-center gap-2">
-                <ListTree className="text-muted-foreground h-4 w-4" />
-                <h2 className="text-sm font-semibold">On this page</h2>
-              </div>
-              <ol className="mt-3 space-y-0.5 text-sm">
-                {outline.map((entry) => (
-                  <li key={entry.id}>
-                    <a
-                      href={`#${entry.id}`}
-                      title={entry.text}
-                      onClick={() => {
-                        pickedAt.current = Date.now();
-                        setCurrentHeading(entry.id);
-                      }}
-                      aria-current={
-                        currentHeading === entry.id ? "location" : undefined
-                      }
-                      className={
-                        "hover:text-foreground hover:bg-muted block truncate rounded-md border-l-2 px-2 py-1 transition-colors " +
-                        (currentHeading === entry.id
-                          ? "border-barq-yellow text-foreground bg-muted/60 font-medium "
-                          : "text-muted-foreground border-transparent ") +
-                        (entry.level === 2
-                          ? "pl-5 text-[13px]"
-                          : entry.level === 3
-                            ? "pl-8 text-[12.5px]"
-                            : "")
-                      }
-                    >
-                      {entry.text}
-                    </a>
-                  </li>
-                ))}
-              </ol>
-            </nav>
-          ) : null}
-          {properties.length > 0 ? (
-            <div className="bg-card rounded-xl border p-5 shadow-sm">
-              <div className="flex items-center gap-2">
-                <Tags className="text-muted-foreground h-4 w-4" />
-                <h2 className="text-sm font-semibold">Properties</h2>
-              </div>
-              <dl className="mt-3 space-y-2.5 text-sm">
-                {properties.map((property, i) => (
-                  <div key={`${property.key}-${i}`} className="min-w-0">
-                    <dt className="text-muted-foreground text-xs">
-                      {humanizeKey(property.key)}
-                    </dt>
-                    <dd className="mt-0.5 font-medium break-words">
-                      <PropertyValue value={property.value} />
-                    </dd>
-                  </div>
-                ))}
-              </dl>
+        {/* The actions card comes first and stays in view; the outline,
+            properties and details under it scroll on their own when taller
+            than the screen. */}
+        <aside className="flex flex-col gap-5 lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)]">
+          {hasActions || agreementHere ? (
+            <div className="bg-card hidden shrink-0 rounded-xl border p-5 shadow-sm lg:block">
+              <p className="text-muted-foreground text-xs">
+                Version {document.version} ·{" "}
+                {historicalVersion
+                  ? "historical revision"
+                  : draft || !document.publishedVersion
+                    ? "working revision"
+                    : "published"}
+              </p>
+              {hasActions ? (
+                <div className="mt-3 flex flex-wrap gap-2">{actionButtons}</div>
+              ) : null}
+              {agreementHere ? (
+                document.acknowledgedAt ? (
+                  <p className="mt-3 flex items-center gap-1.5 text-xs text-emerald-700 dark:text-emerald-300">
+                    <ShieldCheck className="h-4 w-4" /> You agreed to this
+                    version · {formatDate(document.acknowledgedAt)}
+                  </p>
+                ) : (
+                  <a
+                    href="#kb-agreement"
+                    className="mt-3 flex items-center justify-between gap-2 rounded-lg bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-900 hover:bg-amber-100 dark:bg-amber-400/10 dark:text-amber-200"
+                  >
+                    Your agreement is needed
+                    <span aria-hidden>↓</span>
+                  </a>
+                )
+              ) : null}
             </div>
           ) : null}
-          <div className="bg-card rounded-xl border p-6 shadow-sm">
-            <div className="flex items-center gap-2">
-              <BookOpen className="text-muted-foreground h-5 w-5" />
-              <h2 className="font-semibold">Document details</h2>
-            </div>
-            <dl className="mt-5 space-y-4 text-sm">
-              <div>
-                <dt className="text-muted-foreground text-xs">Format</dt>
-                <dd className="mt-1 font-medium">
-                  {document.sourceType === "PDF"
-                    ? "View-only PDF"
-                    : "Knowledge article"}
-                </dd>
+          <div className="min-h-0 space-y-5 lg:overflow-y-auto lg:overscroll-contain lg:pr-1">
+            {outline.length > 1 ? (
+              <nav
+                aria-label="On this page"
+                className="bg-card rounded-xl border p-5 shadow-sm"
+              >
+                <div className="flex items-center gap-2">
+                  <ListTree className="text-muted-foreground h-4 w-4" />
+                  <h2 className="text-sm font-semibold">On this page</h2>
+                </div>
+                <ol className="mt-3 space-y-0.5 text-sm">
+                  {outline.map((entry) => (
+                    <li key={entry.id}>
+                      <a
+                        href={`#${entry.id}`}
+                        title={entry.text}
+                        onClick={() => {
+                          pickedAt.current = Date.now();
+                          setCurrentHeading(entry.id);
+                        }}
+                        aria-current={
+                          currentHeading === entry.id ? "location" : undefined
+                        }
+                        className={
+                          "hover:text-foreground hover:bg-muted block truncate rounded-md border-l-2 px-2 py-1 transition-colors " +
+                          (currentHeading === entry.id
+                            ? "border-barq-yellow text-foreground bg-muted/60 font-medium "
+                            : "text-muted-foreground border-transparent ") +
+                          (entry.level === 2
+                            ? "pl-5 text-[13px]"
+                            : entry.level === 3
+                              ? "pl-8 text-[12.5px]"
+                              : "")
+                        }
+                      >
+                        {entry.text}
+                      </a>
+                    </li>
+                  ))}
+                </ol>
+              </nav>
+            ) : null}
+            {properties.length > 0 ? (
+              <div className="bg-card rounded-xl border p-5 shadow-sm">
+                <div className="flex items-center gap-2">
+                  <Tags className="text-muted-foreground h-4 w-4" />
+                  <h2 className="text-sm font-semibold">Properties</h2>
+                </div>
+                <dl className="mt-3 space-y-2.5 text-sm">
+                  {properties.map((property, i) => (
+                    <div key={`${property.key}-${i}`} className="min-w-0">
+                      <dt className="text-muted-foreground text-xs">
+                        {humanizeKey(property.key)}
+                      </dt>
+                      <dd className="mt-0.5 font-medium break-words">
+                        <PropertyValue value={property.value} />
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
               </div>
-              <div>
-                <dt className="text-muted-foreground text-xs">
-                  Classification
-                </dt>
-                <dd className="mt-1 font-medium">{document.classification}</dd>
-              </div>
-              <div>
-                <dt className="text-muted-foreground text-xs">
-                  Published revision
-                </dt>
-                <dd className="mt-1 font-medium">
-                  {document.publishedVersion
-                    ? "v" + document.publishedVersion
-                    : "Not published"}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-muted-foreground text-xs">
-                  Employee agreement
-                </dt>
-                <dd className="mt-1 font-medium">
-                  {document.requiresAcknowledgement
-                    ? "Required"
-                    : "Not required"}
-                </dd>
-              </div>
-            </dl>
-          </div>
-          {document.canViewAgreements &&
-            document.requiresAcknowledgement &&
-            document.publishedVersion === document.version &&
-            !draft &&
-            !historicalVersion && (
-              <AgreementReportPanel
-                articleId={articleId}
-                version={document.version}
-              />
-            )}
-          {document.revisions.length > 0 && (
+            ) : null}
             <div className="bg-card rounded-xl border p-6 shadow-sm">
               <div className="flex items-center gap-2">
-                <History className="text-muted-foreground h-5 w-5" />
-                <h2 className="font-semibold">Revision history</h2>
+                <BookOpen className="text-muted-foreground h-5 w-5" />
+                <h2 className="font-semibold">Document details</h2>
               </div>
-              <ol className="mt-5 space-y-4">
-                {document.revisions.map((revision) => (
-                  <li
-                    key={revision.version}
-                    className="flex items-center justify-between gap-3 text-sm"
-                  >
-                    <Link
-                      href={`/knowledge-base/${articleId}?version=${revision.version}`}
-                      className="font-medium hover:underline"
-                    >
-                      Version {revision.version}
-                    </Link>
-                    <span className="text-muted-foreground text-xs">
-                      {formatDate(revision.createdAt)}
-                    </span>
-                  </li>
-                ))}
-              </ol>
-              <p className="text-muted-foreground mt-4 text-xs">
-                Revision snapshots are retained for auditability.
-              </p>
+              <dl className="mt-5 space-y-4 text-sm">
+                <div>
+                  <dt className="text-muted-foreground text-xs">Format</dt>
+                  <dd className="mt-1 font-medium">
+                    {document.sourceType === "PDF"
+                      ? "View-only PDF"
+                      : "Knowledge article"}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-muted-foreground text-xs">
+                    Classification
+                  </dt>
+                  <dd className="mt-1 font-medium">
+                    {document.classification}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-muted-foreground text-xs">
+                    Published revision
+                  </dt>
+                  <dd className="mt-1 font-medium">
+                    {document.publishedVersion
+                      ? "v" + document.publishedVersion
+                      : "Not published"}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-muted-foreground text-xs">
+                    Employee agreement
+                  </dt>
+                  <dd className="mt-1 font-medium">
+                    {document.requiresAcknowledgement
+                      ? "Required"
+                      : "Not required"}
+                  </dd>
+                </div>
+              </dl>
             </div>
-          )}
-          <Link
-            href="/knowledge-base"
-            className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1.5 text-sm font-medium"
-          >
-            <RotateCcw className="h-4 w-4" /> Browse library{" "}
-            <ExternalLink className="h-3.5 w-3.5" />
-          </Link>
+            {document.canViewAgreements &&
+              document.requiresAcknowledgement &&
+              document.publishedVersion === document.version &&
+              !draft &&
+              !historicalVersion && (
+                <AgreementReportPanel
+                  articleId={articleId}
+                  version={document.version}
+                />
+              )}
+            {document.revisions.length > 0 && (
+              <div className="bg-card rounded-xl border p-6 shadow-sm">
+                <div className="flex items-center gap-2">
+                  <History className="text-muted-foreground h-5 w-5" />
+                  <h2 className="font-semibold">Revision history</h2>
+                </div>
+                <ol className="mt-5 space-y-4">
+                  {document.revisions.map((revision) => (
+                    <li
+                      key={revision.version}
+                      className="flex items-center justify-between gap-3 text-sm"
+                    >
+                      <Link
+                        href={`/knowledge-base/${articleId}?version=${revision.version}`}
+                        className="font-medium hover:underline"
+                      >
+                        Version {revision.version}
+                      </Link>
+                      <span className="text-muted-foreground text-xs">
+                        {formatDate(revision.createdAt)}
+                      </span>
+                    </li>
+                  ))}
+                </ol>
+                <p className="text-muted-foreground mt-4 text-xs">
+                  Revision snapshots are retained for auditability.
+                </p>
+              </div>
+            )}
+            <Link
+              href="/knowledge-base"
+              className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1.5 text-sm font-medium"
+            >
+              <RotateCcw className="h-4 w-4" /> Browse library{" "}
+              <ExternalLink className="h-3.5 w-3.5" />
+            </Link>
+          </div>
         </aside>
       </div>
     </div>
