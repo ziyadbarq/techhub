@@ -1,5 +1,7 @@
+import { ChevronRight, Search } from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import type React from "react";
 
 import { Badge, Card, PillTab, PillTabs } from "@/components/design";
 import { prisma } from "@/infrastructure/database/prisma/client";
@@ -8,6 +10,17 @@ import { FEATURE_FLAGS } from "@/lib/features/feature-flag-keys";
 import { requireFeature } from "@/lib/features/server";
 import { PERMISSIONS } from "@/core/domain/value-objects/permission-key";
 import { hasPermission, requirePermission } from "@/lib/permissions/server";
+import { stepName } from "@/lib/workflows/builder/graph";
+import {
+  QUICK_FILTER_LABEL,
+  QUICK_FILTERS,
+  quickFilterOfStatus,
+  quickFilterWhere,
+  relativeTime,
+  requestSearchWhere,
+  resolveQuickFilter,
+  type QuickFilter,
+} from "@/lib/workflows/request-list-filters";
 import {
   requestListScopeWhere,
   resolveRequestListScope,
@@ -37,16 +50,6 @@ const SCOPE_COPY = {
   },
 } as const;
 
-const STATUSES = [
-  "DRAFT",
-  "SUBMITTED",
-  "IN_REVIEW",
-  "ON_HOLD",
-  "IN_PROGRESS",
-  "CLOSED",
-  "CANCELLED",
-] as const;
-
 function statusBadge(status: string, outcome: string | null) {
   if (status === "CLOSED") {
     return (
@@ -63,13 +66,39 @@ function statusBadge(status: string, outcome: string | null) {
         : status === "DRAFT"
           ? "neutral"
           : "purple";
-  return <Badge tone={tone}>{workflowLabel(status)}</Badge>;
+  return (
+    <Badge tone={tone}>
+      {status === "DRAFT" ? "Returned" : workflowLabel(status)}
+    </Badge>
+  );
 }
+
+function initials(name: string): string {
+  const parts = name.split(/[\s@.]+/).filter(Boolean);
+  return (
+    (parts[0]?.[0] ?? "?") +
+    (parts.length > 1 ? parts[parts.length - 1][0] : "")
+  ).toUpperCase();
+}
+
+const EMPTY: Record<string, string> = {
+  waiting: "Nothing is waiting for you. You're all caught up.",
+  open: "No open requests here.",
+  on_hold: "No requests are on hold.",
+  returned: "No requests are back with their requester.",
+  completed: "No completed requests yet.",
+  cancelled: "No cancelled requests.",
+};
 
 export default async function RequestsListPage({
   searchParams,
 }: {
-  searchParams: Promise<{ scope?: string; status?: string; formId?: string }>;
+  searchParams: Promise<{
+    scope?: string;
+    status?: string;
+    formId?: string;
+    q?: string;
+  }>;
 }) {
   await requireFeature(FEATURE_FLAGS.WORKFLOW_ENGINE);
 
@@ -93,39 +122,112 @@ export default async function RequestsListPage({
     where: { userId },
     select: { id: true },
   }));
-  const statusFilter = STATUSES.includes(sp.status as never)
-    ? (sp.status as string)
-    : null;
+  const filter = resolveQuickFilter(sp.status);
   const formIdFilter = sp.formId ?? null;
+  const query = (sp.q ?? "").trim();
 
-  const [requests, savedFilters, formsForFilter] = await Promise.all([
-    prisma.request.findMany({
-      where: {
-        ...requestListScopeWhere(scope, userId),
-        ...(statusFilter ? { status: statusFilter as never } : {}),
-        ...(formIdFilter ? { formId: formIdFilter } : {}),
-      },
-      include: {
-        form: { select: { name: true } },
-        requester: { select: { name: true, email: true } },
-      },
-      orderBy: [{ submittedAt: "desc" }, { createdAt: "desc" }],
-      take: 100,
-    }),
-    prisma.savedFilter.findMany({
-      where: { userId },
-      orderBy: { name: "asc" },
-    }),
-    prisma.form.findMany({
-      select: { id: true, name: true },
-      orderBy: { name: "asc" },
-    }),
-  ]);
+  // Scope, form and search: what the counts are counted within.
+  const base = {
+    AND: [
+      requestListScopeWhere(scope, userId),
+      formIdFilter ? { formId: formIdFilter } : {},
+      requestSearchWhere(query),
+    ],
+  };
+
+  const [requests, byStatus, waitingCount, savedFilters, formsForFilter] =
+    await Promise.all([
+      prisma.request.findMany({
+        where: { AND: [base, quickFilterWhere(filter, userId)] },
+        include: {
+          form: { select: { name: true } },
+          requester: { select: { name: true, email: true } },
+          holdReason: { select: { label: true } },
+          stepInstances: {
+            where: { status: "ACTIVE" },
+            select: {
+              stepKey: true,
+              snapshots: {
+                select: {
+                  user: { select: { id: true, name: true, email: true } },
+                },
+              },
+            },
+          },
+        },
+        orderBy: [{ updatedAt: "desc" }],
+        take: 100,
+      }),
+      prisma.request.groupBy({ by: ["status"], where: base, _count: true }),
+      prisma.request.count({
+        where: { AND: [base, quickFilterWhere("waiting", userId)] },
+      }),
+      prisma.savedFilter.findMany({
+        where: { userId },
+        orderBy: { name: "asc" },
+      }),
+      prisma.form.findMany({
+        select: { id: true, name: true },
+        orderBy: { name: "asc" },
+      }),
+    ]);
+
+  // Counts for the quick filters.
+  const counts: Record<QuickFilter, number> = {
+    all: 0,
+    waiting: waitingCount,
+    open: 0,
+    on_hold: 0,
+    returned: 0,
+    completed: 0,
+    cancelled: 0,
+  };
+  for (const row of byStatus) {
+    counts.all += row._count;
+    const f = quickFilterOfStatus(row.status);
+    if (f !== "all") counts[f] += row._count;
+  }
+
+  // Step names, from each pinned workflow version once.
+  const versionIds = [...new Set(requests.map((r) => r.workflowVersionId))];
+  const versions = versionIds.length
+    ? await prisma.workflowVersion.findMany({
+        where: { id: { in: versionIds } },
+        select: { id: true, graphJson: true },
+      })
+    : [];
+  const stepNameOf = (versionId: string, key: string) => {
+    const graph = versions.find((v) => v.id === versionId)?.graphJson as {
+      steps?: Array<{ key: string; name?: string }>;
+    } | null;
+    return stepName({
+      key,
+      name: graph?.steps?.find((st) => st.key === key)?.name,
+    });
+  };
+
+  const rows = requests.map((r) => {
+    const active = r.stepInstances[0];
+    const people = active ? active.snapshots.map((snap) => snap.user) : [];
+    const forMe = people.some((u) => u.id === userId);
+    return { r, active, people, forMe };
+  });
+  // What needs you comes first.
+  rows.sort((a, b) => Number(b.forMe) - Number(a.forMe));
 
   const currentFilter = {
     scope,
-    ...(statusFilter ? { status: statusFilter } : {}),
+    ...(filter !== "all" ? { status: filter } : {}),
     ...(formIdFilter ? { formId: formIdFilter } : {}),
+    ...(query ? { q: query } : {}),
+  };
+  const href = (next: { status?: QuickFilter }) => {
+    const params = new URLSearchParams({ scope });
+    const status = next.status ?? filter;
+    if (status !== "all") params.set("status", status);
+    if (formIdFilter) params.set("formId", formIdFilter);
+    if (query) params.set("q", query);
+    return `/workflows/requests?${params.toString()}`;
   };
 
   return (
@@ -169,28 +271,33 @@ export default async function RequestsListPage({
         </PillTabs>
       </div>
 
-      <Card>
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-muted-foreground text-sm">Status</span>
-            <PillTabs>
-              <PillTab
-                href={`?scope=${scope}${formIdFilter ? `&formId=${formIdFilter}` : ""}`}
-                active={statusFilter === null}
-              >
-                All
-              </PillTab>
-              {STATUSES.map((s) => (
-                <PillTab
-                  key={s}
-                  href={`?scope=${scope}&status=${s}${formIdFilter ? `&formId=${formIdFilter}` : ""}`}
-                  active={statusFilter === s}
-                >
-                  {workflowLabel(s)}
-                </PillTab>
-              ))}
-            </PillTabs>
-          </div>
+      <Card className="space-y-4">
+        <div className="flex flex-wrap items-center gap-3">
+          {/* Search: a plain GET form, so the URL holds it and links work. */}
+          <form
+            action="/workflows/requests"
+            className="relative min-w-[240px] flex-1"
+          >
+            <input type="hidden" name="scope" value={scope} />
+            {filter !== "all" ? (
+              <input type="hidden" name="status" value={filter} />
+            ) : null}
+            {formIdFilter ? (
+              <input type="hidden" name="formId" value={formIdFilter} />
+            ) : null}
+            <Search
+              aria-hidden
+              className="text-stone pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2"
+            />
+            <input
+              type="search"
+              name="q"
+              defaultValue={query}
+              placeholder="Search by reference, form or requester…"
+              aria-label="Search requests"
+              className="text-body-sm h-10 w-full rounded-md border border-[var(--color-hairline-strong)] bg-[var(--color-canvas)] pr-3 pl-9 text-[var(--color-ink)] outline-none placeholder:text-[var(--color-stone)] focus:border-[var(--color-brand-blue)] focus:ring-1 focus:ring-[var(--color-brand-blue)]"
+            />
+          </form>
           <SavedFiltersBar
             filters={savedFilters.map((f) => ({
               id: f.id,
@@ -201,67 +308,161 @@ export default async function RequestsListPage({
             forms={formsForFilter}
           />
         </div>
+        <nav aria-label="Filter by status" className="flex flex-wrap gap-1.5">
+          {QUICK_FILTERS.map((f) => {
+            const active = f === filter;
+            const attention = f === "waiting" && counts.waiting > 0;
+            return (
+              <Link
+                key={f}
+                href={href({ status: f })}
+                aria-current={active ? "page" : undefined}
+                className={`text-body-sm inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 transition-colors ${
+                  active
+                    ? "border-[var(--color-ink)] bg-[var(--color-ink)] text-[var(--color-canvas)]"
+                    : "border-[var(--color-hairline)] bg-[var(--color-canvas)] text-[var(--color-charcoal)] hover:border-[var(--color-charcoal)] hover:text-[var(--color-ink)]"
+                }`}
+              >
+                {QUICK_FILTER_LABEL[f]}
+                <span
+                  className={`rounded-full px-1.5 text-[11px] font-semibold tabular-nums ${
+                    active
+                      ? "bg-white/20"
+                      : attention
+                        ? "bg-blue-600 text-white"
+                        : "bg-[var(--color-surface-soft)] text-[var(--color-stone)]"
+                  }`}
+                >
+                  {counts[f]}
+                </span>
+              </Link>
+            );
+          })}
+        </nav>
       </Card>
 
       <Card className="overflow-hidden p-0">
-        <div className="overflow-x-auto">
-          <table className="min-w-full text-left">
-            <thead className="border-b">
-              <tr className="text-muted-foreground text-sm font-medium">
-                <th className="px-5 py-3">Reference</th>
-                <th className="px-5 py-3">Form</th>
-                <th className="px-5 py-3">Requester</th>
-                <th className="px-5 py-3">Status</th>
-                <th className="px-5 py-3">Submitted</th>
-                <th className="px-5 py-3"></th>
-              </tr>
-            </thead>
-            <tbody>
-              {requests.map((r) => (
-                <tr
-                  key={r.id}
-                  className="hover:bg-muted/50 border-b transition-colors last:border-0"
-                >
-                  <td className="text-caption text-charcoal px-5 py-3 font-mono">
-                    {r.referenceNumber}
-                  </td>
-                  <td className="text-body-sm-medium text-ink px-5 py-3">
-                    {r.form.name}
-                  </td>
-                  <td className="text-body-sm text-slate px-5 py-3">
-                    {r.requester.name || r.requester.email}
-                  </td>
-                  <td className="px-5 py-3">
-                    {statusBadge(r.status, r.outcome)}
-                  </td>
-                  <td className="text-body-sm text-stone px-5 py-3">
-                    {r.submittedAt
-                      ? new Date(r.submittedAt).toLocaleString()
-                      : "—"}
-                  </td>
-                  <td className="px-5 py-3 text-right">
-                    <Link
-                      href={`/workflows/requests/${r.id}`}
-                      className="text-body-sm-medium hover:underline"
-                    >
-                      Open
-                    </Link>
-                  </td>
-                </tr>
-              ))}
-              {requests.length === 0 ? (
-                <tr>
-                  <td
-                    colSpan={6}
-                    className="text-body-md text-stone px-5 py-12 text-center"
-                  >
-                    No requests match this filter.
-                  </td>
-                </tr>
-              ) : null}
-            </tbody>
-          </table>
+        {/* Column headings (wide screens) */}
+        <div className="text-caption text-stone hidden grid-cols-[minmax(0,1.6fr)_minmax(0,1.1fr)_minmax(0,1.8fr)_minmax(0,0.9fr)_96px_20px] gap-4 border-b px-5 py-3 font-medium md:grid">
+          <span>Request</span>
+          <span>Requester</span>
+          <span>Now</span>
+          <span>Status</span>
+          <span>Updated</span>
+          <span />
         </div>
+        <ul>
+          {rows.map(({ r, active, people, forMe }) => {
+            const requester = r.requester.name || r.requester.email;
+            const open = ["SUBMITTED", "IN_REVIEW", "IN_PROGRESS"].includes(
+              r.status,
+            );
+            let now: React.ReactNode;
+            if (r.status === "ON_HOLD") {
+              now = (
+                <span className="text-[var(--color-yellow-dark)]">
+                  On hold{r.holdReason ? ` — ${r.holdReason.label}` : ""}
+                </span>
+              );
+            } else if (r.status === "DRAFT") {
+              now = (
+                <span className="text-stone">
+                  Back with the requester to fix
+                </span>
+              );
+            } else if (r.status === "CLOSED" || r.status === "CANCELLED") {
+              now = (
+                <span className="text-stone">
+                  {r.status === "CLOSED" ? "Completed" : "Cancelled"}
+                </span>
+              );
+            } else if (open && active) {
+              const others = people.filter((u) => u.id !== userId);
+              const names = others.map((u) => u.name || u.email);
+              now = (
+                <span className="flex min-w-0 flex-col">
+                  <span className="text-ink truncate">
+                    {stepNameOf(r.workflowVersionId, active.stepKey)}
+                  </span>
+                  <span className="text-caption text-stone flex min-w-0 items-center gap-1.5">
+                    {forMe ? (
+                      <span className="shrink-0 rounded-full bg-blue-600 px-1.5 py-px text-[10px] font-semibold text-white">
+                        You
+                      </span>
+                    ) : null}
+                    <span className="truncate">
+                      {people.length === 0
+                        ? "No one assigned yet"
+                        : names.length === 0
+                          ? "Waiting for your decision"
+                          : `${forMe ? "or " : "Waiting for "}${names.slice(0, 2).join(", ")}${names.length > 2 ? ` +${names.length - 2}` : ""}`}
+                    </span>
+                  </span>
+                </span>
+              );
+            } else {
+              now = <span className="text-stone">—</span>;
+            }
+            const when = r.updatedAt;
+            return (
+              <li key={r.id} className="border-b last:border-b-0">
+                <Link
+                  href={`/workflows/requests/${r.id}`}
+                  className={`group grid grid-cols-1 gap-2 px-5 py-3.5 transition-colors hover:bg-[var(--color-surface-soft)] md:grid-cols-[minmax(0,1.6fr)_minmax(0,1.1fr)_minmax(0,1.8fr)_minmax(0,0.9fr)_96px_20px] md:items-center md:gap-4 ${
+                    forMe ? "border-l-[3px] border-l-blue-600 pl-[17px]" : ""
+                  }`}
+                >
+                  <span className="min-w-0">
+                    <span className="text-body-sm-medium text-ink block truncate">
+                      {r.form.name}
+                    </span>
+                    <span className="text-caption text-stone font-mono">
+                      {r.referenceNumber}
+                    </span>
+                  </span>
+                  <span className="text-body-sm text-charcoal flex min-w-0 items-center gap-2">
+                    <span
+                      aria-hidden
+                      className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--color-surface-soft)] text-[10px] font-semibold text-[var(--color-charcoal)]"
+                    >
+                      {initials(requester)}
+                    </span>
+                    <span className="truncate">{requester}</span>
+                  </span>
+                  <span className="text-body-sm min-w-0">{now}</span>
+                  <span>{statusBadge(r.status, r.outcome)}</span>
+                  <span
+                    className="text-caption text-stone"
+                    title={`Submitted ${r.submittedAt ? new Date(r.submittedAt).toLocaleString("en-GB") : "—"} · updated ${when.toLocaleString("en-GB")}`}
+                  >
+                    {relativeTime(when)}
+                  </span>
+                  <ChevronRight
+                    aria-hidden
+                    className="text-stone hidden h-4 w-4 transition-transform group-hover:translate-x-0.5 md:block"
+                  />
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+        {rows.length === 0 ? (
+          <div className="px-5 py-14 text-center">
+            <p className="text-body-md text-ink">
+              {query
+                ? `No requests match “${query}”.`
+                : (EMPTY[filter] ?? "No requests here yet.")}
+            </p>
+            {query || filter !== "all" || formIdFilter ? (
+              <Link
+                href={`/workflows/requests?scope=${scope}`}
+                className="text-body-sm-medium mt-2 inline-block text-[var(--color-brand-blue)] hover:underline"
+              >
+                Clear filters
+              </Link>
+            ) : null}
+          </div>
+        ) : null}
       </Card>
     </div>
   );

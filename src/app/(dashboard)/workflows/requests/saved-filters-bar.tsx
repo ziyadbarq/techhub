@@ -85,18 +85,21 @@ export function SavedFiltersBar({
 
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <Select
-        value={(currentFilter.formId as string | undefined) ?? ""}
-        onChange={(e) => applyFormFilter(e.target.value)}
-        className="h-9 max-w-xs"
-      >
-        <option value="">All forms</option>
-        {forms.map((f) => (
-          <option key={f.id} value={f.id}>
-            {f.name}
-          </option>
-        ))}
-      </Select>
+      <div className="w-52 shrink-0">
+        <Select
+          value={(currentFilter.formId as string | undefined) ?? ""}
+          onChange={(e) => applyFormFilter(e.target.value)}
+          aria-label="Form"
+          className="h-10"
+        >
+          <option value="">All forms</option>
+          {forms.map((f) => (
+            <option key={f.id} value={f.id}>
+              {f.name}
+            </option>
+          ))}
+        </Select>
+      </div>
 
       {filters.length > 0 ? (
         <div className="flex flex-wrap items-center gap-1">

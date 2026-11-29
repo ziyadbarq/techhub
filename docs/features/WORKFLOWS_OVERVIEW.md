@@ -105,6 +105,8 @@ Rules: `src/core/domain/workflow/step-field-state.ts`. A field's `config.helpTex
 | Mine           | requests they submitted                                 | everyone                                                             |
 | Assigned to me | requests with a step assigned to them, open or finished | everyone                                                             |
 
+The list filters by what a reader asks rather than by raw status (`src/lib/workflows/request-list-filters.ts`): **Waiting for me** (an open request whose active step is assigned to you), **Open** (submitted, in review, in progress), **On hold**, **Returned** (back with the requester), **Completed**, **Cancelled** — each with its count — plus a search by reference, form or requester. Links and saved filters that name a single status still work. Each row shows where the request is now and who it waits for; requests waiting for you come first.
+
 The Inbox lists active steps only; "Assigned to me" is where an approver finds a request again after acting.
 
 **Watchers** get the request-level notifications (closed, held, resumed, cancelled). They are the requester and members of roles subscribed to the form (at submit), plus **everyone who acts on a step** (reason `participant`, added when they act).
