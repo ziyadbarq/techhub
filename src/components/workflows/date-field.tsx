@@ -1,34 +1,40 @@
 "use client";
 
 import * as PopoverPrimitive from "@radix-ui/react-popover";
-import { Clock as ClockIcon } from "lucide-react";
+import { addMonths, addWeeks, addYears, format, isSameDay } from "date-fns";
+import { Calendar as CalendarIcon, Clock as ClockIcon, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
-import { DatePicker } from "@/components/ui/date-picker";
+import { Calendar } from "@/components/ui/calendar";
 import { cn } from "@/lib/utils";
-import { formatDate } from "@/lib/utils/date-format";
 
 /**
- * Miro-themed date picker. Stores values as `YYYY-MM-DD` strings (matching
- * the legacy `<input type="date">` shape), so engine field values stay
- * stable. Uses react-day-picker under the hood with brand-yellow accents.
+ * Date (and optional time) for workflow forms. Stores `YYYY-MM-DD` (or
+ * `YYYY-MM-DDTHH:mm` with `withTime`), so engine field values stay stable.
  *
- * When `withTime` is true, an accompanying popover-based TimePicker is
- * shown next to the date, matching the calendar's visual language (no
- * native browser time picker).
+ * Picking a day closes the calendar. The chosen date reads in full
+ * ("Sun, 29 Nov 2026") and can be cleared from the field itself. With
+ * `presets="future"` (an expiry, an end date) the calendar also offers
+ * quick choices: in a week, a month, 3 or 6 months, a year.
  */
 export function DateField({
   value,
   onChange,
   readOnly = false,
   withTime = false,
+  presets = "none",
+  className,
 }: {
   value: string | undefined;
   onChange: (next: string) => void;
   readOnly?: boolean;
   /** When true, shows an additional time slot input next to the date. */
   withTime?: boolean;
+  /** Quick choices next to the calendar. */
+  presets?: "none" | "future";
+  className?: string;
 }) {
+  const [open, setOpen] = useState(false);
   const dateStr = withTime ? (value ?? "").slice(0, 10) : (value ?? "");
   const timeStr = withTime ? (value ?? "").slice(11, 16) : "";
 
@@ -36,57 +42,151 @@ export function DateField({
   const selected =
     parsedDate && !Number.isNaN(parsedDate.getTime()) ? parsedDate : undefined;
 
+  const toDateStr = (d: Date) => format(d, "yyyy-MM-dd");
+
   const updateDate = (d: Date | undefined) => {
     if (!d) {
       onChange("");
       return;
     }
-    const yyyy = d.getFullYear();
-    const mm = String(d.getMonth() + 1).padStart(2, "0");
-    const dd = String(d.getDate()).padStart(2, "0");
-    const newDate = `${yyyy}-${mm}-${dd}`;
-    if (withTime) {
-      const t = timeStr || "09:00";
-      onChange(`${newDate}T${t}`);
-    } else {
-      onChange(newDate);
-    }
+    const newDate = toDateStr(d);
+    onChange(withTime ? `${newDate}T${timeStr || "09:00"}` : newDate);
+  };
+
+  const pick = (d: Date | undefined) => {
+    updateDate(d);
+    setOpen(false);
   };
 
   const updateTime = (t: string) => {
-    if (!dateStr) {
-      // If no date yet, default to today so the value stays valid.
-      const now = new Date();
-      const yyyy = now.getFullYear();
-      const mm = String(now.getMonth() + 1).padStart(2, "0");
-      const dd = String(now.getDate()).padStart(2, "0");
-      onChange(`${yyyy}-${mm}-${dd}T${t}`);
-      return;
-    }
-    onChange(`${dateStr}T${t}`);
+    // No date yet: today, so the value stays valid.
+    onChange(`${dateStr || toDateStr(new Date())}T${t}`);
   };
 
+  const today = new Date();
+  const quick =
+    presets === "future"
+      ? [
+          { label: "In 1 week", date: addWeeks(today, 1) },
+          { label: "In 1 month", date: addMonths(today, 1) },
+          { label: "In 3 months", date: addMonths(today, 3) },
+          { label: "In 6 months", date: addMonths(today, 6) },
+          { label: "In 1 year", date: addYears(today, 1) },
+        ]
+      : [];
+
   return (
-    <div className="flex items-center gap-2">
-      <DatePicker
-        value={selected}
-        onChange={updateDate}
-        placeholder="Select a date"
-        clearable
-        clearLabel="Clear date"
-        disabledTrigger={readOnly}
-        renderValue={(date) => formatDate(date)}
-        buttonClassName={cn(
-          "text-body-sm h-10 flex-1 justify-between rounded-md px-3",
-          "border-[var(--color-hairline)] bg-[var(--color-canvas)] text-[var(--color-ink)]",
-          "hover:border-[var(--color-hairline-strong)] hover:bg-[var(--color-canvas)]",
-          "focus-visible:ring-2 focus-visible:ring-[var(--color-brand-yellow)]",
-          readOnly &&
-            "cursor-not-allowed bg-[var(--color-surface-soft)] text-[var(--color-stone)]",
-        )}
-        contentClassName="z-[70]"
-        calendarProps={{ showOutsideDays: true, weekStartsOn: 0 }}
-      />
+    <div className={cn("flex items-center gap-2", className)}>
+      <PopoverPrimitive.Root open={open} onOpenChange={setOpen}>
+        <div className="relative min-w-0 flex-1">
+          <PopoverPrimitive.Trigger asChild>
+            <button
+              type="button"
+              disabled={readOnly}
+              className={cn(
+                "text-body-md flex h-11 w-full items-center gap-2.5 rounded-md border pr-10 pl-3.5 text-left transition-colors",
+                "border-[var(--color-hairline-strong)] bg-[var(--color-canvas)] text-[var(--color-ink)]",
+                "hover:border-[var(--color-charcoal)] focus-visible:border-[var(--color-brand-blue)] focus-visible:ring-1 focus-visible:ring-[var(--color-brand-blue)] focus-visible:outline-none",
+                open && "border-[var(--color-brand-blue)]",
+                readOnly &&
+                  "cursor-not-allowed bg-[var(--color-surface-soft)] text-[var(--color-stone)] hover:border-[var(--color-hairline-strong)]",
+              )}
+            >
+              <CalendarIcon
+                className="h-4 w-4 shrink-0 text-[var(--color-stone)]"
+                strokeWidth={1.75}
+              />
+              {selected ? (
+                <span className="truncate">
+                  {format(selected, "EEE, d MMM yyyy")}
+                </span>
+              ) : (
+                <span className="truncate text-[var(--color-stone)]">
+                  Select a date
+                </span>
+              )}
+            </button>
+          </PopoverPrimitive.Trigger>
+          {selected && !readOnly ? (
+            <button
+              type="button"
+              aria-label="Clear date"
+              onClick={() => updateDate(undefined)}
+              className="absolute top-1/2 right-2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-md text-[var(--color-stone)] transition-colors hover:bg-[var(--color-surface-soft)] hover:text-[var(--color-ink)]"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          ) : null}
+        </div>
+        <PopoverPrimitive.Portal>
+          <PopoverPrimitive.Content
+            align="start"
+            sideOffset={6}
+            collisionPadding={12}
+            className="data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 z-[70] flex overflow-hidden rounded-xl border border-[var(--color-hairline)] bg-[var(--color-canvas)] shadow-[var(--shadow-3)]"
+          >
+            {quick.length > 0 ? (
+              <div className="hidden w-36 flex-col gap-0.5 border-r border-[var(--color-hairline-soft)] bg-[var(--color-surface-soft)] p-2 sm:flex">
+                <p className="text-caption px-2 pt-1 pb-1.5 text-[var(--color-stone)]">
+                  Quick pick
+                </p>
+                {quick.map((q) => {
+                  const active = !!selected && isSameDay(selected, q.date);
+                  return (
+                    <button
+                      key={q.label}
+                      type="button"
+                      onClick={() => pick(q.date)}
+                      className={cn(
+                        "text-body-sm flex flex-col items-start rounded-md px-2 py-1.5 text-left transition-colors",
+                        active
+                          ? "bg-[var(--color-canvas)] font-semibold text-[var(--color-ink)] shadow-[var(--shadow-1)]"
+                          : "text-[var(--color-charcoal)] hover:bg-[var(--color-canvas)] hover:text-[var(--color-ink)]",
+                      )}
+                    >
+                      {q.label}
+                      <span className="text-[11px] text-[var(--color-stone)]">
+                        {format(q.date, "d MMM yyyy")}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            ) : null}
+            <div>
+              <div className="p-3">
+                <Calendar
+                  mode="single"
+                  selected={selected}
+                  defaultMonth={selected ?? today}
+                  onSelect={pick}
+                  showOutsideDays
+                  weekStartsOn={0}
+                  className="border-0 bg-transparent p-0 shadow-none"
+                />
+              </div>
+              <div className="flex items-center justify-between border-t border-[var(--color-hairline-soft)] px-3 py-2">
+                <button
+                  type="button"
+                  onClick={() => pick(today)}
+                  className="text-caption-bold rounded-md px-2 py-1 text-[var(--color-charcoal)] hover:bg-[var(--color-surface-soft)] hover:text-[var(--color-ink)]"
+                >
+                  Today
+                </button>
+                {selected ? (
+                  <button
+                    type="button"
+                    onClick={() => pick(undefined)}
+                    className="text-caption-bold rounded-md px-2 py-1 text-[var(--color-stone)] hover:bg-[var(--color-surface-soft)] hover:text-[var(--color-ink)]"
+                  >
+                    Clear
+                  </button>
+                ) : null}
+              </div>
+            </div>
+          </PopoverPrimitive.Content>
+        </PopoverPrimitive.Portal>
+      </PopoverPrimitive.Root>
 
       {withTime ? (
         <TimePicker value={timeStr} onChange={updateTime} readOnly={readOnly} />
@@ -154,7 +254,7 @@ function TimePicker({
           type="button"
           disabled={readOnly}
           className={cn(
-            "text-body-sm flex h-10 w-32 items-center justify-between gap-2 rounded-md border px-3 transition-colors",
+            "text-body-sm flex h-11 w-32 items-center justify-between gap-2 rounded-md border px-3 transition-colors",
             "border-[var(--color-hairline)] bg-[var(--color-canvas)] text-[var(--color-ink)] hover:border-[var(--color-hairline-strong)]",
             "focus:border-transparent focus:ring-2 focus:ring-[var(--color-brand-yellow)] focus:outline-none",
             !value && "text-[var(--color-stone)]",

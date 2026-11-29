@@ -26,7 +26,8 @@ export default async function NewRequestPage({
   if (!publishedVersion) notFound();
 
   return (
-    <div className="space-y-6">
+    // A readable width: one column of questions, not a page-wide stretch.
+    <div className="mx-auto max-w-3xl space-y-6">
       <LinkButton href="/workflows/forms" variant="ghost" size="sm">
         ← Pick a different form
       </LinkButton>

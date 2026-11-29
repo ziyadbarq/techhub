@@ -168,9 +168,40 @@ export function FormRenderer({
     // Report only when the set changes, not on every render.
   }, [visibleKeys, onVisibleFieldsChange]);
 
+  // Fields filled from the requester's account (name, email, line
+  // manager…) read as one details card, not as disabled inputs. Fields next
+  // to each other share a card. Outside the submit form no values are
+  // passed and the request page shows the requester itself.
+  const hasSystemValues = Object.keys(systemFieldValues).length > 0;
+  const systemGroupOf = new Map<string, FormFieldDef[]>();
+  let group: FormFieldDef[] | null = null;
+  for (const field of sortedFields) {
+    if (!shown(field)) continue;
+    if (field.type === "SYSTEM_FIELD") {
+      if (!group) {
+        group = [];
+        systemGroupOf.set(field.key, group);
+      }
+      group.push(field);
+    } else {
+      group = null;
+    }
+  }
+
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       {sortedFields.map((field) => {
+        if (field.type === "SYSTEM_FIELD" && shown(field)) {
+          const fields = systemGroupOf.get(field.key);
+          if (!fields || !hasSystemValues) return null;
+          return (
+            <RequesterDetails
+              key={field.key}
+              fields={fields}
+              values={systemFieldValues}
+            />
+          );
+        }
         const state = resolveFieldState(
           schema,
           stepKey,
@@ -353,6 +384,8 @@ function FieldInput({
           value={value as string | undefined}
           onChange={onChange}
           readOnly={readOnly}
+          presets={isFutureDate(field) ? "future" : "none"}
+          className="sm:max-w-sm"
         />
       );
     case "REQUEST_LINK": {
@@ -387,6 +420,8 @@ function FieldInput({
           onChange={onChange}
           readOnly={readOnly}
           withTime
+          presets={isFutureDate(field) ? "future" : "none"}
+          className="sm:max-w-md"
         />
       );
     case "DROPDOWN": {
@@ -414,22 +449,29 @@ function FieldInput({
     }
     case "RADIO": {
       // Pick one, with every option visible — for short lists like
-      // "New access / New permission / Revoke access".
+      // "New access / New permission / Revoke access". Each option is a
+      // card the whole of which can be clicked.
       const options = (field.config?.options as string[] | undefined) ?? [];
       const current = (value as string | undefined) ?? "";
       return (
         <div
           role="radiogroup"
           aria-label={field.label}
-          className="flex flex-col gap-2"
+          className="flex flex-wrap gap-2"
         >
           {options.map((o) => {
             const checked = current === o;
             return (
               <label
                 key={o}
-                className={`text-body-sm inline-flex w-fit items-center gap-2.5 ${
-                  readOnly ? "cursor-not-allowed opacity-70" : "cursor-pointer"
+                className={`text-body-sm flex min-h-11 items-center gap-2.5 rounded-lg border px-3.5 py-2 transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[var(--color-brand-blue)] ${
+                  checked
+                    ? "border-[var(--color-ink)] bg-[var(--color-surface-soft)] font-medium text-[var(--color-ink)]"
+                    : "border-[var(--color-hairline-strong)] bg-[var(--color-canvas)] text-[var(--color-charcoal)]"
+                } ${
+                  readOnly
+                    ? "cursor-not-allowed opacity-70"
+                    : "cursor-pointer hover:border-[var(--color-charcoal)] hover:text-[var(--color-ink)]"
                 }`}
               >
                 <input
@@ -439,9 +481,21 @@ function FieldInput({
                   checked={checked}
                   disabled={readOnly}
                   onChange={() => onChange(o)}
-                  className="h-4 w-4 accent-[var(--color-ink)]"
+                  className="sr-only"
                 />
-                <span className="text-[var(--color-ink)]">{o}</span>
+                <span
+                  aria-hidden
+                  className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border transition-colors ${
+                    checked
+                      ? "border-[var(--color-ink)]"
+                      : "border-[var(--color-stone)]"
+                  }`}
+                >
+                  {checked ? (
+                    <span className="h-2 w-2 rounded-full bg-[var(--color-ink)]" />
+                  ) : null}
+                </span>
+                {o}
               </label>
             );
           })}
@@ -458,15 +512,18 @@ function FieldInput({
             return (
               <label
                 key={o}
-                className={`text-caption-bold inline-flex cursor-pointer items-center gap-1 rounded-full border px-3 py-1 transition-colors ${
+                className={`text-body-sm inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3.5 py-1.5 transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[var(--color-brand-blue)] ${
                   checked
-                    ? "border-[var(--color-brand-blue)] bg-[var(--color-surface-featured)] text-[var(--color-brand-blue)]"
-                    : "border-[var(--color-hairline)] bg-[var(--color-canvas)] text-[var(--color-charcoal)]"
-                }`}
+                    ? "border-[var(--color-ink)] bg-[var(--color-ink)] font-medium text-[var(--color-canvas)]"
+                    : "border-[var(--color-hairline-strong)] bg-[var(--color-canvas)] text-[var(--color-charcoal)] hover:border-[var(--color-charcoal)] hover:text-[var(--color-ink)]"
+                } ${readOnly ? "cursor-not-allowed opacity-70" : "cursor-pointer"}`}
               >
+                {checked ? (
+                  <Check className="h-3.5 w-3.5" strokeWidth={2.5} />
+                ) : null}
                 <input
                   type="checkbox"
-                  className="hidden"
+                  className="sr-only"
                   checked={checked}
                   disabled={readOnly}
                   onChange={() => {
@@ -551,6 +608,7 @@ function FieldInput({
             value={(value as string | undefined) ?? ""}
             onChange={onChange}
             onSlugChange={onServiceSlug}
+            managerName={systemFieldValues.REQUESTER_MANAGER_NAME}
             readOnly={readOnly}
             inputBase={inputBase}
             ro={ro}
@@ -796,51 +854,220 @@ interface AccessServiceOption {
 }
 
 /**
- * Who handles the chosen service, shown before submitting — the same chain
- * the request will follow (line manager when the service needs it, then
- * owner, cybersecurity and the implementer).
+ * Who handles the chosen service, shown before submitting — the same path
+ * the request will follow: the line manager when the service needs it,
+ * then the owner, cybersecurity and the implementer, in order.
  */
 function ServiceApprovers({
   meta,
+  managerName,
 }: {
   meta: AccessServiceOption["publicMetadata"];
+  managerName?: string;
 }) {
-  const cells: Array<{
+  const stages: Array<{
     title: string;
-    names: string | null | undefined;
-    hint?: string;
+    people: string[];
+    /** Shown instead of people (a skipped stage, or no one set). */
+    note?: string;
+    skipped?: boolean;
   }> = [
-    {
-      title: "Line manager",
-      names: meta.requireManagerApproval ? "Your line manager" : null,
-      hint: meta.requireManagerApproval
-        ? undefined
-        : "Not needed for this service",
-    },
-    { title: "Owner approval", names: meta.ownerNames },
-    { title: "Cybersecurity approval", names: meta.cybersecurityNames },
-    { title: "Implementer", names: meta.implementerNames },
+    meta.requireManagerApproval
+      ? {
+          title: "Line manager",
+          people: managerName ? [managerName] : [],
+          note: managerName ? undefined : "Your line manager",
+        }
+      : {
+          title: "Line manager",
+          people: [],
+          note: "Not needed for this service",
+          skipped: true,
+        },
+    { title: "Service owner", people: splitNames(meta.ownerNames) },
+    { title: "Cybersecurity", people: splitNames(meta.cybersecurityNames) },
+    { title: "Implementation", people: splitNames(meta.implementerNames) },
   ];
+  let number = 0;
   return (
-    <div className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-      {cells.map((cell) => (
-        <div
-          key={cell.title}
-          className="rounded-md border border-[var(--color-hairline-soft)] bg-[var(--color-surface-soft)] px-3 py-2"
-        >
-          <p className="text-caption font-semibold text-[var(--color-ink)]">
-            {cell.title}
-          </p>
-          <p className="text-caption mt-0.5 text-[var(--color-charcoal)]">
-            {cell.names || (
-              <span className="text-[var(--color-stone)]">
-                {cell.hint ?? "Not assigned"}
+    <div className="mt-3 rounded-lg border border-[var(--color-hairline-soft)] bg-[var(--color-surface-soft)] px-4 py-3">
+      <p className="text-caption-bold text-[var(--color-charcoal)]">
+        Who will handle this request
+      </p>
+      <ol className="mt-2">
+        {stages.map((stage, i) => {
+          if (!stage.skipped) number += 1;
+          const last = i === stages.length - 1;
+          return (
+            <li
+              key={stage.title}
+              className="relative flex gap-3 pb-3 last:pb-0"
+            >
+              {!last ? (
+                <span
+                  aria-hidden
+                  className="absolute top-6 bottom-0 left-[11px] w-px bg-[var(--color-hairline)]"
+                />
+              ) : null}
+              <span
+                className={`relative z-[1] mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold ${
+                  stage.skipped
+                    ? "border border-dashed border-[var(--color-hairline-strong)] text-[var(--color-stone)]"
+                    : "bg-[var(--color-ink)] text-[var(--color-canvas)]"
+                }`}
+              >
+                {stage.skipped ? "–" : number}
               </span>
-            )}
-          </p>
-        </div>
-      ))}
+              <div className="min-w-0 flex-1 pt-0.5">
+                <p
+                  className={`text-body-sm-medium ${
+                    stage.skipped
+                      ? "text-[var(--color-stone)]"
+                      : "text-[var(--color-ink)]"
+                  }`}
+                >
+                  {stage.title}
+                  {stage.people.length > 1 ? (
+                    <span className="text-caption ml-2 font-normal text-[var(--color-stone)]">
+                      any one of them
+                    </span>
+                  ) : null}
+                </p>
+                {stage.people.length > 0 ? (
+                  <div className="mt-1.5 flex flex-wrap gap-1.5">
+                    {stage.people.map((name) => (
+                      <PersonChip key={name} name={name} />
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-caption mt-0.5 text-[var(--color-stone)]">
+                    {stage.note ??
+                      "No one assigned yet — an admin will route it"}
+                  </p>
+                )}
+              </div>
+            </li>
+          );
+        })}
+      </ol>
     </div>
+  );
+}
+
+function splitNames(names: string | null | undefined): string[] {
+  return (names ?? "")
+    .split(",")
+    .map((n) => n.trim())
+    .filter(Boolean);
+}
+
+function initialsOf(name: string): string {
+  const parts = name.split(/[\s@.]+/).filter(Boolean);
+  const first = parts[0]?.[0] ?? "?";
+  const last = parts.length > 1 ? parts[parts.length - 1][0] : "";
+  return (first + last).toUpperCase();
+}
+
+function PersonChip({ name }: { name: string }) {
+  return (
+    <span className="text-caption inline-flex max-w-full items-center gap-1.5 rounded-full border border-[var(--color-hairline)] bg-[var(--color-canvas)] py-0.5 pr-2.5 pl-0.5 text-[var(--color-ink)]">
+      <span
+        aria-hidden
+        className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[var(--color-hairline)] text-[9px] font-semibold text-[var(--color-charcoal)]"
+      >
+        {initialsOf(name)}
+      </span>
+      <span className="truncate">{name}</span>
+    </span>
+  );
+}
+
+/**
+ * The requester's details, filled from their account (Active Directory):
+ * who they are (name and email together) and any other details such as the
+ * line manager — shown as text, since nobody types into them.
+ */
+function RequesterDetails({
+  fields,
+  values,
+}: {
+  fields: FormFieldDef[];
+  values: Record<string, string>;
+}) {
+  const keyOf = (f: FormFieldDef) =>
+    (f.config as { systemField?: string } | undefined)?.systemField ?? "";
+  const nameField = fields.find((f) => keyOf(f) === "REQUESTER_NAME");
+  const emailField = fields.find((f) => keyOf(f) === "REQUESTER_EMAIL");
+  const others = fields.filter((f) => f !== nameField && f !== emailField);
+  const name = nameField ? values.REQUESTER_NAME : undefined;
+  const email = emailField ? values.REQUESTER_EMAIL : undefined;
+  const identity = !!(nameField || emailField);
+
+  return (
+    <div className="rounded-lg border border-[var(--color-hairline-soft)] bg-[var(--color-surface-soft)] px-4 py-3">
+      {identity ? (
+        <div className="flex items-center gap-3">
+          <span
+            aria-hidden
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--color-ink)] text-sm font-semibold text-[var(--color-canvas)]"
+          >
+            {initialsOf(name || email || "?")}
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="text-caption text-[var(--color-stone)]">
+              Requested by
+            </p>
+            <p className="text-body-sm-medium truncate text-[var(--color-ink)]">
+              {name || email || "Not found in Active Directory"}
+            </p>
+            {name && email ? (
+              <p className="text-caption truncate text-[var(--color-stone)]">
+                {email}
+              </p>
+            ) : null}
+          </div>
+          <span className="text-caption hidden shrink-0 text-[var(--color-stone)] sm:block">
+            From your account
+          </span>
+        </div>
+      ) : null}
+      {others.length > 0 ? (
+        <dl
+          className={`grid gap-x-6 gap-y-2 sm:grid-cols-2 ${
+            identity
+              ? "mt-3 border-t border-[var(--color-hairline-soft)] pt-3"
+              : ""
+          }`}
+        >
+          {others.map((f) => {
+            const value = values[keyOf(f)];
+            return (
+              <div key={f.key} className="min-w-0">
+                <dt className="text-caption text-[var(--color-stone)]">
+                  {f.label}
+                </dt>
+                <dd
+                  className={`text-body-sm-medium truncate ${
+                    value
+                      ? "text-[var(--color-ink)]"
+                      : "font-normal text-[var(--color-stone)]"
+                  }`}
+                >
+                  {value || "Not found in Active Directory"}
+                </dd>
+              </div>
+            );
+          })}
+        </dl>
+      ) : null}
+    </div>
+  );
+}
+
+/** A date that points ahead (an expiry, an end date): offer quick picks. */
+function isFutureDate(field: FormFieldDef): boolean {
+  return /expir|until|deadline|end[\s_-]?date|valid[\s_-]?to/i.test(
+    `${field.key} ${field.label}`,
   );
 }
 
@@ -848,6 +1075,7 @@ function AccessServiceCombobox({
   value,
   onChange,
   onSlugChange,
+  managerName,
   readOnly,
   inputBase,
   ro,
@@ -855,6 +1083,8 @@ function AccessServiceCombobox({
   value: string;
   onChange: (v: unknown) => void;
   onSlugChange?: (slug: string | null) => void;
+  /** The requester's line manager, named on the approval path. */
+  managerName?: string;
   readOnly: boolean;
   inputBase: string;
   ro: string;
@@ -1078,7 +1308,12 @@ function AccessServiceCombobox({
           )}
         </PopoverContent>
       </Popover>
-      {selected ? <ServiceApprovers meta={selected.publicMetadata} /> : null}
+      {selected ? (
+        <ServiceApprovers
+          meta={selected.publicMetadata}
+          managerName={managerName}
+        />
+      ) : null}
       {instructions ? (
         <div className="mt-2 rounded-md border border-[var(--color-hairline-soft)] bg-[var(--color-surface-soft)] px-3 py-2">
           <p className="text-caption text-[var(--color-stone)]">
