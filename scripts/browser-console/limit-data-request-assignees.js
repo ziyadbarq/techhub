@@ -12,7 +12,10 @@
  * TechHub page). Safe to run again: it rewrites the same field and step.
  * Requests already in progress keep the version they started with.
  *
- * To change the list later, edit DATA_ASSIGNEES and run it again.
+ * A name that isn't found in Persons is left out and listed at the end;
+ * fix it in DATA_ASSIGNEES and run again. To change the list later, edit
+ * DATA_ASSIGNEES and run it again: the field and the step are rewritten to
+ * exactly the people found.
  */
 (async () => {
   const FORM_NAME = "Data Request";
@@ -59,29 +62,32 @@
     const workflowId = form.workflowDefinition?.id;
     if (!workflowId) throw new Error(`"${FORM_NAME}" has no workflow.`);
 
-    // 2. Everyone matched first, so nothing changes when a name doesn't.
+    // 2. Match the names. Anyone not matched is left out and listed at
+    //    the end, so the rule is set up with everyone who was found.
     const { people } = await api("POST", "/api/workflow/admin/people/resolve", {
       names: DATA_ASSIGNEES,
     });
-    const problems = people
+    const found = people.filter((p) => p.status === "found");
+    const missing = people
       .filter((p) => p.status !== "found")
       .map((p) =>
         p.status === "ambiguous"
           ? `${p.name}: ${p.count} people have this name`
           : p.status === "skipped"
             ? `${p.name}: can't get an account (${p.reason})`
-            : `${p.name}: not found in Persons`,
+            : `${p.name}: not found in Persons (check the spelling on /persons)`,
       );
-    if (problems.length > 0) {
+    if (found.length === 0) {
       throw new Error(
-        `Nothing changed — fix these names and run again:\n- ${problems.join("\n- ")}`,
+        `Nothing changed — none of the names were found:\n- ${missing.join("\n- ")}`,
       );
     }
-    const created = people.filter((p) => p.created).map((p) => p.name);
+    const created = found.filter((p) => p.created).map((p) => p.name);
     if (created.length > 0) {
       console.info(`Accounts created for: ${created.join(", ")}`);
     }
-    const options = Object.fromEntries(people.map((p) => [p.name, [p.userId]]));
+    const names = found.map((p) => p.name);
+    const options = Object.fromEntries(found.map((p) => [p.name, [p.userId]]));
 
     // 3. The last step goes to the person chosen in the field.
     const workflowUrl = `/api/workflow/admin/workflows/${workflowId}`;
@@ -106,7 +112,7 @@
     const field = schema.fields.find((f) => f.key === FIELD_KEY);
     if (!field) throw new Error(`The form has no field "${FIELD_KEY}".`);
     field.type = "DROPDOWN";
-    field.config = { ...(field.config ?? {}), options: DATA_ASSIGNEES };
+    field.config = { ...(field.config ?? {}), options: names };
     await api("PUT", `${formUrl}/draft`, {
       fields: schema.fields,
       perStepFieldState: schema.perStepFieldState,
@@ -114,14 +120,19 @@
     await api("POST", `${formUrl}/publish`);
 
     console.table(
-      people.map((p) => ({
+      found.map((p) => ({
         name: p.name,
         account: p.created ? "created" : "existing",
       })),
     );
     console.info(
-      `Done. "${field.label}" now offers only these ${DATA_ASSIGNEES.length} people, and the "${step.name ?? STEP_KEY}" step goes to the one chosen.\n${location.origin}/workflows/admin/forms/${form.id}`,
+      `Done. "${field.label}" now offers these ${names.length} people, and the "${step.name ?? STEP_KEY}" step goes to the one chosen.\n${location.origin}/workflows/admin/forms/${form.id}`,
     );
+    if (missing.length > 0) {
+      console.warn(
+        `Left out (fix the name in DATA_ASSIGNEES and run again to add them):\n- ${missing.join("\n- ")}`,
+      );
+    }
   } catch (error) {
     console.error(error.message);
   }
