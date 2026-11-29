@@ -539,71 +539,74 @@ export default async function RequestDetailPage({
           ) : null}
         </div>
 
-        {/* Side panel: stays in view while the page scrolls */}
-        <aside className="mt-6 space-y-4 lg:sticky lg:top-20 lg:mt-0 lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto">
-          <div className="rounded-lg border border-[var(--color-hairline)] bg-[var(--color-canvas)] p-4">
-            <p className="text-caption text-stone">Requested by</p>
-            <div className="mt-2 flex items-center gap-3">
-              <span
-                aria-hidden
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--color-ink)] text-xs font-semibold text-[var(--color-canvas)]"
-              >
-                {initials(requesterName)}
-              </span>
-              <div className="min-w-0">
-                <p className="text-body-sm-medium text-ink truncate">
-                  {requesterName}
-                </p>
-                <p className="text-caption text-stone truncate">
-                  {requesterEmail}
-                </p>
-              </div>
-            </div>
-            {systemFieldSnapshotValues.REQUESTER_MANAGER_NAME ? (
-              <p className="text-caption text-stone mt-3 border-t border-[var(--color-hairline-soft)] pt-3">
-                Line manager{" "}
-                <span className="text-ink font-medium">
-                  {systemFieldSnapshotValues.REQUESTER_MANAGER_NAME}
-                </span>
-              </p>
-            ) : null}
-          </div>
-
-          <div className="rounded-lg border border-[var(--color-hairline)] bg-[var(--color-canvas)] p-4">
-            <div className="flex items-baseline justify-between gap-2">
-              <p className="text-body-sm-medium text-ink">Progress</p>
-              {activeIndex >= 0 && !isTerminal ? (
-                <p className="text-caption text-stone">
-                  Step {activeIndex + 1} of {graphSteps.length}
-                </p>
-              ) : null}
-            </div>
-            <div className="mt-4">
-              <WorkflowGraph
-                graph={req.workflowVersion.graphJson as never}
-                stepInstances={stepInstances.map((s) => ({
-                  stepKey: s.stepKey,
-                  status: s.status,
-                }))}
-                activeStepKey={activeStep?.stepKey ?? null}
-                people={stepPeople}
-                compact
-              />
-            </div>
-            <Link
-              href={`/workflows/requests/${req.id}/timeline`}
-              className="text-caption-bold mt-4 inline-block text-[var(--color-brand-blue)] hover:underline"
-            >
-              Full history →
-            </Link>
-          </div>
-
+        {/* Side panel: stays in view while the page scrolls. The Manage
+            card (hold / cancel) comes first so its buttons are always in
+            view; the details under it scroll, when taller than the screen. */}
+        <aside className="mt-6 flex flex-col gap-4 lg:sticky lg:top-20 lg:mt-0 lg:max-h-[calc(100vh-6rem)]">
           {!yourTurn ? (
-            <div className="rounded-lg border border-[var(--color-hairline)] bg-[var(--color-canvas)] p-4">
+            <div className="shrink-0 rounded-lg border border-[var(--color-hairline)] bg-[var(--color-canvas)] p-4 shadow-sm">
               <p className="text-body-sm-medium text-ink mb-3">Manage</p>
               {actions}
             </div>
           ) : null}
+          <div className="min-h-0 space-y-4 lg:overflow-y-auto lg:overscroll-contain">
+            <div className="rounded-lg border border-[var(--color-hairline)] bg-[var(--color-canvas)] p-4">
+              <p className="text-caption text-stone">Requested by</p>
+              <div className="mt-2 flex items-center gap-3">
+                <span
+                  aria-hidden
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--color-ink)] text-xs font-semibold text-[var(--color-canvas)]"
+                >
+                  {initials(requesterName)}
+                </span>
+                <div className="min-w-0">
+                  <p className="text-body-sm-medium text-ink truncate">
+                    {requesterName}
+                  </p>
+                  <p className="text-caption text-stone truncate">
+                    {requesterEmail}
+                  </p>
+                </div>
+              </div>
+              {systemFieldSnapshotValues.REQUESTER_MANAGER_NAME ? (
+                <p className="text-caption text-stone mt-3 border-t border-[var(--color-hairline-soft)] pt-3">
+                  Line manager{" "}
+                  <span className="text-ink font-medium">
+                    {systemFieldSnapshotValues.REQUESTER_MANAGER_NAME}
+                  </span>
+                </p>
+              ) : null}
+            </div>
+
+            <div className="rounded-lg border border-[var(--color-hairline)] bg-[var(--color-canvas)] p-4">
+              <div className="flex items-baseline justify-between gap-2">
+                <p className="text-body-sm-medium text-ink">Progress</p>
+                {activeIndex >= 0 && !isTerminal ? (
+                  <p className="text-caption text-stone">
+                    Step {activeIndex + 1} of {graphSteps.length}
+                  </p>
+                ) : null}
+              </div>
+              <div className="mt-4">
+                <WorkflowGraph
+                  graph={req.workflowVersion.graphJson as never}
+                  stepInstances={stepInstances.map((s) => ({
+                    stepKey: s.stepKey,
+                    status: s.status,
+                  }))}
+                  activeStepKey={activeStep?.stepKey ?? null}
+                  people={stepPeople}
+                  compact
+                />
+              </div>
+              <Link
+                href={`/workflows/requests/${req.id}/timeline`}
+                className="text-caption-bold mt-4 inline-block text-[var(--color-brand-blue)] hover:underline"
+              >
+                Full history →
+              </Link>
+            </div>
+          </div>
         </aside>
       </div>
     </div>
