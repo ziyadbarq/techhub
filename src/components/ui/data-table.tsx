@@ -480,8 +480,9 @@ export function DataTable<TData, TValue>({
         )}
       </div>
 
-      {/* Pagination */}
-      <div className="flex items-center justify-between px-2">
+      {/* Pagination. Stacks and wraps on narrow screens so the controls
+          never push the page wider than the viewport. */}
+      <div className="flex flex-col gap-3 px-2 sm:flex-row sm:items-center sm:justify-between">
         <div className="text-muted-foreground flex-1 text-sm">
           {selectable ? (
             <span>
@@ -504,7 +505,7 @@ export function DataTable<TData, TValue>({
             </span>
           )}
         </div>
-        <div className="flex items-center space-x-6 lg:space-x-8">
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-2 lg:gap-x-8">
           <div className="flex items-center space-x-2">
             <p className="text-sm font-medium">Rows per page</p>
             <select

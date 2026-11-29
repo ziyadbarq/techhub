@@ -127,14 +127,16 @@ export function Header() {
 
   return (
     <header className="bg-background/95 supports-[backdrop-filter]:bg-background/60 sticky top-0 z-30 flex h-16 items-center gap-4 border-b pr-4 pl-16 backdrop-blur md:pr-6 md:pl-6">
-      {/* Breadcrumbs */}
+      {/* Breadcrumbs. On phones only the current page is shown (the
+          sidebar toggle and actions leave little room); every crumb can
+          truncate so a long label never widens the header. */}
       <nav
-        className="flex flex-1 items-center gap-2 text-sm"
+        className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden text-sm"
         aria-label="Breadcrumb"
       >
         {isDocsRoute && docsBreadcrumbs ? (
-          <ol className="text-muted-foreground flex items-center space-x-2">
-            <li>
+          <ol className="text-muted-foreground flex min-w-0 items-center space-x-2">
+            <li className="hidden shrink-0 md:block">
               <Link
                 href="/dashboard"
                 className="hover:text-foreground transition-colors"
@@ -148,22 +150,31 @@ export function Header() {
               return (
                 <li
                   key={`${crumb.label}-${index}`}
-                  className="flex items-center space-x-2"
+                  className={cn(
+                    "min-w-0 items-center space-x-2",
+                    isLast ? "flex" : "hidden md:flex",
+                  )}
                 >
-                  <ChevronRight className="h-4 w-4" />
+                  <ChevronRight
+                    className={cn(
+                      "h-4 w-4 shrink-0",
+                      isLast && "hidden md:block",
+                    )}
+                  />
                   {crumb.path && !isLast ? (
                     <Link
                       href={crumb.path}
-                      className="hover:text-foreground transition-colors"
+                      className="hover:text-foreground truncate transition-colors"
                     >
                       {crumb.label}
                     </Link>
                   ) : (
                     <span
                       className={cn(
-                        "transition-colors",
+                        "truncate transition-colors",
                         isLast ? "text-foreground font-medium" : "",
                       )}
+                      aria-current={isLast ? "page" : undefined}
                     >
                       {crumb.label}
                     </span>
@@ -173,29 +184,50 @@ export function Header() {
             })}
           </ol>
         ) : breadcrumbs.length > 0 ? (
-          breadcrumbs.map((crumb, index) => (
-            <div key={crumb.path} className="flex items-center gap-2">
-              {index > 0 && <span className="text-muted-foreground">/</span>}
-              <Link
-                href={crumb.path}
+          breadcrumbs.map((crumb, index) => {
+            const isLast = index === breadcrumbs.length - 1;
+            return (
+              <div
+                key={crumb.path}
                 className={cn(
-                  "hover:text-foreground",
-                  index === breadcrumbs.length - 1
-                    ? "text-foreground font-medium"
-                    : "text-muted-foreground",
+                  "min-w-0 items-center gap-2",
+                  isLast ? "flex" : "hidden md:flex",
                 )}
               >
-                {crumb.label}
-              </Link>
-            </div>
-          ))
+                {index > 0 && (
+                  <span
+                    className={cn(
+                      "text-muted-foreground shrink-0",
+                      isLast && "hidden md:inline",
+                    )}
+                    aria-hidden="true"
+                  >
+                    /
+                  </span>
+                )}
+                <Link
+                  href={crumb.path}
+                  title={crumb.label}
+                  aria-current={isLast ? "page" : undefined}
+                  className={cn(
+                    "hover:text-foreground truncate",
+                    isLast
+                      ? "text-foreground font-medium"
+                      : "text-muted-foreground",
+                  )}
+                >
+                  {crumb.label}
+                </Link>
+              </div>
+            );
+          })
         ) : (
           <span className="font-medium">Dashboard</span>
         )}
       </nav>
 
       {/* User Actions */}
-      <div className="flex items-center gap-2">
+      <div className="flex shrink-0 items-center gap-2">
         {/* Search Button */}
         <Button
           variant="ghost"

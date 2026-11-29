@@ -28,10 +28,10 @@ export function DashboardLayoutClient({ children }: { children: ReactNode }) {
   const isPrintPage = pathname?.endsWith("/delivery-note") ?? false;
 
   const mainClasses = isPrintPage
-    ? "flex-1 bg-neutral-200 py-6 print:bg-white print:py-0"
+    ? "min-w-0 flex-1 bg-neutral-200 py-6 print:bg-white print:py-0"
     : isDocsPage
-      ? "flex-1 overflow-y-auto bg-muted/40"
-      : "flex-1 overflow-y-auto bg-muted/40 p-4 md:p-6 lg:p-8";
+      ? "min-w-0 flex-1 overflow-y-auto bg-muted/40"
+      : "min-w-0 flex-1 overflow-y-auto bg-muted/40 p-4 md:p-6 lg:p-8";
 
   return (
     <ErrorBoundary>
@@ -48,8 +48,11 @@ export function DashboardLayoutClient({ children }: { children: ReactNode }) {
                     </Suspense>
                   ) : null}
 
-                  {/* Main Content Area */}
-                  <div className="flex min-h-screen flex-1 flex-col">
+                  {/* Main Content Area. min-w-0 lets this flex child shrink
+                      below its content's width, so wide content wraps or
+                      scrolls in its own container instead of widening the
+                      page past the viewport. */}
+                  <div className="flex min-h-screen min-w-0 flex-1 flex-col">
                     {/* Header with Suspense for non-blocking load */}
                     {!isPrintPage && (
                       <Suspense fallback={<HeaderSkeleton />}>
