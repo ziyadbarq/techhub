@@ -5,6 +5,9 @@ import { requireFeature } from "@/lib/features/server";
 import { PERMISSIONS } from "@/core/domain/value-objects/permission-key";
 import { requirePermission } from "@/lib/permissions/server";
 
+import { workflowEmailSamples } from "@/infrastructure/services/workflow/workflow-emails";
+
+import { BuiltInEmails } from "./built-in-emails";
 import { EmailTemplatesClient } from "./email-templates-client";
 
 export const dynamic = "force-dynamic";
@@ -30,6 +33,17 @@ export default async function EmailTemplatesPage() {
           <code className="font-mono">{`{{request_id}}`}</code> in the body.
         </p>
       </header>
+      <BuiltInEmails
+        emails={workflowEmailSamples().map((sample) => ({
+          key: sample.key,
+          label: sample.info.label,
+          when: sample.info.when,
+          emailByDefault: sample.info.emailByDefault,
+          subject: sample.subject,
+          html: sample.html,
+          overridden: templates.some((t) => t.key === sample.key),
+        }))}
+      />
       <EmailTemplatesClient
         initial={templates.map((t) => ({
           id: t.id,

@@ -1,5 +1,6 @@
 import { injectable } from "inversify";
 
+import { appBaseUrl, requestUrl } from "./workflow-emails";
 import type { Tx } from "@/core/repositories/workflow";
 
 /**
@@ -43,6 +44,12 @@ export function renderTemplate(
  *   {{step_name}}, {{step_assignees}}, plus every form field via
  *   {{field.<key>}}.
  */
+/** "manager_approval" → "Manager approval". */
+function humanizeStepKey(key: string): string {
+  const words = key.replace(/[_-]+/g, " ").trim();
+  return words ? words[0].toUpperCase() + words.slice(1) : key;
+}
+
 export async function buildRequestVars(
   tx: Tx,
   requestId: string,
@@ -72,12 +79,14 @@ export async function buildRequestVars(
   }
 
   let stepName = "";
+  let stepLabel = "";
   let stepAssignees = "";
   if (options?.stepInstanceId) {
     const step = await tx.stepInstance.findUnique({
       where: { id: options.stepInstanceId },
       select: {
         stepKey: true,
+        workflowVersion: { select: { graphJson: true } },
         snapshots: {
           select: { user: { select: { name: true, email: true } } },
         },
@@ -85,20 +94,19 @@ export async function buildRequestVars(
     });
     if (step) {
       stepName = step.stepKey;
+      // The step's name as the workflow builder shows it.
+      const graph = step.workflowVersion?.graphJson as {
+        steps?: Array<{ key: string; name?: string }>;
+      } | null;
+      const def = graph?.steps?.find((s) => s.key === step.stepKey);
+      stepLabel = def?.name?.trim() || humanizeStepKey(step.stepKey);
       stepAssignees = step.snapshots
         .map((a) => a.user.name ?? a.user.email)
         .join(", ");
     }
   }
 
-  const baseUrl =
-    options?.appBaseUrl ??
-    process.env.PUBLIC_APP_URL ??
-    process.env.NEXTAUTH_URL ??
-    "";
-  const requestUrl = baseUrl
-    ? `${baseUrl}/dashboard/workflow/requests/${request.id}`
-    : `/dashboard/workflow/requests/${request.id}`;
+  const baseUrl = options?.appBaseUrl ?? appBaseUrl();
 
   return {
     request_id: request.id,
@@ -106,13 +114,14 @@ export async function buildRequestVars(
     requester_email: request.requester?.email ?? "",
     form_name: request.form?.name ?? "",
     step_name: stepName,
+    step_label: stepLabel,
     step_assignees: stepAssignees,
     request: {
       id: request.id,
       referenceNumber: request.referenceNumber ?? "",
       status: request.status,
       outcome: request.outcome ?? "",
-      url: requestUrl,
+      url: requestUrl(request.id, baseUrl),
     },
     field: fieldBag,
   };

@@ -90,6 +90,13 @@ const ACTION_TO_AUDIT: Record<TakeActionInput["action"], string> = {
   PROVIDE_INFO: "step.provide_info",
 };
 
+/** A step's name as the workflow builder shows it. */
+function stepDisplayName(def: StepDefinition): string {
+  if (def.name?.trim()) return def.name.trim();
+  const words = def.key.replace(/[_-]+/g, " ").trim();
+  return words ? words[0].toUpperCase() + words.slice(1) : def.key;
+}
+
 /** Steps that wait for a person to act. */
 const HUMAN_STEP_TYPES = new Set(["APPROVAL", "EXECUTION", "INFO_ACK"]);
 
@@ -1512,7 +1519,8 @@ export class WorkflowEngine implements IWorkflowEngine {
           requestId,
           stepInstanceId: stepInstance.id,
           subject: `Action needed on ${formData.referenceNumber}`,
-          body: `Step "${def.key}" is waiting for your action.`,
+          body: `“${stepDisplayName(def)}” is waiting for your decision.`,
+          templateKey: "step.action_needed",
           payload: { stepKey: def.key, stepType: def.config.type },
           actionLinks: actionLinks ? [...actionLinks] : undefined,
         });
@@ -1854,6 +1862,8 @@ export class WorkflowEngine implements IWorkflowEngine {
         subject: `(template) ${b.emailTemplateKey}`,
         body: `Triggered by event ${event}`,
         templateKey: b.emailTemplateKey,
+        // A rule an administrator bound to this form is meant to email.
+        emailByDefault: true,
       });
     }
   }
@@ -1904,7 +1914,8 @@ export class WorkflowEngine implements IWorkflowEngine {
       requestId,
       stepInstanceId,
       subject: `No one is assigned on ${req.referenceNumber}`,
-      body: `Step "${def.key}" has no assignee. As the form's owner you can act on it.`,
+      body: `“${stepDisplayName(def)}” has no assignee. As the form's owner you can act on it.`,
+      templateKey: "step.unassigned",
       payload: { stepKey: def.key, stepType: def.config.type },
     });
   }

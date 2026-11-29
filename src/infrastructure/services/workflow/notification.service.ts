@@ -14,6 +14,13 @@ import {
   renderTemplate,
   type ITemplateRenderer,
 } from "./template-renderer.service";
+import {
+  WORKFLOW_EMAILS,
+  emailActionUrl,
+  isWorkflowEmailKey,
+  renderWorkflowEmail,
+  type EmailAction,
+} from "./workflow-emails";
 
 export interface SendNotificationInput {
   userId: string;
@@ -35,6 +42,11 @@ export interface SendToUsersInput extends Omit<
 > {
   userIds: string[];
   formId?: string;
+  /**
+   * Send by email as well as in-app when the person has no preference.
+   * Defaults to the built-in email's setting (WORKFLOW_EMAILS), else no.
+   */
+  emailByDefault?: boolean;
 }
 
 /**
@@ -118,15 +130,14 @@ export class NotificationService implements INotificationService {
           select: { email: true, name: true },
         });
         if (user) {
-          // Build action links via single-use tokens (24h TTL by default).
-          const actionLines: string[] = [];
+          // Action buttons: single-use tokens (24h). Each opens a
+          // confirmation page — opening a link never decides anything.
+          const actions: EmailAction[] = [];
           if (
             input.actionLinks &&
             input.actionLinks.length > 0 &&
             input.stepInstanceId
           ) {
-            const baseUrl =
-              process.env.PUBLIC_APP_URL ?? process.env.NEXTAUTH_URL ?? "";
             for (const action of input.actionLinks) {
               const token = randomBytes(32).toString("base64url");
               await tx.emailActionToken.create({
@@ -138,23 +149,55 @@ export class NotificationService implements INotificationService {
                   expiresAt: new Date(Date.now() + 24 * 3600_000),
                 },
               });
-              const link = baseUrl
-                ? `${baseUrl}/api/workflow/email-tokens/${token}`
-                : `/api/workflow/email-tokens/${token}`;
-              actionLines.push(`${labelFor(action)}: ${link}`);
+              actions.push({
+                label: labelFor(action),
+                url: emailActionUrl(token),
+                tone:
+                  action === "APPROVE"
+                    ? "approve"
+                    : action === "REJECT"
+                      ? "reject"
+                      : "primary",
+              });
             }
           }
 
-          const finalBody =
-            actionLines.length > 0
-              ? `${body}\n\nActions:\n${actionLines.join("\n")}`
-              : body;
+          // An administrator's template wins; otherwise the built-in layout.
+          let html = templateBodyHtml;
+          if (html === null) {
+            const vars = input.requestId
+              ? await this.templateRenderer.buildRequestVars(
+                  tx,
+                  input.requestId,
+                  { stepInstanceId: input.stepInstanceId ?? null },
+                )
+              : {};
+            const request = (vars.request ?? {}) as {
+              referenceNumber?: string;
+              url?: string;
+            };
+            html = renderWorkflowEmail({
+              title: isWorkflowEmailKey(input.templateKey)
+                ? WORKFLOW_EMAILS[input.templateKey].heading
+                : subject,
+              message: body,
+              details: [
+                ["Reference", request.referenceNumber ?? ""],
+                ["Request", String(vars.form_name ?? "")],
+                ["Requested by", String(vars.requester_name ?? "")],
+                ["Step", String(vars.step_label ?? "")],
+                ["Waiting for", String(vars.step_assignees ?? "")],
+              ],
+              actions,
+              openUrl: request.url ?? null,
+            });
+          }
 
           await this.emailService.sendEmail({
             to: user.email,
             subject,
-            body: templateBodyHtml ?? finalBody,
-            html: templateBodyHtml !== null,
+            body: html,
+            html: true,
           });
         }
       } catch (error) {
@@ -181,12 +224,21 @@ export class NotificationService implements INotificationService {
       const pref = prefMap.get(userId);
       if (pref === "MUTED") continue;
 
+      const emailByDefault =
+        input.emailByDefault ??
+        (isWorkflowEmailKey(input.templateKey)
+          ? WORKFLOW_EMAILS[input.templateKey].emailByDefault
+          : false);
       const channels: NotificationChannel[] =
         pref === "BOTH"
           ? ["IN_APP", "EMAIL"]
           : pref === "EMAIL"
             ? ["EMAIL"]
-            : ["IN_APP"];
+            : pref === "IN_APP"
+              ? ["IN_APP"]
+              : emailByDefault
+                ? ["IN_APP", "EMAIL"]
+                : ["IN_APP"];
 
       for (const ch of channels) {
         await this.send(tx, { ...input, userId, channel: ch });

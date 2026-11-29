@@ -111,6 +111,23 @@ The Inbox lists active steps only; "Assigned to me" is where an approver finds a
 
 **Form notification rules** (Form → Notifications) fire on `request.submitted`, `step.activated`, `step.approved` (an approval step completed by approval), `step.rejected` (an approval step rejected), `request.held`, `request.resumed`, `request.closed` and `request.cancelled`, to the requester, the step's assignees, the watchers, or a role's members.
 
+## Emails
+
+The built-in emails, their defaults and their layout live in `src/infrastructure/services/workflow/workflow-emails.ts`; Workflow Admin → Email templates previews each one.
+
+| Email (`templateKey`)                                                                     | To                                                     | By default     |
+| ----------------------------------------------------------------------------------------- | ------------------------------------------------------ | -------------- |
+| Waiting for you (`step.action_needed`)                                                    | a step's assignees when it starts, with Approve/Reject | email + in-app |
+| No one assigned (`step.unassigned`)                                                       | the form's owners                                      | email + in-app |
+| Returned (`request.rejected`), Completed (`request.closed`), Cancelled (`request.cancel`) | requester and watchers                                 | email + in-app |
+| On hold (`request.hold`), Resumed (`request.resume`)                                      | watchers                                               | in-app only    |
+
+- A person's channel preference (`WatcherChannelPreference`: in-app, email, both, muted) overrides the default.
+- An admin email template with the same key replaces the built-in layout. Variables: `{{request.referenceNumber}}`, `{{request.url}}`, `{{form_name}}`, `{{requester_name}}`, `{{step_label}}`, `{{step_assignees}}`, `{{field.<key>}}`.
+- **Action buttons never act on their own.** A button opens `/api/workflow/email-tokens/[token]`, which only shows a confirmation page (mail scanners such as Outlook Safe Links open every link). The decision is recorded when the person presses the button there (POST). The link needs a TechHub session for the person it was sent to; the token is single-use and expires after 24 hours.
+- Links use `NEXT_PUBLIC_APP_URL` (else `BETTER_AUTH_URL`): set it to the public address, or links in emails are relative and don't open.
+- Sending goes through Microsoft Graph (`AZURE_EMAIL_FROM`, the app needs `Mail.Send`). System settings → Email test sends a test message; `MOCK_EMAIL_SERVICE=true` logs instead of sending.
+
 ## Who each step is for (request timeline)
 
 The request page's timeline shows the people on every person step (approval, task, acknowledgement) — `src/lib/workflows/step-people.ts`:

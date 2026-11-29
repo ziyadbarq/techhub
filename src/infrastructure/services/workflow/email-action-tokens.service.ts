@@ -32,8 +32,26 @@ export interface MintTokenResult {
  * Mints and consumes single-use, expiring tokens that allow an assignee to
  * take a workflow action directly from an email link.
  */
+/** What an email link is for, read without using it up. */
+export interface EmailActionTokenDetails {
+  action: ActionKind;
+  /** The person the link was sent to; only they may use it. */
+  userId: string;
+  /** ACTIVE, CONSUMED, EXPIRED or REVOKED; ACTIVE past its expiry reads EXPIRED. */
+  status: string;
+  requestId: string;
+  referenceNumber: string;
+  formName: string;
+  requesterName: string;
+  stepKey: string;
+  /** Whether the step is still waiting (an action is still possible). */
+  stepActive: boolean;
+}
+
 export interface IEmailActionTokenService {
   mint(input: MintTokenInput): Promise<MintTokenResult>;
+  /** Read a link's details without consuming it (the confirmation page). */
+  peek(token: string): Promise<EmailActionTokenDetails | null>;
   consume(token: string, comment?: string): Promise<void>;
 }
 
@@ -64,6 +82,48 @@ export class EmailActionTokensService implements IEmailActionTokenService {
     });
 
     return { token, expiresAt };
+  }
+
+  async peek(token: string): Promise<EmailActionTokenDetails | null> {
+    const row = await this.db.emailActionToken.findUnique({
+      where: { token },
+      select: {
+        action: true,
+        userId: true,
+        status: true,
+        expiresAt: true,
+        stepInstance: {
+          select: {
+            stepKey: true,
+            status: true,
+            request: {
+              select: {
+                id: true,
+                referenceNumber: true,
+                form: { select: { name: true } },
+                requester: { select: { name: true, email: true } },
+              },
+            },
+          },
+        },
+      },
+    });
+    if (!row) return null;
+    const request = row.stepInstance.request;
+    return {
+      action: row.action as ActionKind,
+      userId: row.userId,
+      status:
+        row.status === "ACTIVE" && row.expiresAt < new Date()
+          ? "EXPIRED"
+          : row.status,
+      requestId: request.id,
+      referenceNumber: request.referenceNumber ?? "",
+      formName: request.form?.name ?? "",
+      requesterName: request.requester?.name || request.requester?.email || "",
+      stepKey: row.stepInstance.stepKey,
+      stepActive: row.stepInstance.status === "ACTIVE",
+    };
   }
 
   /**
