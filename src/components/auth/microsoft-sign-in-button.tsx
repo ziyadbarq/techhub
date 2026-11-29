@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useClientSetting } from "@/hooks/use-client-settings";
 import { authClient } from "@/lib/auth/client";
@@ -19,6 +19,21 @@ export function MicrosoftSignInButton({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const enabled = useClientSetting("NEXT_PUBLIC_ENABLE_MS_AUTH") !== "false";
+
+  // Coming back from Microsoft without finishing (cancelled the passkey or
+  // account prompt, pressed Back), Safari and Firefox restore this page from
+  // the back/forward cache exactly as it was left: "Connecting…" and
+  // disabled. Make the button usable again.
+  useEffect(() => {
+    const onPageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) {
+        setBusy(false);
+        setError(null);
+      }
+    };
+    window.addEventListener("pageshow", onPageShow);
+    return () => window.removeEventListener("pageshow", onPageShow);
+  }, []);
 
   async function handleSignIn() {
     if (busy || !enabled) return;
