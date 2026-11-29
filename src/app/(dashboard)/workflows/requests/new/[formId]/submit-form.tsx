@@ -1,9 +1,10 @@
 "use client";
 
+import { Check } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 
-import { Button } from "@/components/design";
+import { Button, Card } from "@/components/design";
 import { FormRenderer } from "@/components/workflows/form-renderer";
 import type { Expression } from "@/core/domain/workflow";
 
@@ -33,6 +34,21 @@ function isEmpty(value: unknown): boolean {
   return false;
 }
 
+const WIDE = "(min-width: 1024px)";
+
+/** Wide enough for the side panel (lg). False on the server. */
+function useIsWide(): boolean {
+  return useSyncExternalStore(
+    (notify) => {
+      const query = window.matchMedia(WIDE);
+      query.addEventListener("change", notify);
+      return () => query.removeEventListener("change", notify);
+    },
+    () => window.matchMedia(WIDE).matches,
+    () => false,
+  );
+}
+
 export function SubmitRequestForm({
   formId,
   schema,
@@ -54,6 +70,20 @@ export function SubmitRequestForm({
   /** Fields the form currently shows; null until the form reports them. */
   const [visibleKeys, setVisibleKeys] = useState<string[] | null>(null);
   const isShown = (key: string) => !visibleKeys || visibleKeys.includes(key);
+  // Wide screens: the requester, the approval path and the submit button sit
+  // in a side panel that stays in view while the questions scroll.
+  const isWide = useIsWide();
+  const [requesterPanel, setRequesterPanel] = useState<HTMLElement | null>(
+    null,
+  );
+  const [routePanel, setRoutePanel] = useState<HTMLElement | null>(null);
+
+  const requiredShown = schema.fields.filter(
+    (f) =>
+      f.required && !NOT_ANSWERED_BY_REQUESTER.has(f.type) && isShown(f.key),
+  );
+  const answered = requiredShown.filter((f) => !isEmpty(values[f.key]));
+  const remaining = requiredShown.filter((f) => isEmpty(values[f.key]));
 
   function validate(): string[] {
     // A field hidden by its condition (e.g. "GCP project" when the service
@@ -119,38 +149,116 @@ export function SubmitRequestForm({
     }
   }
 
+  const errorBox = error ? (
+    <p className="text-body-sm rounded-md border border-[var(--color-brand-red-dark)] bg-[var(--color-brand-red)]/40 px-3 py-2 text-[var(--color-coral-dark)]">
+      {error}
+    </p>
+  ) : null;
+  const submitButton = (
+    <Button onClick={handleSubmit} disabled={submitting} variant="primary">
+      {submitting ? "Submitting…" : "Submit request"}
+    </Button>
+  );
+
   return (
-    <div>
-      <FormRenderer
-        schema={schema}
-        // The submission's own field states (perStepFieldState.SUBMIT), as
-        // the server applies them when it validates the submission.
-        stepKey="SUBMIT"
-        values={values}
-        onChange={(v) => {
-          setValues(v);
-          if (missing.length > 0) {
-            const stillMissing = missing.filter((key) => isEmpty(v[key]));
-            setMissing(stillMissing);
-            if (stillMissing.length === 0) setError(null);
+    <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start lg:gap-8">
+      <Card size="feature" className="min-w-0">
+        <FormRenderer
+          schema={schema}
+          // The submission's own field states (perStepFieldState.SUBMIT), as
+          // the server applies them when it validates the submission.
+          stepKey="SUBMIT"
+          values={values}
+          onChange={(v) => {
+            setValues(v);
+            if (missing.length > 0) {
+              const stillMissing = missing.filter((key) => isEmpty(v[key]));
+              setMissing(stillMissing);
+              if (stillMissing.length === 0) setError(null);
+            }
+          }}
+          users={users}
+          invalidFieldKeys={missing}
+          formNameToId={formNameToId}
+          systemFieldValues={systemFieldValues}
+          onVisibleFieldsChange={setVisibleKeys}
+          panels={
+            isWide
+              ? { requester: requesterPanel, route: routePanel }
+              : undefined
           }
-        }}
-        users={users}
-        invalidFieldKeys={missing}
-        formNameToId={formNameToId}
-        systemFieldValues={systemFieldValues}
-        onVisibleFieldsChange={setVisibleKeys}
-      />
-      {error ? (
-        <p className="text-body-sm mt-4 rounded-md border border-[var(--color-brand-red-dark)] bg-[var(--color-brand-red)]/40 px-3 py-2 text-[var(--color-coral-dark)]">
-          {error}
-        </p>
+        />
+        {/* Narrow screens: submit at the end of the form. */}
+        <div className="mt-6 space-y-4 lg:hidden">
+          {errorBox}
+          {submitButton}
+        </div>
+      </Card>
+
+      {isWide ? (
+        <aside className="sticky top-6 max-h-[calc(100vh-3rem)] space-y-4 overflow-y-auto">
+          <div ref={setRequesterPanel} />
+          <div ref={setRoutePanel} className="empty:hidden" />
+          <div className="rounded-lg border border-[var(--color-hairline)] bg-[var(--color-canvas)] p-4">
+            <div className="flex items-baseline justify-between gap-2">
+              <p className="text-body-sm-medium text-[var(--color-ink)]">
+                {remaining.length === 0
+                  ? "Ready to submit"
+                  : `${remaining.length} required ${remaining.length === 1 ? "answer" : "answers"} left`}
+              </p>
+              <p className="text-caption text-[var(--color-stone)]">
+                {answered.length}/{requiredShown.length}
+              </p>
+            </div>
+            <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[var(--color-surface-soft)]">
+              <div
+                className="h-full rounded-full bg-[var(--color-ink)] transition-[width] duration-300"
+                style={{
+                  width: `${requiredShown.length ? (answered.length / requiredShown.length) * 100 : 100}%`,
+                }}
+              />
+            </div>
+            {remaining.length > 0 ? (
+              <ul className="mt-3 space-y-1">
+                {remaining.map((f) => (
+                  <li key={f.key}>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        document
+                          .getElementById(`field-${f.key}`)
+                          ?.scrollIntoView({
+                            behavior: "smooth",
+                            block: "center",
+                          })
+                      }
+                      className="text-caption w-full truncate rounded px-1.5 py-1 text-left text-[var(--color-charcoal)] hover:bg-[var(--color-surface-soft)] hover:text-[var(--color-ink)]"
+                    >
+                      {f.label}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-caption mt-3 flex items-center gap-1.5 text-[var(--color-stone)]">
+                <Check className="h-3.5 w-3.5" /> Every required question is
+                answered.
+              </p>
+            )}
+            <div className="mt-4 space-y-3">
+              {errorBox}
+              <div className="[&>button]:w-full">{submitButton}</div>
+            </div>
+          </div>
+        </aside>
       ) : null}
-      <div className="mt-6 flex items-center gap-3">
-        <Button onClick={handleSubmit} disabled={submitting} variant="primary">
-          {submitting ? "Submitting…" : "Submit request"}
-        </Button>
-      </div>
     </div>
   );
 }
+
+/** Fields the requester doesn't fill in. */
+const NOT_ANSWERED_BY_REQUESTER = new Set([
+  "SECTION_HEADER",
+  "COMPUTED",
+  "SYSTEM_FIELD",
+]);

@@ -1,4 +1,4 @@
-import { Card, LinkButton } from "@/components/design";
+import { LinkButton } from "@/components/design";
 import { notFound } from "next/navigation";
 import { loadRequestFormData } from "@/lib/workflows/load-request-form";
 import { FEATURE_FLAGS } from "@/lib/features/feature-flag-keys";
@@ -26,8 +26,8 @@ export default async function NewRequestPage({
   if (!publishedVersion) notFound();
 
   return (
-    // A readable width: one column of questions, not a page-wide stretch.
-    <div className="mx-auto max-w-3xl space-y-6">
+    // The form plus a side panel on wide screens; one column below.
+    <div className="mx-auto max-w-6xl space-y-6">
       <LinkButton href="/workflows/forms" variant="ghost" size="sm">
         ← Pick a different form
       </LinkButton>
@@ -44,15 +44,13 @@ export default async function NewRequestPage({
         </p>
       </header>
 
-      <Card size="feature">
-        <SubmitRequestForm
-          formId={form.id}
-          schema={publishedVersion.schemaJson as never}
-          users={orgUsers}
-          formNameToId={formNameToId}
-          systemFieldValues={systemFieldValues}
-        />
-      </Card>
+      <SubmitRequestForm
+        formId={form.id}
+        schema={publishedVersion.schemaJson as never}
+        users={orgUsers}
+        formNameToId={formNameToId}
+        systemFieldValues={systemFieldValues}
+      />
     </div>
   );
 }

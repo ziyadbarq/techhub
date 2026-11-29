@@ -2,6 +2,7 @@
 
 import { FileFieldInput } from "./file-field-input";
 import { useState, useEffect, useRef } from "react";
+import { createPortal } from "react-dom";
 import { Check, ChevronsUpDown, LoaderCircle, Search, X } from "lucide-react";
 import { evaluate, evaluateBoolean } from "@/lib/workflow/expression-client";
 import type { Expression } from "@/core/domain/workflow";
@@ -74,6 +75,11 @@ interface FormRendererProps {
    * condition is not required.
    */
   onVisibleFieldsChange?: (keys: string[]) => void;
+  /**
+   * A side panel to show the requester's details and the chosen service's
+   * approvers in, instead of inline (the submit page on wide screens).
+   */
+  panels?: { requester: HTMLElement | null; route: HTMLElement | null };
 }
 
 function resolveFieldState(
@@ -102,6 +108,7 @@ export function FormRenderer({
   mode = "submit",
   systemFieldValues = {},
   onVisibleFieldsChange,
+  panels,
 }: FormRendererProps) {
   const invalidSet = new Set(invalidFieldKeys);
   const update = (key: string, value: unknown) => {
@@ -188,135 +195,181 @@ export function FormRenderer({
     }
   }
 
+  const renderField = (field: FormFieldDef) => {
+    if (field.type === "SYSTEM_FIELD" && shown(field)) {
+      // With a side panel, every detail goes there in one card.
+      if (panels?.requester) return null;
+      const fields = systemGroupOf.get(field.key);
+      if (!fields || !hasSystemValues) return null;
+      return (
+        <RequesterDetails
+          key={field.key}
+          fields={fields}
+          values={systemFieldValues}
+        />
+      );
+    }
+    const state = resolveFieldState(
+      schema,
+      stepKey,
+      fieldStateOverride,
+      field.key,
+    );
+    if (state === "HIDDEN") return null;
+
+    // Form-level visibility — strongest filter.
+    const visibility = field.visibility ?? "VISIBLE";
+    if (visibility === "HIDDEN") return null;
+    if (visibility === "ADMINISTRATIVE" && mode !== "admin") return null;
+
+    // Runtime visibility rule — hidden wins over editable.
+    if (field.visibilityRules) {
+      try {
+        if (!evaluateBoolean(field.visibilityRules, exprCtx)) return null;
+      } catch {
+        // If rule fails to evaluate, default to visible.
+      }
+    }
+
+    const readOnly =
+      state === "READ_ONLY" ||
+      disabled ||
+      (visibility === "ADMINISTRATIVE" && mode === "admin");
+    const value =
+      field.type === "COMPUTED"
+        ? (computedValues[field.key] ?? null)
+        : values[field.key];
+
+    if (field.type === "SECTION_HEADER") {
+      return (
+        <div
+          key={field.key}
+          className="text-h5 mt-4 border-t border-[var(--color-hairline-soft)] pt-3 text-[var(--color-ink)]"
+        >
+          {field.label}
+        </div>
+      );
+    }
+    if (field.type === "CHECKBOX") {
+      return (
+        <div key={field.key} className="space-y-1">
+          <label className="text-body-sm-medium inline-flex items-center gap-2 text-[var(--color-ink)]">
+            <input
+              type="checkbox"
+              checked={value === true}
+              disabled={readOnly}
+              onChange={(e) => update(field.key, e.target.checked)}
+              className="custom-checkbox"
+            />
+            <span>
+              {field.label}
+              {field.required ? (
+                <span className="text-[var(--color-brand-blue)]"> *</span>
+              ) : null}
+            </span>
+          </label>
+        </div>
+      );
+    }
+
+    const isInvalid = invalidSet.has(field.key);
+    const isAdminOnly = visibility === "ADMINISTRATIVE";
+    return (
+      <div
+        key={field.key}
+        id={`field-${field.key}`}
+        className="min-w-0 scroll-mt-24 space-y-2"
+      >
+        <label className="text-body-sm-medium flex flex-wrap items-center gap-2 text-[var(--color-ink)]">
+          <span>
+            {field.label}
+            {field.required ? (
+              <span className="text-[var(--color-brand-blue)]"> *</span>
+            ) : null}
+          </span>
+          {isAdminOnly ? (
+            <span className="rounded-full bg-[var(--color-yellow-light)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--color-yellow-dark)]">
+              Admin only
+            </span>
+          ) : null}
+        </label>
+        {typeof field.config?.helpText === "string" &&
+        field.config.helpText.trim() ? (
+          <p className="text-caption -mt-1 whitespace-pre-line text-[var(--color-stone)]">
+            {field.config.helpText.trim()}
+          </p>
+        ) : null}
+        <div
+          className={
+            isInvalid
+              ? "rounded-md ring-2 ring-[var(--color-brand-red-dark)] ring-offset-2 ring-offset-[var(--color-canvas)]"
+              : ""
+          }
+        >
+          <FieldInput
+            field={field}
+            value={value}
+            readOnly={readOnly}
+            users={users}
+            onChange={(v) => update(field.key, v)}
+            formNameToId={formNameToId}
+            systemFieldValues={systemFieldValues}
+            onServiceSlug={(slug) => setServiceSlug(field.key, slug)}
+            routeTarget={panels?.route ?? null}
+          />
+        </div>
+        {isInvalid ? (
+          <p className="text-caption text-[var(--color-coral-dark)]">
+            This field is required.
+          </p>
+        ) : null}
+      </div>
+    );
+  };
+
+  // Short answers next to each other (From date / To date) share a row.
+  const visible = sortedFields.filter(shown);
+  const rows: FormFieldDef[][] = [];
+  for (let i = 0; i < visible.length; i++) {
+    const field = visible[i];
+    const next = visible[i + 1];
+    if (PAIRABLE.has(field.type) && next && PAIRABLE.has(next.type)) {
+      rows.push([field, next]);
+      i++;
+    } else {
+      rows.push([field]);
+    }
+  }
+  const allSystemFields = visible.filter((f) => f.type === "SYSTEM_FIELD");
+
   return (
     <div className="space-y-6">
-      {sortedFields.map((field) => {
-        if (field.type === "SYSTEM_FIELD" && shown(field)) {
-          const fields = systemGroupOf.get(field.key);
-          if (!fields || !hasSystemValues) return null;
-          return (
-            <RequesterDetails
-              key={field.key}
-              fields={fields}
-              values={systemFieldValues}
-            />
-          );
-        }
-        const state = resolveFieldState(
-          schema,
-          stepKey,
-          fieldStateOverride,
-          field.key,
-        );
-        if (state === "HIDDEN") return null;
-
-        // Form-level visibility — strongest filter.
-        const visibility = field.visibility ?? "VISIBLE";
-        if (visibility === "HIDDEN") return null;
-        if (visibility === "ADMINISTRATIVE" && mode !== "admin") return null;
-
-        // Runtime visibility rule — hidden wins over editable.
-        if (field.visibilityRules) {
-          try {
-            if (!evaluateBoolean(field.visibilityRules, exprCtx)) return null;
-          } catch {
-            // If rule fails to evaluate, default to visible.
-          }
-        }
-
-        const readOnly =
-          state === "READ_ONLY" ||
-          disabled ||
-          (visibility === "ADMINISTRATIVE" && mode === "admin");
-        const value =
-          field.type === "COMPUTED"
-            ? (computedValues[field.key] ?? null)
-            : values[field.key];
-
-        if (field.type === "SECTION_HEADER") {
-          return (
-            <div
-              key={field.key}
-              className="text-h5 mt-4 border-t border-[var(--color-hairline-soft)] pt-3 text-[var(--color-ink)]"
-            >
-              {field.label}
-            </div>
-          );
-        }
-        if (field.type === "CHECKBOX") {
-          return (
-            <div key={field.key} className="space-y-1">
-              <label className="text-body-sm-medium inline-flex items-center gap-2 text-[var(--color-ink)]">
-                <input
-                  type="checkbox"
-                  checked={value === true}
-                  disabled={readOnly}
-                  onChange={(e) => update(field.key, e.target.checked)}
-                  className="custom-checkbox"
-                />
-                <span>
-                  {field.label}
-                  {field.required ? (
-                    <span className="text-[var(--color-brand-blue)]"> *</span>
-                  ) : null}
-                </span>
-              </label>
-            </div>
-          );
-        }
-
-        const isInvalid = invalidSet.has(field.key);
-        const isAdminOnly = visibility === "ADMINISTRATIVE";
-        return (
-          <div key={field.key} className="space-y-2">
-            <label className="text-body-sm-medium flex flex-wrap items-center gap-2 text-[var(--color-ink)]">
-              <span>
-                {field.label}
-                {field.required ? (
-                  <span className="text-[var(--color-brand-blue)]"> *</span>
-                ) : null}
-              </span>
-              {isAdminOnly ? (
-                <span className="rounded-full bg-[var(--color-yellow-light)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--color-yellow-dark)]">
-                  Admin only
-                </span>
-              ) : null}
-            </label>
-            {typeof field.config?.helpText === "string" &&
-            field.config.helpText.trim() ? (
-              <p className="text-caption -mt-1 whitespace-pre-line text-[var(--color-stone)]">
-                {field.config.helpText.trim()}
-              </p>
-            ) : null}
-            <div
-              className={
-                isInvalid
-                  ? "rounded-md ring-2 ring-[var(--color-brand-red-dark)] ring-offset-2 ring-offset-[var(--color-canvas)]"
-                  : ""
-              }
-            >
-              <FieldInput
-                field={field}
-                value={value}
-                readOnly={readOnly}
-                users={users}
-                onChange={(v) => update(field.key, v)}
-                formNameToId={formNameToId}
-                systemFieldValues={systemFieldValues}
-                onServiceSlug={(slug) => setServiceSlug(field.key, slug)}
-              />
-            </div>
-            {isInvalid ? (
-              <p className="text-caption text-[var(--color-coral-dark)]">
-                This field is required.
-              </p>
-            ) : null}
+      {rows.map((row) =>
+        row.length === 2 ? (
+          <div key={row[0].key} className="grid gap-x-4 gap-y-6 sm:grid-cols-2">
+            {renderField(row[0])}
+            {renderField(row[1])}
           </div>
-        );
-      })}
+        ) : (
+          renderField(row[0])
+        ),
+      )}
+      {panels?.requester && hasSystemValues && allSystemFields.length > 0
+        ? createPortal(
+            <RequesterDetails
+              fields={allSystemFields}
+              values={systemFieldValues}
+              stacked
+            />,
+            panels.requester,
+          )
+        : null}
     </div>
   );
 }
+
+/** Short answers that can sit side by side. */
+const PAIRABLE = new Set(["DATE", "DATETIME", "NUMBER"]);
 
 function FieldInput({
   field,
@@ -327,6 +380,7 @@ function FieldInput({
   formNameToId,
   systemFieldValues = {},
   onServiceSlug,
+  routeTarget = null,
 }: {
   field: FormFieldDef;
   value: unknown;
@@ -336,6 +390,8 @@ function FieldInput({
   formNameToId: Record<string, string>;
   systemFieldValues?: Record<string, string>;
   onServiceSlug?: (slug: string | null) => void;
+  /** Where to show the chosen service's approvers (a side panel). */
+  routeTarget?: HTMLElement | null;
 }) {
   const inputBase =
     "h-11 w-full rounded-md border border-[var(--color-hairline-strong)] bg-[var(--color-canvas)] px-4 text-body-md text-[var(--color-ink)] outline-none transition-colors placeholder:text-[var(--color-stone)] focus:border-[var(--color-brand-blue)] focus:ring-1 focus:ring-[var(--color-brand-blue)]";
@@ -609,6 +665,7 @@ function FieldInput({
             onChange={onChange}
             onSlugChange={onServiceSlug}
             managerName={systemFieldValues.REQUESTER_MANAGER_NAME}
+            routeTarget={routeTarget}
             readOnly={readOnly}
             inputBase={inputBase}
             ro={ro}
@@ -990,9 +1047,12 @@ function PersonChip({ name }: { name: string }) {
 function RequesterDetails({
   fields,
   values,
+  stacked = false,
 }: {
   fields: FormFieldDef[];
   values: Record<string, string>;
+  /** One column, for a narrow side panel. */
+  stacked?: boolean;
 }) {
   const keyOf = (f: FormFieldDef) =>
     (f.config as { systemField?: string } | undefined)?.systemField ?? "";
@@ -1026,14 +1086,16 @@ function RequesterDetails({
               </p>
             ) : null}
           </div>
-          <span className="text-caption hidden shrink-0 text-[var(--color-stone)] sm:block">
-            From your account
-          </span>
+          {stacked ? null : (
+            <span className="text-caption hidden shrink-0 text-[var(--color-stone)] sm:block">
+              From your account
+            </span>
+          )}
         </div>
       ) : null}
       {others.length > 0 ? (
         <dl
-          className={`grid gap-x-6 gap-y-2 sm:grid-cols-2 ${
+          className={`grid gap-x-6 gap-y-2 ${stacked ? "" : "sm:grid-cols-2"} ${
             identity
               ? "mt-3 border-t border-[var(--color-hairline-soft)] pt-3"
               : ""
@@ -1076,6 +1138,7 @@ function AccessServiceCombobox({
   onChange,
   onSlugChange,
   managerName,
+  routeTarget,
   readOnly,
   inputBase,
   ro,
@@ -1085,6 +1148,8 @@ function AccessServiceCombobox({
   onSlugChange?: (slug: string | null) => void;
   /** The requester's line manager, named on the approval path. */
   managerName?: string;
+  /** Shows the approval path there (a side panel) instead of here. */
+  routeTarget?: HTMLElement | null;
   readOnly: boolean;
   inputBase: string;
   ro: string;
@@ -1309,10 +1374,20 @@ function AccessServiceCombobox({
         </PopoverContent>
       </Popover>
       {selected ? (
-        <ServiceApprovers
-          meta={selected.publicMetadata}
-          managerName={managerName}
-        />
+        routeTarget ? (
+          createPortal(
+            <ServiceApprovers
+              meta={selected.publicMetadata}
+              managerName={managerName}
+            />,
+            routeTarget,
+          )
+        ) : (
+          <ServiceApprovers
+            meta={selected.publicMetadata}
+            managerName={managerName}
+          />
+        )
       ) : null}
       {instructions ? (
         <div className="mt-2 rounded-md border border-[var(--color-hairline-soft)] bg-[var(--color-surface-soft)] px-3 py-2">
