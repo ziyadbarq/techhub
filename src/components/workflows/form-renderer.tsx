@@ -947,35 +947,38 @@ function ServiceApprovers({
   ];
   let number = 0;
   return (
-    <div className="mt-3 rounded-lg border border-[var(--color-hairline-soft)] bg-[var(--color-surface-soft)] px-4 py-3">
-      <p className="text-caption-bold text-[var(--color-charcoal)]">
+    <div className="mt-3 rounded-lg border border-[var(--color-hairline-soft)] bg-[var(--color-surface-soft)] px-4 py-4">
+      <p className="text-body-sm-medium text-[var(--color-ink)]">
         Who will handle this request
       </p>
-      <ol className="mt-2">
+      <p className="text-caption mt-0.5 text-[var(--color-stone)]">
+        Your request goes through these steps, in order.
+      </p>
+      <ol className="mt-4">
         {stages.map((stage, i) => {
           if (!stage.skipped) number += 1;
           const last = i === stages.length - 1;
           return (
             <li
               key={stage.title}
-              className="relative flex gap-3 pb-3 last:pb-0"
+              className="relative flex gap-3 pb-4 last:pb-0"
             >
               {!last ? (
                 <span
                   aria-hidden
-                  className="absolute top-6 bottom-0 left-[11px] w-px bg-[var(--color-hairline)]"
+                  className="absolute top-7 bottom-0 left-[13px] w-px bg-[var(--color-hairline)]"
                 />
               ) : null}
               <span
-                className={`relative z-[1] mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold ${
+                className={`relative z-[1] flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${
                   stage.skipped
-                    ? "border border-dashed border-[var(--color-hairline-strong)] text-[var(--color-stone)]"
+                    ? "border border-dashed border-[var(--color-hairline-strong)] bg-[var(--color-surface-soft)] text-[var(--color-stone)]"
                     : "bg-[var(--color-ink)] text-[var(--color-canvas)]"
                 }`}
               >
                 {stage.skipped ? "–" : number}
               </span>
-              <div className="min-w-0 flex-1 pt-0.5">
+              <div className="min-w-0 flex-1 pt-1">
                 <p
                   className={`text-body-sm-medium ${
                     stage.skipped
@@ -984,20 +987,20 @@ function ServiceApprovers({
                   }`}
                 >
                   {stage.title}
-                  {stage.people.length > 1 ? (
-                    <span className="text-caption ml-2 font-normal text-[var(--color-stone)]">
-                      any one of them
-                    </span>
-                  ) : null}
                 </p>
+                {stage.people.length > 1 ? (
+                  <p className="text-caption text-[var(--color-stone)]">
+                    Any one of them
+                  </p>
+                ) : null}
                 {stage.people.length > 0 ? (
-                  <div className="mt-1.5 flex flex-wrap gap-1.5">
+                  <div className="mt-2 flex flex-wrap gap-1.5">
                     {stage.people.map((name) => (
                       <PersonChip key={name} name={name} />
                     ))}
                   </div>
                 ) : (
-                  <p className="text-caption mt-0.5 text-[var(--color-stone)]">
+                  <p className="text-caption mt-1 text-[var(--color-stone)]">
                     {stage.note ??
                       "No one assigned yet — an admin will route it"}
                   </p>
@@ -1027,7 +1030,10 @@ function initialsOf(name: string): string {
 
 function PersonChip({ name }: { name: string }) {
   return (
-    <span className="text-caption inline-flex max-w-full items-center gap-1.5 rounded-full border border-[var(--color-hairline)] bg-[var(--color-canvas)] py-0.5 pr-2.5 pl-0.5 text-[var(--color-ink)]">
+    <span
+      title={name}
+      className="text-caption inline-flex max-w-full items-center gap-1.5 rounded-full border border-[var(--color-hairline)] bg-[var(--color-canvas)] py-0.5 pr-2.5 pl-0.5 text-[var(--color-ink)]"
+    >
       <span
         aria-hidden
         className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[var(--color-hairline)] text-[9px] font-semibold text-[var(--color-charcoal)]"

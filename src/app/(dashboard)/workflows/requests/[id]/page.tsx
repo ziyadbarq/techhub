@@ -476,6 +476,39 @@ export default async function RequestDetailPage({
           ) : null}
 
           <Card size="feature">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+              <div className="flex items-baseline gap-3">
+                <h2 className="text-h4">Progress</h2>
+                {activeIndex >= 0 && !isTerminal ? (
+                  <p className="text-body-sm text-stone">
+                    Step {activeIndex + 1} of {graphSteps.length}
+                  </p>
+                ) : null}
+              </div>
+              <Link
+                href={`/workflows/requests/${req.id}/timeline`}
+                className="text-caption-bold text-[var(--color-brand-blue)] hover:underline"
+              >
+                Full history →
+              </Link>
+            </div>
+            <div className="mt-5">
+              <WorkflowGraph
+                graph={req.workflowVersion.graphJson as never}
+                stepInstances={stepInstances.map((s) => ({
+                  stepKey: s.stepKey,
+                  status: s.status,
+                  activatedAt: s.activatedAt,
+                  completedAt: s.completedAt,
+                }))}
+                activeStepKey={activeStep?.stepKey ?? null}
+                people={stepPeople}
+                stepper
+              />
+            </div>
+          </Card>
+
+          <Card size="feature">
             <h2 className="text-h4">Details</h2>
             {answered.length > 0 ? (
               <dl className="mt-5 grid gap-x-8 gap-y-5 sm:grid-cols-2">
@@ -576,35 +609,6 @@ export default async function RequestDetailPage({
                   </span>
                 </p>
               ) : null}
-            </div>
-
-            <div className="rounded-lg border border-[var(--color-hairline)] bg-[var(--color-canvas)] p-4">
-              <div className="flex items-baseline justify-between gap-2">
-                <p className="text-body-sm-medium text-ink">Progress</p>
-                {activeIndex >= 0 && !isTerminal ? (
-                  <p className="text-caption text-stone">
-                    Step {activeIndex + 1} of {graphSteps.length}
-                  </p>
-                ) : null}
-              </div>
-              <div className="mt-4">
-                <WorkflowGraph
-                  graph={req.workflowVersion.graphJson as never}
-                  stepInstances={stepInstances.map((s) => ({
-                    stepKey: s.stepKey,
-                    status: s.status,
-                  }))}
-                  activeStepKey={activeStep?.stepKey ?? null}
-                  people={stepPeople}
-                  compact
-                />
-              </div>
-              <Link
-                href={`/workflows/requests/${req.id}/timeline`}
-                className="text-caption-bold mt-4 inline-block text-[var(--color-brand-blue)] hover:underline"
-              >
-                Full history →
-              </Link>
             </div>
           </div>
         </aside>

@@ -70,13 +70,13 @@ export function SubmitRequestForm({
   /** Fields the form currently shows; null until the form reports them. */
   const [visibleKeys, setVisibleKeys] = useState<string[] | null>(null);
   const isShown = (key: string) => !visibleKeys || visibleKeys.includes(key);
-  // Wide screens: the requester, the approval path and the submit button sit
-  // in a side panel that stays in view while the questions scroll.
+  // Wide screens: the requester and the submit button sit in a side panel
+  // that stays in view while the questions scroll. The approval path stays
+  // in the form, under the service, where there is room to read it.
   const isWide = useIsWide();
   const [requesterPanel, setRequesterPanel] = useState<HTMLElement | null>(
     null,
   );
-  const [routePanel, setRoutePanel] = useState<HTMLElement | null>(null);
 
   const requiredShown = schema.fields.filter(
     (f) =>
@@ -183,9 +183,7 @@ export function SubmitRequestForm({
           systemFieldValues={systemFieldValues}
           onVisibleFieldsChange={setVisibleKeys}
           panels={
-            isWide
-              ? { requester: requesterPanel, route: routePanel }
-              : undefined
+            isWide ? { requester: requesterPanel, route: null } : undefined
           }
         />
         {/* Narrow screens: submit at the end of the form. */}
@@ -258,7 +256,6 @@ export function SubmitRequestForm({
           </div>
           <div className="min-h-0 space-y-4 overflow-y-auto overscroll-contain">
             <div ref={setRequesterPanel} />
-            <div ref={setRoutePanel} className="empty:hidden" />
           </div>
         </aside>
       ) : null}
