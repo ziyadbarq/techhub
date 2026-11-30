@@ -60,7 +60,7 @@ export function TaskQueueWidget() {
     return (
       <Card>
         <CardHeader>
-          <CardTitle>Task Queue</CardTitle>
+          <CardTitle>Maintenance tasks</CardTitle>
           <CardDescription>Loading tasks...</CardDescription>
         </CardHeader>
         <CardContent>
@@ -77,9 +77,9 @@ export function TaskQueueWidget() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Task Queue</CardTitle>
+        <CardTitle>Maintenance tasks</CardTitle>
         <CardDescription>
-          Pending tasks and work items ({tasks.length})
+          Maintenance due on assets ({tasks.length})
         </CardDescription>
       </CardHeader>
       <CardContent>

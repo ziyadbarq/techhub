@@ -15,6 +15,7 @@ import {
   TrendingUp,
 } from "lucide-react";
 import { toast } from "sonner";
+import { cn } from "@/lib/utils";
 import {
   getDashboardMetricsAction,
   type DashboardMetricsDTO,
@@ -59,7 +60,18 @@ function MetricCard({
   );
 }
 
-export function MetricsCardsWidget() {
+/** Which numbers the person may see (each card needs its module and permission). */
+export interface MetricsVisibility {
+  assets: boolean;
+  maintenance: boolean;
+  warranties: boolean;
+}
+
+export function MetricsCardsWidget({ show }: { show: MetricsVisibility }) {
+  const cardCount =
+    (show.assets ? 1 : 0) +
+    (show.maintenance ? 2 : 0) +
+    (show.warranties ? 1 : 0);
   const [metrics, setMetrics] = useState<DashboardMetricsDTO>({
     totalAssets: 0,
     pendingMaintenance: 0,
@@ -69,6 +81,7 @@ export function MetricsCardsWidget() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    if (cardCount === 0) return;
     async function fetchMetrics() {
       try {
         setLoading(true);
@@ -86,12 +99,18 @@ export function MetricsCardsWidget() {
     }
 
     fetchMetrics();
-  }, []);
+  }, [cardCount]);
+
+  if (cardCount === 0) return null;
+  const grid = cn(
+    "grid gap-4 md:grid-cols-2",
+    cardCount >= 4 ? "lg:grid-cols-4" : cardCount === 3 ? "lg:grid-cols-3" : "",
+  );
 
   if (loading) {
     return (
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-        {[1, 2, 3, 4].map((i) => (
+      <div className={grid}>
+        {Array.from({ length: cardCount }, (_, i) => i).map((i) => (
           <Card key={i} className="animate-pulse">
             <CardHeader>
               <div className="bg-muted h-4 w-24 rounded" />
@@ -106,35 +125,43 @@ export function MetricsCardsWidget() {
   }
 
   return (
-    <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-      <MetricCard
-        title="Total Assets"
-        value={metrics.totalAssets.toLocaleString()}
-        icon={<Package className="h-4 w-4" />}
-        description="Active assets in inventory"
-        color="text-blue-500"
-      />
-      <MetricCard
-        title="Pending Maintenance"
-        value={metrics.pendingMaintenance}
-        icon={<Wrench className="h-4 w-4" />}
-        description="Tasks due this week"
-        color="text-orange-500"
-      />
-      <MetricCard
-        title="Expiring Warranties"
-        value={metrics.expiringWarranties}
-        icon={<ShieldAlert className="h-4 w-4" />}
-        description="Expiring within 30 days"
-        color="text-red-500"
-      />
-      <MetricCard
-        title="Overdue Maintenance"
-        value={metrics.overdueMaintenance}
-        icon={<AlertTriangle className="h-4 w-4" />}
-        description="Past due date"
-        color="text-amber-600 dark:text-yellow-500"
-      />
+    <div className={grid}>
+      {show.assets ? (
+        <MetricCard
+          title="Total Assets"
+          value={metrics.totalAssets.toLocaleString()}
+          icon={<Package className="h-4 w-4" />}
+          description="Active assets in inventory"
+          color="text-blue-500"
+        />
+      ) : null}
+      {show.maintenance ? (
+        <MetricCard
+          title="Pending Maintenance"
+          value={metrics.pendingMaintenance}
+          icon={<Wrench className="h-4 w-4" />}
+          description="Tasks due this week"
+          color="text-orange-500"
+        />
+      ) : null}
+      {show.warranties ? (
+        <MetricCard
+          title="Expiring Warranties"
+          value={metrics.expiringWarranties}
+          icon={<ShieldAlert className="h-4 w-4" />}
+          description="Expiring within 30 days"
+          color="text-red-500"
+        />
+      ) : null}
+      {show.maintenance ? (
+        <MetricCard
+          title="Overdue Maintenance"
+          value={metrics.overdueMaintenance}
+          icon={<AlertTriangle className="h-4 w-4" />}
+          description="Past due date"
+          color="text-amber-600 dark:text-yellow-500"
+        />
+      ) : null}
     </div>
   );
 }

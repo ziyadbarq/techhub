@@ -1,6 +1,10 @@
 /**
  * Dashboard Page Client Component
- * Main dashboard layout with role-aware widgets
+ *
+ * Role-aware: what each person sees is decided on the server (`access`).
+ * Everyone with requests gets what is waiting for them and their own
+ * requests first; asset numbers, the maintenance queue, recent changes and
+ * the asset data-entry guide only appear for people who work with assets.
  */
 
 "use client";
@@ -21,6 +25,16 @@ import {
 import { QuickActionsWidget } from "@/components/dashboard/widgets/quick-actions-widget";
 import { ExpiringWarrantiesWidget } from "@/components/warranties/expiring-warranties-widget";
 import { CurrentPersonProvider } from "@/contexts/current-person-context";
+import {
+  MyRequestsWidget,
+  StartRequestWidget,
+  WaitingForYouWidget,
+  WorkflowStatsWidget,
+} from "@/components/dashboard/widgets/workflow-widgets";
+import type {
+  DashboardAccess,
+  WorkflowSummary,
+} from "@/components/dashboard/dashboard-types";
 
 /**
  * Dashboard Widget Configuration
@@ -54,7 +68,14 @@ const DASHBOARD_CONFIG = {
   expiringWarranties: false,
 } as const;
 
-export function DashboardPageClient() {
+export function DashboardPageClient({
+  access,
+  workflow,
+}: {
+  access: DashboardAccess;
+  /** Null when the person has no requests module. */
+  workflow: WorkflowSummary | null;
+}) {
   const hasMyWorkWidgets =
     DASHBOARD_CONFIG.maintenanceTasks || DASHBOARD_CONFIG.pendingApprovals;
   const hasMyAssignmentsWidgets =
@@ -65,8 +86,11 @@ export function DashboardPageClient() {
     DASHBOARD_CONFIG.quickActions ||
     DASHBOARD_CONFIG.expiringWarranties;
 
-  const hasOverviewGrid =
-    DASHBOARD_CONFIG.taskQueue || DASHBOARD_CONFIG.recentActivity;
+  // The maintenance queue and recent changes are for asset people.
+  const showTaskQueue = DASHBOARD_CONFIG.taskQueue && access.maintenance;
+  const showRecentActivity =
+    DASHBOARD_CONFIG.recentActivity && access.recentActivity;
+  const hasOverviewGrid = showTaskQueue || showRecentActivity;
 
   return (
     <CurrentPersonProvider>
@@ -74,19 +98,49 @@ export function DashboardPageClient() {
         {/* Welcome Banner */}
         {DASHBOARD_CONFIG.welcomeBanner && <WelcomeBannerWidget />}
 
-        {/* Overview Metrics Row */}
-        {DASHBOARD_CONFIG.metricsCards && <MetricsCardsWidget />}
+        {/* Requests: what needs you, then your own */}
+        {workflow ? (
+          <>
+            <WorkflowStatsWidget summary={workflow} />
+            <div className="grid gap-6 lg:grid-cols-2">
+              <WaitingForYouWidget
+                summary={workflow}
+                canSubmit={access.canSubmitRequests}
+              />
+              <MyRequestsWidget
+                summary={workflow}
+                canSubmit={access.canSubmitRequests}
+              />
+            </div>
+            <StartRequestWidget summary={workflow} />
+          </>
+        ) : null}
 
-        {/* Overview Grid - Task Queue + Recent Activity */}
+        {/* Asset numbers: only the ones the person may see */}
+        {DASHBOARD_CONFIG.metricsCards && (
+          <MetricsCardsWidget
+            show={{
+              assets: access.assets,
+              maintenance: access.maintenance,
+              warranties: access.warranties,
+            }}
+          />
+        )}
+
+        {/* Maintenance queue + recent changes */}
         {hasOverviewGrid && (
-          <div className="grid gap-6 lg:grid-cols-2">
-            {DASHBOARD_CONFIG.taskQueue && <TaskQueueWidget />}
-            {DASHBOARD_CONFIG.recentActivity && <RecentActivityWidget />}
+          <div
+            className={`grid gap-6 ${showTaskQueue && showRecentActivity ? "lg:grid-cols-2" : ""}`}
+          >
+            {showTaskQueue && <TaskQueueWidget />}
+            {showRecentActivity && <RecentActivityWidget />}
           </div>
         )}
 
-        {/* Data Entry Workflow Guide */}
-        {DASHBOARD_CONFIG.dependencyInfographic && <DependencyInfographic />}
+        {/* Data Entry Workflow Guide: for people who enter asset data */}
+        {DASHBOARD_CONFIG.dependencyInfographic && access.assetSetupGuide && (
+          <DependencyInfographic />
+        )}
 
         {/* Main Dashboard Grid */}
         <div className="grid gap-6 lg:grid-cols-3">
