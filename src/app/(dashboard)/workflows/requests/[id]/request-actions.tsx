@@ -80,6 +80,8 @@ export function RequestActions({
   isAssignee,
   isRequester,
   isFormOwner = false,
+  mayCancel,
+  mayHold,
   activeStepUnassigned = false,
   holdReasons,
   orgUsers,
@@ -96,6 +98,10 @@ export function RequestActions({
   isRequester: boolean;
   /** The form's owner may act on any active step without being assigned. */
   isFormOwner?: boolean;
+  /** The server allows this person to cancel this request. */
+  mayCancel: boolean;
+  /** The person may put requests on hold and resume them. */
+  mayHold: boolean;
   /** The active step resolved no assignees: it waits for an owner or admin. */
   activeStepUnassigned?: boolean;
   holdReasons: Array<{ id: string; label: string }>;
@@ -165,8 +171,10 @@ export function RequestActions({
         );
       }
       router.refresh();
+      return true;
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
+      return false;
     } finally {
       setBusy(null);
     }
@@ -218,11 +226,13 @@ export function RequestActions({
       setError("Notes are required when cancelling.");
       return;
     }
-    await callApi(`/api/workflow/requests/${requestId}/cancel`, {
+    const ok = await callApi(`/api/workflow/requests/${requestId}/cancel`, {
       outcome: cancelOutcome,
       note: cancelNotes.trim(),
       outcomeCodeId: cancelCodeId || undefined,
     });
+    // On failure keep the dialog and the notes, so nothing is retyped.
+    if (!ok) return;
     setShowCancelDialog(false);
     setCancelNotes("");
     setCancelCodeId("");
@@ -233,10 +243,10 @@ export function RequestActions({
   );
 
   async function resubmit() {
-    await callApi(`/api/workflow/requests/${requestId}/resubmit`, {
+    const ok = await callApi(`/api/workflow/requests/${requestId}/resubmit`, {
       fieldUpdates: resubmitValues,
     });
-    setShowResubmitForm(false);
+    if (ok) setShowResubmitForm(false);
   }
 
   const isTerminal = status === "CLOSED" || status === "CANCELLED";
@@ -247,12 +257,14 @@ export function RequestActions({
     activeStepInstanceId;
   const actingAsOwner = isFormOwner && !isAssignee;
   const canHold =
+    mayHold &&
     !isTerminal &&
     status !== "ON_HOLD" &&
     status !== "DRAFT" &&
     (isAssignee || isRequester);
-  const canResume = status === "ON_HOLD" && (isAssignee || isRequester);
-  const canCancel = !isTerminal && (isRequester || isAssignee);
+  const canResume =
+    mayHold && status === "ON_HOLD" && (isAssignee || isRequester);
+  const canCancel = mayCancel && !isTerminal;
   const canResubmit = status === "DRAFT" && isRequester;
 
   return (

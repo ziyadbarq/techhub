@@ -20,7 +20,11 @@ import {
   type StepPeopleContext,
 } from "@/lib/workflows/step-people";
 import { stepName } from "@/lib/workflows/builder/graph";
-import { canSeeRequest, getFormAccess } from "@/lib/workflows/request-access";
+import {
+  canCancelRequest,
+  canSeeRequest,
+  getFormAccess,
+} from "@/lib/workflows/request-access";
 import { PERMISSIONS } from "@/core/domain/value-objects/permission-key";
 import { hasPermission } from "@/lib/permissions/server";
 
@@ -133,6 +137,11 @@ export default async function RequestDetailPage({
   const canOverride = await hasPermission(
     PERMISSIONS.WORKFLOWS_REQUESTS_OVERRIDE,
   );
+  // What the server will allow, so the page never offers a button that fails.
+  const [mayCancel, mayHold] = await Promise.all([
+    canCancelRequest(userId, req),
+    hasPermission(PERMISSIONS.WORKFLOWS_REQUESTS_HOLD),
+  ]);
 
   const schema = req.formVersion.schemaJson as {
     fields: Array<{
@@ -378,6 +387,8 @@ export default async function RequestDetailPage({
       isAssignee={isAssignee}
       isRequester={isRequester}
       isFormOwner={formAccess.canActOnAnyStep}
+      mayCancel={mayCancel}
+      mayHold={mayHold}
       activeStepUnassigned={!!activeStep && activeStep.snapshots.length === 0}
       holdReasons={holdReasons}
       orgUsers={orgUsers}

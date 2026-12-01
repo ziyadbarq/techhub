@@ -50,3 +50,35 @@ export async function canSeeRequest(
   if (assigned) return true;
   return (await getFormAccess(userId, request.formId)).canView;
 }
+
+/**
+ * Who may cancel a request (the same rule for the button and the API):
+ *
+ * - someone who may cancel any request (`workflows-requests:cancel`);
+ * - its requester, with `workflows-requests:cancel:own`;
+ * - someone assigned to its current step, who may act on requests — so the
+ *   person handling it can close a duplicate.
+ */
+export async function canCancelRequest(
+  userId: string,
+  request: { id: string; requesterId: string },
+): Promise<boolean> {
+  // With the owner passed, the ":own" variant satisfies it for the requester.
+  if (
+    await hasPermission(PERMISSIONS.WORKFLOWS_REQUESTS_CANCEL, {
+      resourceOwnerId: request.requesterId,
+    })
+  ) {
+    return true;
+  }
+  const assigned = await prisma.assigneeSnapshot.findFirst({
+    where: {
+      userId,
+      stepInstance: { requestId: request.id, status: "ACTIVE" },
+    },
+    select: { id: true },
+  });
+  return (
+    !!assigned && (await hasPermission(PERMISSIONS.WORKFLOWS_REQUESTS_ACT))
+  );
+}

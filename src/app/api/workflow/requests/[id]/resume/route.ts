@@ -5,7 +5,7 @@ import { DI_TOKENS } from "@/di/types";
 import { FEATURE_FLAGS } from "@/lib/features/feature-flag-keys";
 import { requireFeature } from "@/lib/features/server";
 import { PERMISSIONS } from "@/core/domain/value-objects/permission-key";
-import { requirePermission } from "@/lib/permissions/server";
+import { hasPermission } from "@/lib/permissions/server";
 import { getCurrentUserId } from "@/lib/auth/session";
 import type { IWorkflowEngine } from "@/core/repositories/workflow";
 import { WorkflowEngineError, type ActorContext } from "@/core/domain/workflow";
@@ -17,7 +17,15 @@ export async function POST(
   context: { params: Promise<{ id: string }> },
 ) {
   await requireFeature(FEATURE_FLAGS.WORKFLOW_ENGINE);
-  await requirePermission(PERMISSIONS.WORKFLOWS_REQUESTS_HOLD);
+  if (!(await hasPermission(PERMISSIONS.WORKFLOWS_REQUESTS_HOLD))) {
+    return NextResponse.json(
+      {
+        error: "FORBIDDEN",
+        message: "You don't have permission to resume requests on hold.",
+      },
+      { status: 403 },
+    );
+  }
 
   const userId = await getCurrentUserId();
   if (!userId) {

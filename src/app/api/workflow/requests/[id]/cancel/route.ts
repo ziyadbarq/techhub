@@ -5,9 +5,9 @@ import { getContainer } from "@/di/container";
 import { DI_TOKENS } from "@/di/types";
 import { FEATURE_FLAGS } from "@/lib/features/feature-flag-keys";
 import { requireFeature } from "@/lib/features/server";
-import { PERMISSIONS } from "@/core/domain/value-objects/permission-key";
-import { requirePermission } from "@/lib/permissions/server";
+import { prisma } from "@/infrastructure/database/prisma/client";
 import { getCurrentUserId } from "@/lib/auth/session";
+import { canCancelRequest } from "@/lib/workflows/request-access";
 import type { IWorkflowEngine } from "@/core/repositories/workflow";
 import { WorkflowEngineError, type ActorContext } from "@/core/domain/workflow";
 
@@ -26,7 +26,6 @@ export async function POST(
   context: { params: Promise<{ id: string }> },
 ) {
   await requireFeature(FEATURE_FLAGS.WORKFLOW_ENGINE);
-  await requirePermission(PERMISSIONS.WORKFLOWS_REQUESTS_CANCEL);
 
   const userId = await getCurrentUserId();
   if (!userId) {
@@ -34,6 +33,27 @@ export async function POST(
   }
 
   const { id } = await context.params;
+  const target = await prisma.request.findUnique({
+    where: { id },
+    select: { id: true, requesterId: true },
+  });
+  if (!target) {
+    return NextResponse.json(
+      { error: "NOT_FOUND", message: "Request not found." },
+      { status: 404 },
+    );
+  }
+  // Any-request cancel, the requester's own, or the current step's people.
+  if (!(await canCancelRequest(userId, target))) {
+    return NextResponse.json(
+      {
+        error: "FORBIDDEN",
+        message:
+          "You can cancel only your own requests or requests waiting on you.",
+      },
+      { status: 403 },
+    );
+  }
   const parsed = schema.safeParse(await request.json().catch(() => ({})));
   if (!parsed.success) {
     return NextResponse.json(
