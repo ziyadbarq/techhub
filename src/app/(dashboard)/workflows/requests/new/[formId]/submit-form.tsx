@@ -90,6 +90,14 @@ export function SubmitRequestForm({
   );
   const answered = requiredShown.filter((f) => !isEmpty(fieldValue(f)));
   const remaining = requiredShown.filter((f) => isEmpty(fieldValue(f)));
+  // Required requester details the account doesn't have (e.g. no line
+  // manager): only an administrator can fill them, so they are named up
+  // front instead of after pressing Submit.
+  const unavailable = remaining.filter((f) => f.type === "SYSTEM_FIELD");
+  const toAnswer = remaining.filter((f) => f.type !== "SYSTEM_FIELD");
+  // The button stays off until every required value shown is there, so
+  // nobody has to press it to find out what is missing.
+  const canSubmit = remaining.length === 0;
 
   function validate(): string[] {
     // A field hidden by its condition (e.g. "GCP project" when the service
@@ -170,11 +178,32 @@ export function SubmitRequestForm({
       {error}
     </p>
   ) : null;
+  const unavailableBox =
+    unavailable.length > 0 && !error ? (
+      <p className="text-body-sm rounded-md border border-[var(--color-brand-red-dark)] bg-[var(--color-brand-red)]/40 px-3 py-2 text-[var(--color-coral-dark)]">
+        {`Required requester information is unavailable: ${unavailable.map((f) => f.label).join(", ")}. Contact your administrator.`}
+      </p>
+    ) : null;
   const submitButton = (
-    <Button onClick={handleSubmit} disabled={submitting} variant="primary">
+    <Button
+      onClick={handleSubmit}
+      disabled={submitting || !canSubmit}
+      variant="primary"
+      title={
+        canSubmit
+          ? undefined
+          : unavailable.length > 0
+            ? "Your account is missing required details"
+            : "Answer the required questions to submit"
+      }
+    >
       {submitting ? "Submitting…" : "Submit request"}
     </Button>
   );
+  const goTo = (key: string) =>
+    document
+      .getElementById(`field-${key}`)
+      ?.scrollIntoView({ behavior: "smooth", block: "center" });
 
   return (
     <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start lg:gap-8">
@@ -208,9 +237,27 @@ export function SubmitRequestForm({
           }
         />
         {/* Narrow screens: submit at the end of the form. */}
-        <div className="mt-6 space-y-4 lg:hidden">
+        <div className="mt-6 space-y-3 lg:hidden">
           {errorBox}
+          {unavailableBox}
           {submitButton}
+          {toAnswer.length > 0 ? (
+            <p className="text-caption text-[var(--color-stone)]">
+              To submit, answer:{" "}
+              {toAnswer.map((f, i) => (
+                <span key={f.key}>
+                  {i > 0 ? ", " : null}
+                  <button
+                    type="button"
+                    onClick={() => goTo(f.key)}
+                    className="text-[var(--color-charcoal)] underline underline-offset-2"
+                  >
+                    {f.label}
+                  </button>
+                </span>
+              ))}
+            </p>
+          ) : null}
         </div>
       </Card>
 
@@ -249,14 +296,7 @@ export function SubmitRequestForm({
                     ) : (
                       <button
                         type="button"
-                        onClick={() =>
-                          document
-                            .getElementById(`field-${f.key}`)
-                            ?.scrollIntoView({
-                              behavior: "smooth",
-                              block: "center",
-                            })
-                        }
+                        onClick={() => goTo(f.key)}
                         className="text-caption w-full truncate rounded px-1.5 py-1 text-left text-[var(--color-charcoal)] hover:bg-[var(--color-surface-soft)] hover:text-[var(--color-ink)]"
                       >
                         {f.label}
@@ -278,6 +318,7 @@ export function SubmitRequestForm({
             )}
             <div className="mt-4 space-y-3">
               {errorBox}
+              {unavailableBox}
               <div className="[&>button]:w-full">{submitButton}</div>
             </div>
           </div>
