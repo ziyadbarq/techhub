@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 
-import { Button, confirm } from "@/components/design";
+import { Button } from "@/components/design";
 
 type ActionKind = "APPROVE" | "REJECT" | "COMPLETE" | "ACKNOWLEDGE";
 
@@ -15,8 +15,8 @@ type ActionKind = "APPROVE" | "REJECT" | "COMPLETE" | "ACKNOWLEDGE";
  * request page for routine decisions. Posts to the same engine endpoint
  * used by the request-detail action panel.
  *
- * Approve asks once before it goes. Reject opens the request with "Reject"
- * chosen, since the requester needs a reason to fix it.
+ * Approve goes in one click. Reject opens the request asking for the
+ * reason, since the requester needs it to fix the request.
  */
 export function InboxQuickActions({
   stepInstanceId,
@@ -34,16 +34,6 @@ export function InboxQuickActions({
   const [error, setError] = useState<string | null>(null);
 
   const act = async (action: ActionKind) => {
-    if (
-      action === "APPROVE" &&
-      !(await confirm({
-        title: `Approve ${referenceNumber}?`,
-        message:
-          "The request moves to the next step. To add a comment, open the request.",
-        confirmLabel: "Approve",
-      }))
-    )
-      return;
     setBusy(action);
     setError(null);
     try {

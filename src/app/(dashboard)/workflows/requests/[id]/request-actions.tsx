@@ -58,6 +58,8 @@ const DONE_MESSAGE: Record<ActionKind, string> = {
   PROVIDE_INFO: "Information sent.",
 };
 
+const COMMENT_ID = "decision-comment";
+
 function Spinner() {
   return <LoaderCircle className="h-4 w-4 animate-spin" />;
 }
@@ -152,15 +154,10 @@ export function RequestActions({
   const [showCancelDialog, setShowCancelDialog] = useState(false);
   const [cancelOutcome, setCancelOutcome] =
     useState<CancelOutcome>("WITHDRAWN");
-  // Approve / reject: choose, then confirm. A link from the inbox can
-  // open the page with the choice made (?decide=reject).
-  const decideParam = useSearchParams().get("decide");
-  const [decision, setDecision] = useState<"APPROVE" | "REJECT" | null>(
-    decideParam === "reject"
-      ? "REJECT"
-      : decideParam === "approve"
-        ? "APPROVE"
-        : null,
+  // Reject needs a reason. Pressing Reject with none asks for it (and the
+  // inbox's Reject opens the page asking: ?decide=reject).
+  const [askReason, setAskReason] = useState(
+    useSearchParams().get("decide") === "reject",
   );
   const [cancelNotes, setCancelNotes] = useState("");
   const [cancelCodeId, setCancelCodeId] = useState("");
@@ -245,9 +242,8 @@ export function RequestActions({
       ),
     );
     if (action === "REJECT" && !comment.trim()) {
-      setError(
-        "Say why you are rejecting: the requester needs it to fix the request.",
-      );
+      setAskReason(true);
+      document.getElementById(COMMENT_ID)?.focus();
       return;
     }
     setActing(action);
@@ -263,7 +259,7 @@ export function RequestActions({
     );
     setActing(null);
     if (ok) {
-      setDecision(null);
+      setAskReason(false);
       setComment("");
     }
   }
@@ -460,133 +456,74 @@ export function RequestActions({
           ) : null}
           {activeStepType === "APPROVAL" ? (
             <div className="mt-4 space-y-4">
-              <div
-                role="radiogroup"
-                aria-label="Your decision"
-                className="grid grid-cols-2 gap-3"
-              >
-                {(
-                  [
-                    ["APPROVE", "Approve", Check, "emerald"],
-                    ["REJECT", "Reject", X, "red"],
-                  ] as const
-                ).map(([kind, label, Icon, tone]) => {
-                  const chosen = decision === kind;
-                  return (
-                    <button
-                      key={kind}
-                      type="button"
-                      role="radio"
-                      aria-checked={chosen}
-                      disabled={!!busy}
-                      onClick={() => {
-                        setDecision(chosen ? null : kind);
-                        setError(null);
-                      }}
-                      className={
-                        "text-body-sm-medium flex items-center justify-center gap-2 rounded-lg border px-4 py-3 transition disabled:opacity-60 " +
-                        (chosen
-                          ? tone === "emerald"
-                            ? "border-emerald-600 bg-emerald-600 text-white"
-                            : "border-red-600 bg-red-600 text-white"
-                          : tone === "emerald"
-                            ? "border-[var(--color-hairline-strong)] bg-[var(--color-canvas)] text-emerald-700 hover:border-emerald-600 dark:text-emerald-400"
-                            : "border-[var(--color-hairline-strong)] bg-[var(--color-canvas)] text-red-700 hover:border-red-600 dark:text-red-400")
-                      }
-                    >
-                      <Icon className="h-4 w-4" /> {label}
-                    </button>
-                  );
-                })}
+              <label className="block">
+                <span className="text-body-sm-medium text-ink">
+                  Comment{" "}
+                  <span className="text-caption text-stone font-normal">
+                    — optional to approve, needed to reject
+                  </span>
+                </span>
+                <TextArea
+                  id={COMMENT_ID}
+                  autoFocus={askReason}
+                  value={comment}
+                  onChange={(e) => setComment(e.target.value)}
+                  placeholder={
+                    askReason
+                      ? "What should the requester fix?"
+                      : "Anything the requester or the next step should know"
+                  }
+                  rows={3}
+                  aria-invalid={askReason && !comment.trim()}
+                  className={
+                    "mt-2 " +
+                    (askReason && !comment.trim()
+                      ? "border-red-500 focus-visible:ring-red-500/40"
+                      : "")
+                  }
+                />
+                <span
+                  className={
+                    "text-caption mt-1.5 block " +
+                    (askReason && !comment.trim()
+                      ? "text-red-600 dark:text-red-400"
+                      : "text-stone")
+                  }
+                  aria-live="polite"
+                >
+                  {askReason && !comment.trim()
+                    ? "Write why you are rejecting, then press Reject. The requester sees it and can fix and resubmit."
+                    : "Shown in the request's history."}
+                </span>
+              </label>
+              <div className="grid grid-cols-2 gap-3">
+                <Button
+                  onClick={() => takeAction("APPROVE")}
+                  disabled={!!busy}
+                  variant="success"
+                  className="h-11"
+                >
+                  {acting === "APPROVE" ? (
+                    <Spinner />
+                  ) : (
+                    <Check className="h-4 w-4" />
+                  )}
+                  {acting === "APPROVE" ? "Approving…" : "Approve"}
+                </Button>
+                <Button
+                  onClick={() => takeAction("REJECT")}
+                  disabled={!!busy}
+                  variant="danger"
+                  className="h-11"
+                >
+                  {acting === "REJECT" ? (
+                    <Spinner />
+                  ) : (
+                    <X className="h-4 w-4" />
+                  )}
+                  {acting === "REJECT" ? "Rejecting…" : "Reject"}
+                </Button>
               </div>
-
-              {decision ? (
-                <>
-                  <label className="block">
-                    <span className="text-body-sm-medium text-ink">
-                      {decision === "REJECT" ? (
-                        <>
-                          Reason{" "}
-                          <span className="text-[var(--color-coral-dark)]">
-                            *
-                          </span>
-                        </>
-                      ) : (
-                        "Comment (optional)"
-                      )}
-                    </span>
-                    <TextArea
-                      // Focus moves here once the decision is chosen.
-                      key={decision}
-                      autoFocus
-                      value={comment}
-                      onChange={(e) => setComment(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (
-                          e.key === "Enter" &&
-                          (e.metaKey || e.ctrlKey) &&
-                          !busy
-                        ) {
-                          e.preventDefault();
-                          void takeAction(decision);
-                        }
-                      }}
-                      placeholder={
-                        decision === "REJECT"
-                          ? "What should the requester fix?"
-                          : "Anything the requester or the next step should know"
-                      }
-                      rows={3}
-                      className="mt-2"
-                    />
-                    <span className="text-caption text-stone mt-1.5 block">
-                      {decision === "REJECT"
-                        ? "The requester sees this and can correct and resubmit."
-                        : "Shown in the request's history."}
-                    </span>
-                  </label>
-                  <div className="flex flex-wrap items-center gap-3 pt-1">
-                    <Button
-                      onClick={() => takeAction(decision)}
-                      disabled={
-                        !!busy || (decision === "REJECT" && !comment.trim())
-                      }
-                      variant={decision === "APPROVE" ? "success" : "danger"}
-                      size="sm"
-                    >
-                      {acting === decision ? (
-                        <Spinner />
-                      ) : decision === "APPROVE" ? (
-                        <Check className="h-4 w-4" />
-                      ) : (
-                        <X className="h-4 w-4" />
-                      )}
-                      {acting === decision
-                        ? decision === "APPROVE"
-                          ? "Approving…"
-                          : "Rejecting…"
-                        : decision === "APPROVE"
-                          ? "Confirm approval"
-                          : "Reject and return"}
-                    </Button>
-                    <Button
-                      onClick={() => {
-                        setDecision(null);
-                        setError(null);
-                      }}
-                      disabled={!!busy}
-                      variant="ghost"
-                      size="sm"
-                    >
-                      Back
-                    </Button>
-                  </div>
-                </>
-              ) : (
-                <p className="text-caption text-stone">
-                  Choose a decision, then confirm it.
-                </p>
-              )}
             </div>
           ) : (
             <>
