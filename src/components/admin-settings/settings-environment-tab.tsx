@@ -19,7 +19,8 @@ export function SettingsEnvironmentTab({
           Read-only view of infrastructure environment variables. These are
           managed via <code className="text-foreground/80 text-xs">.env</code>{" "}
           files or the Spring Cloud Config Server and cannot be changed from the
-          UI.
+          UI. Sensitive values are masked, except for their last four
+          characters.
         </p>
       </div>
 
@@ -74,6 +75,11 @@ export function SettingsEnvironmentTab({
                   {setting.hasValue ? "Configured" : "Not Set"}
                 </Badge>
               </div>
+              {setting.hasValue && setting.value !== null && (
+                <p className="text-foreground font-mono text-xs break-all">
+                  {setting.value}
+                </p>
+              )}
             </div>
           </div>
         ))}

@@ -60,13 +60,13 @@ export function SettingsFormField({
               {setting.label}
             </Label>
             <SourceBadge source={setting.source} />
-            {setting.requiresRestart && (
+            {setting.pendingRestart && (
               <Badge
                 variant="outline"
                 className="border-amber-300 bg-amber-50/80 text-amber-700 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-300"
               >
                 <RefreshCw className="mr-1 h-3 w-3" />
-                Restart
+                Restart required
               </Badge>
             )}
           </div>
@@ -167,7 +167,9 @@ function FieldInput({
       return (
         <PasswordInput
           id={inputId}
-          placeholder={setting.hasValue ? "••••••••" : "Not configured"}
+          placeholder={
+            setting.hasValue ? (setting.value ?? "••••••••") : "Not configured"
+          }
           disabled={disabled}
           onChange={(e) => onChange(setting.key, e.target.value || null)}
         />

@@ -13,6 +13,7 @@ interface RawSystemSettingRow {
   key: string;
   value: string | null;
   isEncrypted: boolean;
+  updatedAt: Date;
 }
 
 const RESTART_REQUIRED_SETTINGS = getEditableSettings().filter(
@@ -27,19 +28,26 @@ const RESTART_REQUIRED_ENV_VARS = new Map(
 );
 
 /**
- * Key in process.env where we store the hydration timestamp as an ISO string.
+ * Store applied row versions in process.env.
  * Using process.env avoids module-identity issues where dynamic import() in
  * instrumentation.ts and static import in ConfigService resolve to different
  * module instances (each with its own `let` variable).
  */
-const HYDRATION_TS_KEY = "__SETTINGS_HYDRATION_TS";
+const HYDRATION_VERSIONS_KEY = "__SETTINGS_HYDRATION_VERSIONS";
 
-export function getLastHydrationTimestamp(): Date | null {
-  const raw = process.env[HYDRATION_TS_KEY];
-  return raw ? new Date(raw) : null;
+export function getHydratedSettingVersions(): Record<string, string> {
+  const raw = process.env[HYDRATION_VERSIONS_KEY];
+  if (!raw) return {};
+  try {
+    return JSON.parse(raw) as Record<string, string>;
+  } catch (error) {
+    console.warn("[hydrate-settings] Invalid hydration versions", error);
+    return {};
+  }
 }
 
 export async function hydrateSettingsIntoEnv(): Promise<number> {
+  delete process.env[HYDRATION_VERSIONS_KEY];
   const databaseUrl = process.env.DATABASE_URL;
 
   if (!databaseUrl) {
@@ -55,15 +63,19 @@ export async function hydrateSettingsIntoEnv(): Promise<number> {
     await client.connect();
 
     const result = await client.query<RawSystemSettingRow>(
-      'SELECT "key", "value", "isEncrypted" FROM "system_settings" WHERE "key" = ANY($1::text[])',
+      'SELECT "key", "value", "isEncrypted", "updatedAt" AT TIME ZONE \'UTC\' AS "updatedAt" FROM "system_settings" WHERE "key" = ANY($1::text[])',
       [Array.from(RESTART_REQUIRED_ENV_VARS.keys())],
     );
 
     let hydrated = 0;
+    const versions: Record<string, string> = {};
 
     for (const setting of result.rows) {
       const envVarName = RESTART_REQUIRED_ENV_VARS.get(setting.key);
-      if (!envVarName || !setting.value) {
+      if (!envVarName) continue;
+
+      if (!setting.value) {
+        versions[setting.key] = setting.updatedAt.toISOString();
         continue;
       }
 
@@ -82,10 +94,11 @@ export async function hydrateSettingsIntoEnv(): Promise<number> {
       }
 
       process.env[envVarName] = resolvedValue;
+      versions[setting.key] = setting.updatedAt.toISOString();
       hydrated++;
     }
 
-    process.env[HYDRATION_TS_KEY] = new Date().toISOString();
+    process.env[HYDRATION_VERSIONS_KEY] = JSON.stringify(versions);
 
     if (hydrated > 0) {
       console.log(

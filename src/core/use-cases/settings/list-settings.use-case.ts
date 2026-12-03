@@ -21,13 +21,21 @@ export interface SettingWithValue {
   updatedBy: string | null;
   updatedByEmail: string | null;
   updatedAt: Date | null;
-  /** True when a restart-required setting has a DB override that was saved AFTER the last server start. */
+  /** True when this server has not applied the current saved setting. */
   pendingRestart: boolean;
 }
 
 export interface ListSettingsResponse {
   settings: SettingWithValue[];
   total: number;
+}
+
+function displayValue(
+  definition: SettingDefinition,
+  value: string,
+): string | null {
+  if (!definition.isSecret) return value;
+  return `\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022${value.length > 4 ? value.slice(-4) : ""}`;
 }
 
 @injectable()
@@ -46,23 +54,20 @@ export class ListSettingsUseCase {
     const definitions = getAllSettingDefinitions();
     const dbSettings = await this.settingRepository.findAll();
     const dbMap = new Map(dbSettings.map((s) => [s.key, s]));
-    const hydrationTs = this.configService.getServerStartTimestamp();
+    const hydratedVersions = this.configService.getHydratedSettingVersions();
 
     const settings: SettingWithValue[] = definitions.map((def) => {
       const dbSetting = dbMap.get(def.key);
+      const needsRestart =
+        def.requiresRestart &&
+        !!dbSetting &&
+        hydratedVersions[def.key] !== dbSetting.updatedAt.toISOString();
 
       // Determine value and source
       if (dbSetting?.hasValue()) {
-        // A restart-required setting needs restart only if it was updated
-        // AFTER the last hydration (server start). If hydration already
-        // applied it, no restart is pending.
-        const needsRestart =
-          def.requiresRestart &&
-          (!hydrationTs || dbSetting.updatedAt > hydrationTs);
-
         return {
           definition: def,
-          value: def.isSecret ? null : dbSetting.value,
+          value: displayValue(def, dbSetting.value!),
           source: "database" as const,
           updatedBy: dbSetting.updatedBy,
           updatedByEmail: dbSetting.updatedByEmail,
@@ -75,24 +80,24 @@ export class ListSettingsUseCase {
       if (envValue !== undefined && envValue.length > 0) {
         return {
           definition: def,
-          value: def.isSecret ? null : envValue,
+          value: displayValue(def, envValue),
           source: "env" as const,
           updatedBy: null,
           updatedByEmail: null,
           updatedAt: null,
-          pendingRestart: false,
+          pendingRestart: needsRestart,
         };
       }
 
       if (def.defaultValue !== undefined) {
         return {
           definition: def,
-          value: def.defaultValue,
+          value: displayValue(def, def.defaultValue),
           source: "default" as const,
           updatedBy: null,
           updatedByEmail: null,
           updatedAt: null,
-          pendingRestart: false,
+          pendingRestart: needsRestart,
         };
       }
 
@@ -103,7 +108,7 @@ export class ListSettingsUseCase {
         updatedBy: null,
         updatedByEmail: null,
         updatedAt: null,
-        pendingRestart: false,
+        pendingRestart: needsRestart,
       };
     });
 

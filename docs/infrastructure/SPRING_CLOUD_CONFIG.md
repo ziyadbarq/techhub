@@ -24,6 +24,14 @@ process.env is populated from Spring Cloud Config
 migrations run, production seed runs if needed, Next.js starts
 ```
 
+Admin Settings shows resolved values, with the Environment tab read-only.
+Sensitive values are masked on the server throughout Admin Settings, with only
+the last four characters shown for values longer than four characters.
+Restart-required indicators reflect whether the server handling the request
+loaded the current saved setting at startup, including resets. Restart all
+application instances after a change; a failed settings hydration remains
+pending until it succeeds.
+
 Profile resolution matches the deployment path:
 
 1. `ENVIRONMENT_NAME`

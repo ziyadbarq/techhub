@@ -140,14 +140,15 @@ export function SettingsPageClient() {
     startTransition(async () => {
       const result = await restartApplicationAction();
       if (result.success) {
-        toast.success("Application reloading (zero-downtime)...");
-        // Keep disabled — the app is restarting, the page will reload
+        toast.success("Application reloaded");
+        setIsRestarting(false);
+        fetchSettings();
       } else {
         toast.error(result.error, { duration: 10000 });
         setIsRestarting(false);
       }
     });
-  }, []);
+  }, [fetchSettings]);
 
   // Compute stats for hero card
   const dbOverrides = settings.filter((s) => s.source === "database").length;
@@ -157,6 +158,52 @@ export function SettingsPageClient() {
   const totalSecrets = settings.filter((s) => s.isSecret).length;
   const notSet = settings.filter((s) => s.source === "not-set").length;
   const restartNeeded = settings.some((s) => s.pendingRestart);
+
+  useEffect(() => {
+    if (!restartNeeded || isPending) return;
+
+    let active = true;
+    let inFlight = false;
+    const timer = setInterval(async () => {
+      if (inFlight) return;
+      inFlight = true;
+      try {
+        const result = await listSettingsAction();
+        if (!active) return;
+        if (!result.success) {
+          clearInterval(timer);
+          toast.error(result.error);
+          return;
+        }
+        setSettings(result.data.settings);
+        setFormValues((previous) => {
+          const next = { ...previous };
+          for (const setting of result.data.settings) {
+            if (
+              setting.isEditable &&
+              !setting.isSecret &&
+              !dirtyKeys.has(setting.key)
+            ) {
+              next[setting.key] = setting.value;
+            }
+          }
+          return next;
+        });
+      } catch {
+        if (active) {
+          clearInterval(timer);
+          toast.error("Failed to refresh restart status");
+        }
+      } finally {
+        inFlight = false;
+      }
+    }, 5000);
+
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, [restartNeeded, isPending, dirtyKeys]);
 
   // Group by tab
   const settingsByTab: Record<SettingTab, SettingResponseDTO[]> = {

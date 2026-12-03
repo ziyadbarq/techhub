@@ -316,7 +316,7 @@ describe("SyncOciResourcesUseCase", () => {
       getBoolean: vi.fn(async () => undefined),
       getOrThrow: vi.fn(async () => ""),
       invalidateCache: vi.fn(),
-      getServerStartTimestamp: vi.fn(() => null),
+      getHydratedSettingVersions: vi.fn(() => ({})),
     };
 
     useCase = new SyncOciResourcesUseCase(

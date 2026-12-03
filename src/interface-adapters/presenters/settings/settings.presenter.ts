@@ -21,7 +21,7 @@ export class SettingsPresenter {
       description: definition.description,
       tab: definition.tab,
       valueType: definition.valueType,
-      value: isSecretWithValue ? SECRET_MASK : setting.value,
+      value: isSecretWithValue ? (setting.value ?? SECRET_MASK) : setting.value,
       isSecret: definition.isSecret,
       isEditable: definition.isEditable,
       requiresRestart: definition.requiresRestart,

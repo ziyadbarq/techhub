@@ -30,9 +30,13 @@ vi.mock("@/lib/auth/encryption", () => ({
   decrypt: mocks.decrypt,
 }));
 
-import { hydrateSettingsIntoEnv } from "../hydrate-settings";
+import {
+  getHydratedSettingVersions,
+  hydrateSettingsIntoEnv,
+} from "../hydrate-settings";
 
 const originalEnv = { ...process.env };
+const updatedAt = new Date("2026-01-02T03:04:05.000Z");
 
 describe("hydrateSettingsIntoEnv", () => {
   beforeEach(() => {
@@ -50,16 +54,18 @@ describe("hydrateSettingsIntoEnv", () => {
     mocks.connect.mockResolvedValue(undefined);
     mocks.query.mockResolvedValue({
       rows: [
-        { key: "LOG_LEVEL", value: "debug", isEncrypted: false },
+        { key: "LOG_LEVEL", value: "debug", isEncrypted: false, updatedAt },
         {
           key: "MICROSOFT_CLIENT_SECRET",
           value: "ciphertext",
           isEncrypted: true,
+          updatedAt,
         },
         {
           key: "NEXT_PUBLIC_ENABLE_MS_AUTH",
           value: "true",
           isEncrypted: false,
+          updatedAt,
         },
       ],
     });
@@ -77,12 +83,48 @@ describe("hydrateSettingsIntoEnv", () => {
       connectionString: process.env.DATABASE_URL,
     });
     expect(mocks.query).toHaveBeenCalledWith(
-      'SELECT "key", "value", "isEncrypted" FROM "system_settings" WHERE "key" = ANY($1::text[])',
+      'SELECT "key", "value", "isEncrypted", "updatedAt" AT TIME ZONE \'UTC\' AS "updatedAt" FROM "system_settings" WHERE "key" = ANY($1::text[])',
       [expect.arrayContaining(["LOG_LEVEL", "MICROSOFT_CLIENT_SECRET"])],
     );
     expect(process.env.LOG_LEVEL).toBe("debug");
     expect(process.env.MICROSOFT_CLIENT_SECRET).toBe("decrypted:ciphertext");
     expect(process.env.NEXT_PUBLIC_ENABLE_MS_AUTH).toBeUndefined();
+    expect(getHydratedSettingVersions()).toEqual({
+      LOG_LEVEL: updatedAt.toISOString(),
+      MICROSOFT_CLIENT_SECRET: updatedAt.toISOString(),
+    });
     expect(hydrated).toBe(2);
+  });
+
+  it("tracks resets but does not mark failed decryptions as applied", async () => {
+    mocks.decrypt.mockImplementationOnce(() => {
+      throw new Error("decryption failed");
+    });
+    mocks.query.mockResolvedValue({
+      rows: [
+        { key: "LOG_LEVEL", value: null, isEncrypted: false, updatedAt },
+        {
+          key: "MICROSOFT_CLIENT_SECRET",
+          value: "ciphertext",
+          isEncrypted: true,
+          updatedAt,
+        },
+      ],
+    });
+
+    await hydrateSettingsIntoEnv();
+
+    expect(getHydratedSettingVersions()).toEqual({
+      LOG_LEVEL: updatedAt.toISOString(),
+    });
+  });
+
+  it("does not retain an earlier snapshot if hydration fails", async () => {
+    await hydrateSettingsIntoEnv();
+    mocks.query.mockRejectedValueOnce(new Error("database unavailable"));
+
+    await hydrateSettingsIntoEnv();
+
+    expect(getHydratedSettingVersions()).toEqual({});
   });
 });
