@@ -10,6 +10,7 @@ import { getContainer } from "@/di/container";
 import { DI_TOKENS } from "@/di/types";
 import type { SendReminderNotificationsUseCase } from "@/core/use-cases/reservations";
 import type { ILoggerService } from "@/core/services";
+import { getRuntimeAppUrl } from "@/lib/runtime-app-url";
 
 /**
  * Job data type for send reservation reminders
@@ -52,6 +53,7 @@ export async function handleSendReservationReminders(
     // Execute reminder sending (check for reservations starting in the next 1 day)
     const result = await sendReminderNotificationsUseCase.execute({
       daysBeforeStart: 1,
+      appBaseUrl: getRuntimeAppUrl(),
     });
 
     await job.updateProgress(70);

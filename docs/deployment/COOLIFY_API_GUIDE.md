@@ -106,7 +106,7 @@ curl -s -X DELETE \
 ```
 
 **Buildtime vs Runtime rules:**
-- `NEXT_PUBLIC_APP_URL`: `is_buildtime: true, is_runtime: true` (embedded in client bundle)
+- `NEXT_PUBLIC_APP_URL`: `is_runtime: true`; notification links use the runtime value, not a build-time value
 - `BETTER_AUTH_URL`: `is_buildtime: false, is_runtime: true` and must match the canonical external app origin used for `NEXT_PUBLIC_APP_URL`
 - `TRUSTED_ORIGINS`: optional runtime-only comma-separated exact origins for aliases or transition URLs; omit for single-origin deployments
 - All secrets (`BETTER_AUTH_SECRET`, `ENCRYPTION_KEY`, `DATABASE_URL`, `REDIS_URL`, etc.): `is_buildtime: false, is_runtime: true`

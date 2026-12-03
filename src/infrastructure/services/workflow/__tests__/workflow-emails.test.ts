@@ -52,7 +52,7 @@ describe("appBaseUrl", () => {
     expect(appBaseUrl()).toBe("https://techhub.prod.example");
     delete process.env.NEXT_PUBLIC_APP_URL;
     process.env.BETTER_AUTH_URL = "https://auth.example";
-    expect(appBaseUrl()).toBe("https://auth.example");
+    expect(() => appBaseUrl()).toThrow("NEXT_PUBLIC_APP_URL is required");
   });
 });
 
@@ -74,16 +74,18 @@ describe("NotificationService.sendToUsers channels", () => {
     };
     const renderer = {
       render: (s: string) => s,
-      buildRequestVars: vi.fn(async () => ({
-        form_name: "Access Management",
-        requester_name: "Ahmed Ali",
-        step_label: "Service owner approval",
-        step_assignees: "Sara Omar",
-        request: {
-          referenceNumber: "AM-1",
-          url: "https://techhub.test/workflows/requests/r1",
-        },
-      })),
+      buildRequestVars: vi.fn(
+        async (_tx: unknown, _id: string, options: { appBaseUrl: string }) => ({
+          form_name: "Access Management",
+          requester_name: "Ahmed Ali",
+          step_label: "Service owner approval",
+          step_assignees: "Sara Omar",
+          request: {
+            referenceNumber: "AM-1",
+            url: `${options.appBaseUrl}/workflows/requests/r1`,
+          },
+        }),
+      ),
     };
     const logger = { child: () => logger, warn: vi.fn() };
     const service = new NotificationService(
@@ -91,7 +93,7 @@ describe("NotificationService.sendToUsers channels", () => {
       { sendEmail } as never,
       renderer as never,
     );
-    return { service, tx, sendEmail };
+    return { service, tx, sendEmail, logger };
   }
 
   const input = {
@@ -122,8 +124,23 @@ describe("NotificationService.sendToUsers channels", () => {
     expect(sent.body).toContain(
       "https://techhub.test/api/workflow/email-tokens/",
     );
+    expect(sent.body).toContain("https://techhub.test/workflows/requests/r1");
     expect(sent.body).toContain(">Approve<");
     expect(sent.body).toContain(">Reject<");
+  });
+
+  it("does not send an email with a missing runtime URL and logs the error", async () => {
+    delete process.env.NEXT_PUBLIC_APP_URL;
+    const { service, tx, sendEmail, logger } = setup(null);
+    await service.sendToUsers(tx as never, input);
+
+    expect(tx.notification.create).toHaveBeenCalledTimes(2);
+    expect(sendEmail).not.toHaveBeenCalled();
+    expect(tx.emailActionToken.create).not.toHaveBeenCalled();
+    expect(logger.warn).toHaveBeenCalledWith(
+      "Cannot resolve notification URL",
+      expect.objectContaining({ error: expect.stringContaining("required") }),
+    );
   });
 
   it("respects a person who chose in-app only", async () => {

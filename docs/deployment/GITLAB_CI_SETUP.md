@@ -178,8 +178,8 @@ envFrom:
 # URL configuration:
 # - BETTER_AUTH_URL and NEXT_PUBLIC_APP_URL must both be the canonical
 #   external app origin for this environment.
-# - NEXT_PUBLIC_APP_URL must also be available at build time because it is
-#   embedded in the client bundle.
+# - Notification links use the runtime NEXT_PUBLIC_APP_URL from Spring Cloud
+#   Config, not a GitLab build variable or Admin Settings override.
 # - TRUSTED_ORIGINS is optional; set it only for extra exact browser origins.
 
 # Health checks

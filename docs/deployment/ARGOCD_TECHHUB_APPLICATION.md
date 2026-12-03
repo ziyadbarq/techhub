@@ -254,9 +254,8 @@ The live `techhub` container has these environment variables present:
 - `HOST`
 
 `NEXT_PUBLIC_APP_URL` should be the canonical external app origin for the
-environment. It must match `BETTER_AUTH_URL` from the runtime config source, and
-it must be present during build because the value is embedded in the client
-bundle.
+environment and match `BETTER_AUTH_URL` from Spring Cloud Config. Notification
+links use the runtime value; it is not required in GitLab build variables.
 
 Important conclusions:
 

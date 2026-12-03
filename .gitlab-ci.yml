@@ -64,18 +64,16 @@ variables:
   SONAR_REPORT_IMAGE: "me-central2-docker.pkg.dev/gcp-brq-shd-prd-prj-74ba/gcp-brq-docker-repo/gitlab-runner-node-22-alpine:latest"
   CT_IMAGE: "me-central2-docker.pkg.dev/gcp-brq-shd-prd-prj-74ba/gcp-brq-docker-repo/gitlab-runner-node-22-alpine:latest"
 
-# Public Next.js vars are inlined at build time. Next builds often exceed the
-# template's 20m timeout. BASE_REGISTRY must match the destination cloud's node:22-alpine.
+# Next builds often exceed the template's 20m timeout.
+# BASE_REGISTRY must match the destination cloud's node:22-alpine.
 build-and-push-gcp-to-argo:
   timeout: 30m
   variables:
-    NEXT_PUBLIC_APP_URL: "https://techhub.dev.barq.com"
     NODE_KANIKO_BUILD_ARGS: "--build-arg BASE_REGISTRY=me-central2-docker.pkg.dev/gcp-brq-shd-prd-prj-74ba/gcp-brq-docker-repo"
 
 build-gcp:
   timeout: 30m
   variables:
-    NEXT_PUBLIC_APP_URL: "https://techhub.dev.barq.com"
     NODE_KANIKO_BUILD_ARGS: "--build-arg BASE_REGISTRY=me-central2-docker.pkg.dev/gcp-brq-shd-prd-prj-74ba/gcp-brq-docker-repo"
 
 build-and-push-oci-to-argo:

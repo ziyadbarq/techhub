@@ -16,6 +16,7 @@ import {
 } from "./template-renderer.service";
 import {
   WORKFLOW_EMAILS,
+  appBaseUrl,
   emailActionUrl,
   isWorkflowEmailKey,
   renderWorkflowEmail,
@@ -82,6 +83,17 @@ export class NotificationService implements INotificationService {
     let subject = input.subject;
     let body = input.body;
     let templateBodyHtml: string | null = null;
+    let baseUrl: string | undefined;
+
+    if (channel === "EMAIL" || (input.templateKey && input.requestId)) {
+      try {
+        baseUrl = appBaseUrl();
+      } catch (error) {
+        this.logger.warn("Cannot resolve notification URL", {
+          error: error instanceof Error ? error.message : String(error),
+        });
+      }
+    }
 
     // If an admin has authored an EmailTemplate matching this templateKey,
     // it takes precedence over the inline subject/body. Variables in the
@@ -95,7 +107,10 @@ export class NotificationService implements INotificationService {
         const vars = await this.templateRenderer.buildRequestVars(
           tx,
           input.requestId,
-          { stepInstanceId: input.stepInstanceId ?? null },
+          {
+            stepInstanceId: input.stepInstanceId ?? null,
+            appBaseUrl: baseUrl ?? "",
+          },
         );
         subject = this.templateRenderer.render(tpl.subject, vars);
         // Prefer plain-text body; if only HTML is authored, strip tags so
@@ -123,7 +138,7 @@ export class NotificationService implements INotificationService {
       select: { id: true },
     });
 
-    if (channel === "EMAIL") {
+    if (channel === "EMAIL" && baseUrl !== undefined) {
       try {
         const user = await tx.user.findUnique({
           where: { id: input.userId },
@@ -151,7 +166,7 @@ export class NotificationService implements INotificationService {
               });
               actions.push({
                 label: labelFor(action),
-                url: emailActionUrl(token),
+                url: emailActionUrl(token, baseUrl),
                 tone:
                   action === "APPROVE"
                     ? "approve"
@@ -169,7 +184,10 @@ export class NotificationService implements INotificationService {
               ? await this.templateRenderer.buildRequestVars(
                   tx,
                   input.requestId,
-                  { stepInstanceId: input.stepInstanceId ?? null },
+                  {
+                    stepInstanceId: input.stepInstanceId ?? null,
+                    appBaseUrl: baseUrl,
+                  },
                 )
               : {};
             const request = (vars.request ?? {}) as {

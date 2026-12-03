@@ -10,17 +10,13 @@
 | `GITLAB_TOKEN_VAL`    | GitLab CI/CD project variables                              | GCP deploys write updated image tags to `values-yaml-npd`                |
 | `DATABASE_URL`        | Not required in GitLab CI                                   | `scripts/db/generate.sh` uses a placeholder in CI; runtime URL comes from Spring Cloud Config |
 | `ENCRYPTION_KEY`      | GitLab CI/CD project variables if needed                    | Validation may need the encryption key format                            |
-| `NEXT_PUBLIC_APP_URL` | GitLab CI/CD project variables for dev builds               | Next.js can inline public variables into the client bundle at build time |
 | Runtime app config    | Spring Cloud Config plus current K8s Secret/ConfigMap split | Loaded by the pod at startup through `docker-start.mjs`                  |
 
-For dev builds, set:
-
-```text
-NEXT_PUBLIC_APP_URL=https://techhub.dev.barq.com
-```
-
-`BETTER_AUTH_URL` and runtime `NEXT_PUBLIC_APP_URL` must also be
-`https://techhub.dev.barq.com` in Spring Cloud Config for the dev profiles.
+Set `BETTER_AUTH_URL` and `NEXT_PUBLIC_APP_URL` to the canonical public origin
+for each Spring Cloud Config profile. Notification links use the runtime
+`NEXT_PUBLIC_APP_URL`, not a GitLab build variable or an Admin Settings override.
+Check project, group, and pipeline variables for stale `NEXT_PUBLIC_APP_URL`
+entries and remove them; check Kubernetes deployment values separately.
 
 ## Required Pipeline Variables
 
@@ -33,7 +29,6 @@ Go to **GitLab UI > Project > Settings > CI/CD > Variables > Add variable**.
 | `GITLAB_UN_VAL`       |    Yes |         Usually yes | Needs `values-yaml-npd` write access for GCP            |
 | `GITLAB_TOKEN_VAL`    |    Yes |         Usually yes | Needs `read_repository` and `write_repository` for GCP  |
 | `ENCRYPTION_KEY`      |    Yes | No for `dev` branch | Keep if validation requires it                          |
-| `NEXT_PUBLIC_APP_URL` |     No | No for `dev` branch | Set to `https://techhub.dev.barq.com`                   |
 
 `DATABASE_URL` is **not** a required GitLab CI variable. `prisma generate` never
 connects to Postgres; the CI script supplies

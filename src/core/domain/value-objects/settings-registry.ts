@@ -79,7 +79,7 @@ const SETTINGS_DEFINITIONS: SettingDefinition[] = [
     key: SETTING_KEYS.NEXT_PUBLIC_APP_URL,
     label: "Application URL",
     description:
-      "Public-facing URL of this application. Used in emails and links.",
+      "Public-facing application URL for client settings. Notification links use the runtime NEXT_PUBLIC_APP_URL instead.",
     tab: "general",
     valueType: "string",
     isSecret: false,

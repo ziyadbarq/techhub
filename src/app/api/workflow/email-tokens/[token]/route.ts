@@ -202,7 +202,7 @@ ${summary(details)}
   <textarea id="comment" name="comment" rows="3"></textarea>
   <div class="row">
     <button type="submit" class="${tone}">${escape(label.button)}</button>
-    <a class="secondary" href="${escape(requestUrl(details.requestId))}">Open in TechHub</a>
+    <a class="secondary" href="${escape(requestUrl(details.requestId, ""))}">Open in TechHub</a>
   </div>
 </form>`,
   );
@@ -216,7 +216,7 @@ function page(
   return shell(
     title,
     `<p>${escape(message)}</p>${details ? summary(details) : ""}
-<div class="row"><a class="secondary" href="${escape(details ? requestUrl(details.requestId) : "/workflows/inbox")}">${details ? "Open in TechHub" : "Open TechHub"}</a></div>`,
+<div class="row"><a class="secondary" href="${escape(details ? requestUrl(details.requestId, "") : "/workflows/inbox")}">${details ? "Open in TechHub" : "Open TechHub"}</a></div>`,
   );
 }
 

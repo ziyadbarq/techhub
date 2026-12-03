@@ -12,6 +12,8 @@
  * link (mail scanners such as Outlook Safe Links open every link).
  */
 
+import { getRuntimeAppUrl } from "@/lib/runtime-app-url";
+
 export type WorkflowEmailKey =
   | "step.action_needed"
   | "step.unassigned"
@@ -82,13 +84,7 @@ export function isWorkflowEmailKey(key: unknown): key is WorkflowEmailKey {
 
 /** The app's public address, for links in emails (no trailing slash). */
 export function appBaseUrl(): string {
-  const url =
-    process.env.NEXT_PUBLIC_APP_URL ||
-    process.env.BETTER_AUTH_URL ||
-    process.env.PUBLIC_APP_URL ||
-    process.env.NEXTAUTH_URL ||
-    "";
-  return url.replace(/\/+$/, "");
+  return getRuntimeAppUrl();
 }
 
 export function requestUrl(requestId: string, baseUrl = appBaseUrl()): string {
@@ -189,7 +185,7 @@ export interface WorkflowEmailSample {
 
 /** Each built-in email with sample data, for the admin preview. */
 export function workflowEmailSamples(
-  baseUrl = appBaseUrl() || "https://techhub.example.com",
+  baseUrl = "https://techhub.example.com",
 ): WorkflowEmailSample[] {
   const open = requestUrl("sample-request", baseUrl);
   const details = [

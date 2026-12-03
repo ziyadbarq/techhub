@@ -55,17 +55,21 @@ persists unchanged.
 
 **Practical split (in progress with DevOps)**:
 
-- Deployment-specific vars (public URLs, trusted origins, bootstrap pointers) live in
+- Deployment-specific bootstrap pointers and selected fallback values live in
   `values-gcpdev.yaml`, maintained by the DevOps team in `values-yaml-npd`
   (`~/techhub/values-gcpdev.yaml` locally).
-- App-level vars (database connections, encryption keys, feature flags) live in
-  `techhub-gcpdev.properties`, managed in `backend-configs`.
+- App-level vars, including public URLs, live in `techhub-gcpdev.properties`,
+  managed in `backend-configs`. Spring values override deployment fallbacks.
 
 **When a pod has a wrong env var value**, check both:
 
-1. `kubectl exec -n horizontal-services <pod> -- env | grep VAR_NAME` — what the pod has now
+1. `kubectl exec -n horizontal-services <pod> -- env | grep VAR_NAME` — the
+   container's injected environment, not values later loaded by the app process
 2. `backend-configs` → `techhub-gcpdev.properties` — does Spring Cloud Config provide this key?
 3. `values-yaml-npd` → `techhub/values-gcpdev.yaml` — does the chart inject it with a stale value?
+
+Verify the effective URL by sending a test notification and inspecting its link;
+`kubectl exec ... env` does not show changes made to the running app's environment.
 
 If the key is absent from Spring Cloud Config but has a wrong value in `values-gcpdev.yaml`,
 add the correct value to `techhub-gcpdev.properties` — it will override the chart value on the
@@ -189,8 +193,14 @@ Keep:
 - `GITLAB_UN`
 - `GITLAB_TOKEN`
 - `ENCRYPTION_KEY` if validation needs it
-- `NEXT_PUBLIC_APP_URL=https://techhub.dev.barq.com` for dev builds, because
-  Next.js can inline public variables into the client bundle at build time
+
+Do not set `NEXT_PUBLIC_APP_URL` in GitLab build variables. Set it in each
+Spring Cloud Config profile to the same canonical public origin as
+`BETTER_AUTH_URL`. Notification links use the runtime value, not Admin Settings
+or a build-time value, and fail if it is missing or invalid. Check GitLab
+project/group variables and Kubernetes deployment values for stale URLs.
+Because missing Spring keys leave deployment values intact, verify the key is
+actually present in the selected profile as well as in the running process.
 
 Do not put runtime `DATABASE_URL` in GitLab CI variables. Prisma client
 generation uses a CI placeholder; the live URL comes from Spring Cloud Config.
