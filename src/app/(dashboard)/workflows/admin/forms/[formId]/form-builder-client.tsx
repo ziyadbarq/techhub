@@ -1825,7 +1825,7 @@ function ConditionalLogicEditor({
   useEffect(() => {
     if (!needsServices) return;
     let cancelled = false;
-    fetch("/api/workflow/lookups/ACCESS_SERVICES?q=&limit=50")
+    fetch("/api/workflow/lookups/ACCESS_SERVICES?q=&limit=1000")
       .then((r) => (r.ok ? r.json() : { results: [] }))
       .then(
         (data: {
