@@ -377,6 +377,8 @@ export function AssetsTable({
         columns={allColumns}
         data={data}
         loading={loading}
+        // The assets page has its own search (server-side, every asset).
+        searchable={false}
         onSelectionChange={onSelectionChange}
         selectable={!!onSelectionChange}
         initialColumnVisibility={visibility}

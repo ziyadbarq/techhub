@@ -326,6 +326,8 @@ export function TableView({
       showColumnToggle
       emptyMessage="No persons found matching your search criteria."
       pagination={{ pageSize: 20 }}
+      // The page above has its own search and filters.
+      searchable={false}
       initialColumnVisibility={{
         location: false,
         manager: false,
