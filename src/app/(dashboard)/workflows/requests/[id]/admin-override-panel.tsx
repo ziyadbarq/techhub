@@ -4,6 +4,8 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { Button, confirm, Select } from "@/components/design";
+import { workflowLabel } from "@/components/workflows/status-label";
+import { UserCombobox } from "@/components/workflows/user-combobox";
 
 interface User {
   id: string;
@@ -16,29 +18,40 @@ export function AdminOverridePanel({
   activeStepInstanceId,
   isTerminal,
   orgUsers,
+  activeStepName = null,
+  currentAssigneeIds = [],
 }: {
   requestId: string;
   activeStepInstanceId: string | null;
   isTerminal: boolean;
   orgUsers: User[];
+  /** The step waiting now, to name it in the confirmations. */
+  activeStepName?: string | null;
+  /** Who the active step is with now. */
+  currentAssigneeIds?: string[];
 }) {
   const router = useRouter();
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [reassignTo, setReassignTo] = useState(orgUsers[0]?.id ?? "");
-  const [overrideOutcome, setOverrideOutcome] = useState<
-    | "SUCCESSFUL"
-    | "SUCCESSFUL_WITH_ISSUES"
-    | "UNSUCCESSFUL"
-    | "WITHDRAWN"
-    | "REJECTED"
-    | "SUPERSEDED"
-    | "ABANDONED"
-    | "EXPIRED"
-  >("SUCCESSFUL");
+  // Nobody until chosen: a default person is one click from a wrong
+  // assignment.
+  const [reassignTo, setReassignTo] = useState<string | null>(null);
+  const nameOf = (id: string) => {
+    const user = orgUsers.find((u) => u.id === id);
+    return user ? user.name?.replace(/\s+/g, " ").trim() || user.email : id;
+  };
+  const withNow = currentAssigneeIds.map(nameOf);
+  const alreadyOnStep = !!reassignTo && currentAssigneeIds.includes(reassignTo);
+  const stepLabel = activeStepName ? `“${activeStepName}”` : "the active step";
+  const [overrideOutcome, setOverrideOutcome] =
+    useState<(typeof OUTCOMES)[number]>("SUCCESSFUL");
   const [overrideNotes, setOverrideNotes] = useState("");
 
-  async function call(label: string, path: string, body: unknown) {
+  async function call(
+    label: string,
+    path: string,
+    body: unknown,
+  ): Promise<boolean> {
     setBusy(label);
     setError(null);
     try {
@@ -54,35 +67,47 @@ export function AdminOverridePanel({
         );
       }
       router.refresh();
+      return true;
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
+      return false;
     } finally {
       setBusy(null);
     }
   }
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-4">
       {error ? (
         <div className="text-body-sm rounded-md border border-[var(--color-brand-red-dark)] bg-[var(--color-brand-red)]/40 px-3 py-2 text-[var(--color-coral-dark)]">
           {error}
         </div>
       ) : null}
 
-      <div className="grid gap-3 md:grid-cols-3">
-        <div className="rounded-xl border border-[var(--color-hairline)] bg-[var(--color-canvas)] p-4">
+      <div className="grid gap-4">
+        <div className="rounded-xl border border-[var(--color-hairline)] bg-[var(--color-canvas)] p-5">
           <p className="text-micro-uppercase text-stone">Force advance</p>
           <p className="text-caption text-slate mt-1">
             Skip the active step and continue to the next.
           </p>
-          <div className="mt-3">
+          <div className="mt-4">
             <Button
               disabled={!activeStepInstanceId || isTerminal || !!busy}
-              onClick={() =>
-                call("force-advance", "/api/workflow/admin/force-advance", {
-                  stepInstanceId: activeStepInstanceId,
-                })
-              }
+              onClick={async () => {
+                if (
+                  !(await confirm({
+                    title: "Skip this step?",
+                    message: `${stepLabel} is marked done without a decision and the request moves to the next step.`,
+                    confirmLabel: "Force advance",
+                  }))
+                )
+                  return;
+                await call(
+                  "force-advance",
+                  "/api/workflow/admin/force-advance",
+                  { stepInstanceId: activeStepInstanceId },
+                );
+              }}
               variant="blue"
               size="sm"
             >
@@ -91,68 +116,94 @@ export function AdminOverridePanel({
           </div>
         </div>
 
-        <div className="rounded-xl border border-[var(--color-hairline)] bg-[var(--color-canvas)] p-4">
+        <div className="rounded-xl border border-[var(--color-hairline)] bg-[var(--color-canvas)] p-5">
           <p className="text-micro-uppercase text-stone">Reassign step</p>
-          <Select
+          <p className="text-caption text-slate mt-1">
+            {withNow.length > 0
+              ? `With ${withNow.join(", ")} now.`
+              : activeStepInstanceId
+                ? "No one is assigned now."
+                : "No step is waiting."}
+          </p>
+          <UserCombobox
+            users={orgUsers}
             value={reassignTo}
-            onChange={(e) => setReassignTo(e.target.value)}
-            className="mt-2"
-          >
-            {orgUsers.map((u) => (
-              <option key={u.id} value={u.id}>
-                {u.name || u.email}
-              </option>
-            ))}
-          </Select>
-          <div className="mt-3">
+            onChange={setReassignTo}
+            marked={currentAssigneeIds}
+            placeholder="Search for a person…"
+            disabled={!activeStepInstanceId || isTerminal}
+            className="mt-3 max-w-md"
+          />
+          {alreadyOnStep ? (
+            <p className="text-caption text-stone mt-1.5">
+              Already assigned to this step.
+            </p>
+          ) : null}
+          <div className="mt-4">
             <Button
               disabled={
-                !activeStepInstanceId || isTerminal || !reassignTo || !!busy
+                !activeStepInstanceId ||
+                isTerminal ||
+                !reassignTo ||
+                alreadyOnStep ||
+                !!busy
               }
-              onClick={() =>
-                call("reassign", "/api/workflow/admin/reassign", {
-                  stepInstanceId: activeStepInstanceId,
-                  toUserId: reassignTo,
-                })
-              }
+              onClick={async () => {
+                if (!reassignTo) return;
+                if (
+                  !(await confirm({
+                    title: `Assign to ${nameOf(reassignTo)}?`,
+                    message: `${nameOf(reassignTo)} can act on ${stepLabel}${withNow.length ? `, as can ${withNow.join(", ")}` : ""}.`,
+                    confirmLabel: "Assign",
+                  }))
+                )
+                  return;
+                const done = await call(
+                  "reassign",
+                  "/api/workflow/admin/reassign",
+                  {
+                    stepInstanceId: activeStepInstanceId,
+                    toUserId: reassignTo,
+                  },
+                );
+                if (done) setReassignTo(null);
+              }}
               variant="blue"
               size="sm"
             >
-              {busy === "reassign" ? "…" : "Reassign"}
+              {busy === "reassign" ? "…" : "Assign"}
             </Button>
           </div>
         </div>
 
-        <div className="rounded-xl border border-[var(--color-hairline)] bg-[var(--color-canvas)] p-4">
+        <div className="rounded-xl border border-[var(--color-hairline)] bg-[var(--color-canvas)] p-5">
           <p className="text-micro-uppercase text-stone">Override outcome</p>
+          <p className="text-caption text-slate mt-1">
+            Close the request now with the outcome you choose.
+          </p>
           <Select
             value={overrideOutcome}
             onChange={(e) =>
               setOverrideOutcome(e.target.value as typeof overrideOutcome)
             }
-            className="mt-2"
+            className="mt-3 max-w-md"
           >
-            <option value="SUCCESSFUL">SUCCESSFUL</option>
-            <option value="SUCCESSFUL_WITH_ISSUES">
-              SUCCESSFUL_WITH_ISSUES
-            </option>
-            <option value="UNSUCCESSFUL">UNSUCCESSFUL</option>
-            <option value="WITHDRAWN">WITHDRAWN</option>
-            <option value="REJECTED">REJECTED</option>
-            <option value="SUPERSEDED">SUPERSEDED</option>
-            <option value="ABANDONED">ABANDONED</option>
-            <option value="EXPIRED">EXPIRED</option>
+            {OUTCOMES.map((outcome) => (
+              <option key={outcome} value={outcome}>
+                {workflowLabel(outcome)}
+              </option>
+            ))}
           </Select>
           {overrideOutcome !== "SUCCESSFUL" ? (
             <textarea
               value={overrideNotes}
               onChange={(e) => setOverrideNotes(e.target.value)}
               rows={2}
-              placeholder="Reason (required for non-SUCCESSFUL outcome)"
-              className="text-body-sm mt-2 w-full rounded-md border border-[var(--color-hairline-strong)] bg-[var(--color-canvas)] px-2 py-1.5 text-[var(--color-ink)]"
+              placeholder="Reason (required unless the outcome is Successful)"
+              className="text-body-sm mt-3 w-full max-w-md rounded-md border border-[var(--color-hairline-strong)] bg-[var(--color-canvas)] px-3 py-2 text-[var(--color-ink)]"
             />
           ) : null}
-          <div className="mt-3">
+          <div className="mt-4">
             <Button
               disabled={
                 isTerminal ||
@@ -163,7 +214,7 @@ export function AdminOverridePanel({
                 if (
                   !(await confirm({
                     title: "Force-close request?",
-                    message: `Outcome will be set to ${overrideOutcome}. The workflow won't run any remaining steps.`,
+                    message: `The request closes as “${workflowLabel(overrideOutcome)}”. No remaining steps will run.`,
                     confirmLabel: "Force-close",
                     danger: true,
                   }))
@@ -190,3 +241,14 @@ export function AdminOverridePanel({
     </div>
   );
 }
+
+const OUTCOMES = [
+  "SUCCESSFUL",
+  "SUCCESSFUL_WITH_ISSUES",
+  "UNSUCCESSFUL",
+  "WITHDRAWN",
+  "REJECTED",
+  "SUPERSEDED",
+  "ABANDONED",
+  "EXPIRED",
+] as const;

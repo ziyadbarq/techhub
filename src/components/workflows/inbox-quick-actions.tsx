@@ -1,10 +1,11 @@
 "use client";
 
-import { Check, CheckCircle2, Eye, X } from "lucide-react";
+import { Check, CheckCircle2, Eye, LoaderCircle, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { toast } from "sonner";
 
-import { Button } from "@/components/design";
+import { Button, confirm } from "@/components/design";
 
 type ActionKind = "APPROVE" | "REJECT" | "COMPLETE" | "ACKNOWLEDGE";
 
@@ -13,19 +14,36 @@ type ActionKind = "APPROVE" | "REJECT" | "COMPLETE" | "ACKNOWLEDGE";
  * directly on each row of the inbox so users don't need to open the
  * request page for routine decisions. Posts to the same engine endpoint
  * used by the request-detail action panel.
+ *
+ * Approve asks once before it goes. Reject opens the request with "Reject"
+ * chosen, since the requester needs a reason to fix it.
  */
 export function InboxQuickActions({
   stepInstanceId,
   stepType,
+  requestId,
+  referenceNumber,
 }: {
   stepInstanceId: string;
   stepType: string;
+  requestId: string;
+  referenceNumber: string;
 }) {
   const router = useRouter();
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const act = async (action: ActionKind) => {
+    if (
+      action === "APPROVE" &&
+      !(await confirm({
+        title: `Approve ${referenceNumber}?`,
+        message:
+          "The request moves to the next step. To add a comment, open the request.",
+        confirmLabel: "Approve",
+      }))
+    )
+      return;
     setBusy(action);
     setError(null);
     try {
@@ -41,9 +59,12 @@ export function InboxQuickActions({
         const body = await res.json().catch(() => ({}));
         throw new Error(body.message || body.error || "Action failed");
       }
+      toast.success(DONE[action].replace("{ref}", referenceNumber));
       router.refresh();
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      const message = e instanceof Error ? e.message : String(e);
+      setError(message);
+      toast.error(message);
     } finally {
       setBusy(null);
     }
@@ -59,17 +80,24 @@ export function InboxQuickActions({
             variant="success"
             size="sm"
           >
-            <Check className="h-4 w-4" />
+            {busy === "APPROVE" ? (
+              <LoaderCircle className="h-4 w-4 animate-spin" />
+            ) : (
+              <Check className="h-4 w-4" />
+            )}
             {busy === "APPROVE" ? "Approving…" : "Approve"}
           </Button>
           <Button
-            onClick={() => act("REJECT")}
+            onClick={() =>
+              router.push(`/workflows/requests/${requestId}?decide=reject`)
+            }
             disabled={!!busy}
             variant="danger"
             size="sm"
+            title="Opens the request to give a reason"
           >
             <X className="h-4 w-4" />
-            {busy === "REJECT" ? "Rejecting…" : "Reject"}
+            Reject…
           </Button>
         </>
       );
@@ -119,3 +147,10 @@ export function InboxQuickActions({
     </div>
   );
 }
+
+const DONE: Record<ActionKind, string> = {
+  APPROVE: "{ref} approved.",
+  REJECT: "{ref} rejected.",
+  COMPLETE: "{ref} marked complete.",
+  ACKNOWLEDGE: "{ref} acknowledged.",
+};
