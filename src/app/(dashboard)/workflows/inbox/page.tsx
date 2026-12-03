@@ -131,6 +131,8 @@ export default async function InboxPage() {
                     <InboxQuickActions
                       stepInstanceId={s.id}
                       stepType={stepType}
+                      requestId={s.request.id}
+                      referenceNumber={s.request.referenceNumber}
                     />
                   </div>
                 </div>

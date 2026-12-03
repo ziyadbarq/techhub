@@ -77,20 +77,20 @@ export function AdminOverridePanel({
   }
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-4">
       {error ? (
         <div className="text-body-sm rounded-md border border-[var(--color-brand-red-dark)] bg-[var(--color-brand-red)]/40 px-3 py-2 text-[var(--color-coral-dark)]">
           {error}
         </div>
       ) : null}
 
-      <div className="grid gap-3 md:grid-cols-3">
-        <div className="rounded-xl border border-[var(--color-hairline)] bg-[var(--color-canvas)] p-4">
+      <div className="grid gap-4">
+        <div className="rounded-xl border border-[var(--color-hairline)] bg-[var(--color-canvas)] p-5">
           <p className="text-micro-uppercase text-stone">Force advance</p>
           <p className="text-caption text-slate mt-1">
             Skip the active step and continue to the next.
           </p>
-          <div className="mt-3">
+          <div className="mt-4">
             <Button
               disabled={!activeStepInstanceId || isTerminal || !!busy}
               onClick={async () => {
@@ -116,7 +116,7 @@ export function AdminOverridePanel({
           </div>
         </div>
 
-        <div className="rounded-xl border border-[var(--color-hairline)] bg-[var(--color-canvas)] p-4">
+        <div className="rounded-xl border border-[var(--color-hairline)] bg-[var(--color-canvas)] p-5">
           <p className="text-micro-uppercase text-stone">Reassign step</p>
           <p className="text-caption text-slate mt-1">
             {withNow.length > 0
@@ -132,14 +132,14 @@ export function AdminOverridePanel({
             marked={currentAssigneeIds}
             placeholder="Search for a person…"
             disabled={!activeStepInstanceId || isTerminal}
-            className="mt-2"
+            className="mt-3 max-w-md"
           />
           {alreadyOnStep ? (
             <p className="text-caption text-stone mt-1.5">
               Already assigned to this step.
             </p>
           ) : null}
-          <div className="mt-3">
+          <div className="mt-4">
             <Button
               disabled={
                 !activeStepInstanceId ||
@@ -176,14 +176,17 @@ export function AdminOverridePanel({
           </div>
         </div>
 
-        <div className="rounded-xl border border-[var(--color-hairline)] bg-[var(--color-canvas)] p-4">
+        <div className="rounded-xl border border-[var(--color-hairline)] bg-[var(--color-canvas)] p-5">
           <p className="text-micro-uppercase text-stone">Override outcome</p>
+          <p className="text-caption text-slate mt-1">
+            Close the request now with the outcome you choose.
+          </p>
           <Select
             value={overrideOutcome}
             onChange={(e) =>
               setOverrideOutcome(e.target.value as typeof overrideOutcome)
             }
-            className="mt-2"
+            className="mt-3 max-w-md"
           >
             {OUTCOMES.map((outcome) => (
               <option key={outcome} value={outcome}>
@@ -197,10 +200,10 @@ export function AdminOverridePanel({
               onChange={(e) => setOverrideNotes(e.target.value)}
               rows={2}
               placeholder="Reason (required unless the outcome is Successful)"
-              className="text-body-sm mt-2 w-full rounded-md border border-[var(--color-hairline-strong)] bg-[var(--color-canvas)] px-2 py-1.5 text-[var(--color-ink)]"
+              className="text-body-sm mt-3 w-full max-w-md rounded-md border border-[var(--color-hairline-strong)] bg-[var(--color-canvas)] px-3 py-2 text-[var(--color-ink)]"
             />
           ) : null}
-          <div className="mt-3">
+          <div className="mt-4">
             <Button
               disabled={
                 isTerminal ||
