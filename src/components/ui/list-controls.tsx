@@ -219,7 +219,9 @@ export function SearchableRows({
                 <tr>
                   <td
                     colSpan={colSpan}
-                    className={cn("text-muted-foreground", cellClassName)}
+                    // Joined, not merged: tailwind-merge takes the design
+                    // system's type sizes (text-body-md) for colours.
+                    className={`text-muted-foreground ${cellClassName}`}
                   >
                     {rows.length === 0 ? emptyText : "No matches."}
                   </td>

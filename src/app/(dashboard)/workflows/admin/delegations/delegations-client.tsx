@@ -11,6 +11,11 @@ import {
   FieldLabel,
   Select,
 } from "@/components/design";
+import {
+  ListFooter,
+  ListSearchInput,
+  useListControls,
+} from "@/components/ui/list-controls";
 import { DateField } from "@/components/workflows/date-field";
 
 interface User {
@@ -27,6 +32,18 @@ interface Delegation {
   toUser: User;
 }
 
+function delegationSearchText(d: Delegation) {
+  return [
+    d.fromUser.name,
+    d.fromUser.email,
+    d.toUser.name,
+    d.toUser.email,
+    new Date(d.startsAt).toLocaleString(),
+    d.endsAt ? new Date(d.endsAt).toLocaleString() : "",
+    d.isActive ? "Active" : "Inactive",
+  ];
+}
+
 export function DelegationsClient({
   initial,
   users,
@@ -36,6 +53,7 @@ export function DelegationsClient({
 }) {
   const router = useRouter();
   const [list, setList] = useState(initial);
+  const controls = useListControls(list, { text: delegationSearchText });
   const [from, setFrom] = useState(users[0]?.id ?? "");
   const [to, setTo] = useState(users[1]?.id ?? users[0]?.id ?? "");
   const [startsAt, setStartsAt] = useState(
@@ -161,6 +179,12 @@ export function DelegationsClient({
         </div>
       </Card>
 
+      {list.length > 0 ? (
+        <ListSearchInput
+          controls={controls}
+          placeholder="Search by person, date or status…"
+        />
+      ) : null}
       <Card className="overflow-hidden p-0">
         <div className="overflow-x-auto">
           <table className="min-w-full text-left">
@@ -175,7 +199,7 @@ export function DelegationsClient({
               </tr>
             </thead>
             <tbody>
-              {list.map((d) => (
+              {controls.pageRows.map((d) => (
                 <tr
                   key={d.id}
                   className="border-b border-[var(--color-hairline-soft)] last:border-0"
@@ -221,10 +245,21 @@ export function DelegationsClient({
                   </td>
                 </tr>
               ) : null}
+              {list.length > 0 && controls.matchCount === 0 ? (
+                <tr>
+                  <td
+                    colSpan={6}
+                    className="text-body-md text-stone px-5 py-12 text-center"
+                  >
+                    No matches.
+                  </td>
+                </tr>
+              ) : null}
             </tbody>
           </table>
         </div>
       </Card>
+      <ListFooter controls={controls} />
     </div>
   );
 }

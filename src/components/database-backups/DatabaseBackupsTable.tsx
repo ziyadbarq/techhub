@@ -13,6 +13,11 @@ import { BackupActionsMenu } from "./BackupActionsMenu";
 import { Progress } from "@/components/ui/progress";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
+import {
+  ListFooter,
+  ListSearchInput,
+  useListControls,
+} from "@/components/ui/list-controls";
 
 interface Props {
   backups: DatabaseBackupDto[];
@@ -49,6 +54,27 @@ function formatStage(stage?: string | null): string {
     .replace(/^\w/, (c) => c.toUpperCase());
 }
 
+/** The words BackupStatusBadge shows for each status. */
+function statusLabel(status: DatabaseBackupDto["status"]): string {
+  if (status === "RUNNING" || status === "PENDING") return "In Progress";
+  if (status === "FAILED") return "Failed";
+  return "Success";
+}
+
+function backupSearchText(backup: DatabaseBackupDto) {
+  return [
+    backup.filename,
+    formatStage(backup.stage),
+    backup.currentStep,
+    formatDateTime(backup.createdAt),
+    backup.errorMessage,
+    backup.notes,
+    backup.schemaDrift ? "Drift detected" : "In sync",
+    backup.verificationStatus,
+    statusLabel(backup.status),
+  ];
+}
+
 export function DatabaseBackupsTable({
   backups,
   onDelete,
@@ -56,6 +82,7 @@ export function DatabaseBackupsTable({
   onRestore,
   disableMutations = false,
 }: Props) {
+  const list = useListControls(backups, { text: backupSearchText });
   const truncate = (value?: string | null, len = 12) => {
     if (!value) return "—";
     if (value.length <= len) return value;
@@ -63,131 +90,154 @@ export function DatabaseBackupsTable({
   };
 
   return (
-    <div className="overflow-hidden rounded-lg border">
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead>Filename</TableHead>
-            <TableHead className="w-[200px]">Progress</TableHead>
-            <TableHead>Size</TableHead>
-            <TableHead>Duration</TableHead>
-            <TableHead>Created</TableHead>
-            <TableHead className="w-[220px]">Notes / Errors</TableHead>
-            <TableHead className="w-[240px]">Integrity</TableHead>
-            <TableHead>Status</TableHead>
-            <TableHead className="text-right">Actions</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {backups.length === 0 ? (
+    <div className="space-y-3">
+      {backups.length > 0 ? (
+        <ListSearchInput
+          controls={list}
+          placeholder="Search by filename, status or notes…"
+        />
+      ) : null}
+      <div className="overflow-hidden rounded-lg border">
+        <Table>
+          <TableHeader>
             <TableRow>
-              <TableCell
-                colSpan={6}
-                className="text-muted-foreground text-center text-sm"
-              >
-                No backups found. Create your first backup to get started.
-              </TableCell>
+              <TableHead>Filename</TableHead>
+              <TableHead className="w-[200px]">Progress</TableHead>
+              <TableHead>Size</TableHead>
+              <TableHead>Duration</TableHead>
+              <TableHead>Created</TableHead>
+              <TableHead className="w-[220px]">Notes / Errors</TableHead>
+              <TableHead className="w-[240px]">Integrity</TableHead>
+              <TableHead>Status</TableHead>
+              <TableHead className="text-right">Actions</TableHead>
             </TableRow>
-          ) : (
-            backups.map((backup) => (
-              <TableRow key={backup.id}>
-                <TableCell className="font-mono text-sm">
-                  {backup.filename}
-                </TableCell>
-                <TableCell>
-                  <div className="space-y-1">
-                    <Progress
-                      value={Math.min(100, Math.max(0, backup.percentage ?? 0))}
-                    />
-                    <div className="text-muted-foreground flex items-center justify-between text-xs">
-                      <span>{formatStage(backup.stage)}</span>
-                      <span>{Math.round(backup.percentage ?? 0)}%</span>
-                    </div>
-                    {backup.currentStep && (
-                      <div
-                        className="text-muted-foreground text-xs"
-                        title={backup.currentStep}
-                      >
-                        {backup.currentStep}
-                      </div>
-                    )}
-                  </div>
-                </TableCell>
-                <TableCell>{formatBytes(backup.fileSize)}</TableCell>
-                <TableCell>{formatDuration(backup.durationSeconds)}</TableCell>
-                <TableCell className="text-sm">
-                  <div>{formatDateTime(backup.createdAt)}</div>
-                </TableCell>
-                <TableCell className="text-sm">
-                  <div
-                    className={cn(
-                      "line-clamp-2 break-all",
-                      backup.errorMessage
-                        ? "text-red-600"
-                        : "text-muted-foreground",
-                    )}
-                    title={backup.errorMessage || backup.notes || undefined}
-                  >
-                    {backup.errorMessage || backup.notes || "—"}
-                  </div>
-                </TableCell>
-                <TableCell className="text-sm">
-                  <div className="flex flex-col gap-1">
-                    <div className="flex items-center gap-2">
-                      <span className="text-muted-foreground text-xs">
-                        SHA-256
-                      </span>
-                      <span
-                        className="font-mono text-xs"
-                        title={backup.checksum || undefined}
-                      >
-                        {truncate(backup.checksum)}
-                      </span>
-                    </div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Badge variant="outline" className="text-xs">
-                        DB: {backup.dbSchemaVersion ?? "unknown"}
-                      </Badge>
-                      <Badge variant="outline" className="text-xs">
-                        Code: {backup.codeSchemaVersion ?? "unknown"}
-                      </Badge>
-                      {backup.schemaDrift ? (
-                        <Badge variant="destructive" className="text-xs">
-                          Drift detected
-                        </Badge>
-                      ) : (
-                        <Badge variant="secondary" className="text-xs">
-                          In sync
-                        </Badge>
-                      )}
-                    </div>
-                    {backup.verificationStatus && (
-                      <div className="text-muted-foreground text-xs">
-                        Verify: {backup.verificationStatus}
-                        {backup.verificationError
-                          ? ` (${backup.verificationError})`
-                          : ""}
-                      </div>
-                    )}
-                  </div>
-                </TableCell>
-                <TableCell>
-                  <BackupStatusBadge status={backup.status} />
-                </TableCell>
-                <TableCell className="text-right">
-                  <BackupActionsMenu
-                    backup={backup}
-                    onDownload={onDownload}
-                    onRestore={onRestore}
-                    onDelete={onDelete}
-                    disableMutations={disableMutations}
-                  />
+          </TableHeader>
+          <TableBody>
+            {backups.length === 0 ? (
+              <TableRow>
+                <TableCell
+                  colSpan={9}
+                  className="text-muted-foreground text-center text-sm"
+                >
+                  No backups found. Create your first backup to get started.
                 </TableCell>
               </TableRow>
-            ))
-          )}
-        </TableBody>
-      </Table>
+            ) : list.matchCount === 0 ? (
+              <TableRow>
+                <TableCell
+                  colSpan={9}
+                  className="text-muted-foreground text-center text-sm"
+                >
+                  No matches.
+                </TableCell>
+              </TableRow>
+            ) : (
+              list.pageRows.map((backup) => (
+                <TableRow key={backup.id}>
+                  <TableCell className="font-mono text-sm">
+                    {backup.filename}
+                  </TableCell>
+                  <TableCell>
+                    <div className="space-y-1">
+                      <Progress
+                        value={Math.min(
+                          100,
+                          Math.max(0, backup.percentage ?? 0),
+                        )}
+                      />
+                      <div className="text-muted-foreground flex items-center justify-between text-xs">
+                        <span>{formatStage(backup.stage)}</span>
+                        <span>{Math.round(backup.percentage ?? 0)}%</span>
+                      </div>
+                      {backup.currentStep && (
+                        <div
+                          className="text-muted-foreground text-xs"
+                          title={backup.currentStep}
+                        >
+                          {backup.currentStep}
+                        </div>
+                      )}
+                    </div>
+                  </TableCell>
+                  <TableCell>{formatBytes(backup.fileSize)}</TableCell>
+                  <TableCell>
+                    {formatDuration(backup.durationSeconds)}
+                  </TableCell>
+                  <TableCell className="text-sm">
+                    <div>{formatDateTime(backup.createdAt)}</div>
+                  </TableCell>
+                  <TableCell className="text-sm">
+                    <div
+                      className={cn(
+                        "line-clamp-2 break-all",
+                        backup.errorMessage
+                          ? "text-red-600"
+                          : "text-muted-foreground",
+                      )}
+                      title={backup.errorMessage || backup.notes || undefined}
+                    >
+                      {backup.errorMessage || backup.notes || "—"}
+                    </div>
+                  </TableCell>
+                  <TableCell className="text-sm">
+                    <div className="flex flex-col gap-1">
+                      <div className="flex items-center gap-2">
+                        <span className="text-muted-foreground text-xs">
+                          SHA-256
+                        </span>
+                        <span
+                          className="font-mono text-xs"
+                          title={backup.checksum || undefined}
+                        >
+                          {truncate(backup.checksum)}
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Badge variant="outline" className="text-xs">
+                          DB: {backup.dbSchemaVersion ?? "unknown"}
+                        </Badge>
+                        <Badge variant="outline" className="text-xs">
+                          Code: {backup.codeSchemaVersion ?? "unknown"}
+                        </Badge>
+                        {backup.schemaDrift ? (
+                          <Badge variant="destructive" className="text-xs">
+                            Drift detected
+                          </Badge>
+                        ) : (
+                          <Badge variant="secondary" className="text-xs">
+                            In sync
+                          </Badge>
+                        )}
+                      </div>
+                      {backup.verificationStatus && (
+                        <div className="text-muted-foreground text-xs">
+                          Verify: {backup.verificationStatus}
+                          {backup.verificationError
+                            ? ` (${backup.verificationError})`
+                            : ""}
+                        </div>
+                      )}
+                    </div>
+                  </TableCell>
+                  <TableCell>
+                    <BackupStatusBadge status={backup.status} />
+                  </TableCell>
+                  <TableCell className="text-right">
+                    <BackupActionsMenu
+                      backup={backup}
+                      onDownload={onDownload}
+                      onRestore={onRestore}
+                      onDelete={onDelete}
+                      disableMutations={disableMutations}
+                    />
+                  </TableCell>
+                </TableRow>
+              ))
+            )}
+          </TableBody>
+        </Table>
+      </div>
+      <ListFooter controls={list} />
     </div>
   );
 }
