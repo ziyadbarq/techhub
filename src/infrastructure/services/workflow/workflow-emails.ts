@@ -80,15 +80,25 @@ export function isWorkflowEmailKey(key: unknown): key is WorkflowEmailKey {
   return typeof key === "string" && key in WORKFLOW_EMAILS;
 }
 
-/** The app's public address, for links in emails (no trailing slash). */
+const APP_URL_KEYS = [
+  "NEXT_PUBLIC_APP_URL",
+  "BETTER_AUTH_URL",
+  "PUBLIC_APP_URL",
+  "NEXTAUTH_URL",
+] as const;
+
+/**
+ * The app's public address, for links in emails (no trailing slash).
+ *
+ * Read from the running server's environment. Written out as
+ * `process.env.NEXT_PUBLIC_APP_URL`, Next.js replaces it with its value at
+ * build time — and the image is built with the dev address — so every
+ * environment's emails linked to dev.
+ */
 export function appBaseUrl(): string {
-  const url =
-    process.env.NEXT_PUBLIC_APP_URL ||
-    process.env.BETTER_AUTH_URL ||
-    process.env.PUBLIC_APP_URL ||
-    process.env.NEXTAUTH_URL ||
-    "";
-  return url.replace(/\/+$/, "");
+  const env: Record<string, string | undefined> = process.env;
+  const url = APP_URL_KEYS.map((key) => env[key]).find((value) => !!value);
+  return (url ?? "").replace(/\/+$/, "");
 }
 
 export function requestUrl(requestId: string, baseUrl = appBaseUrl()): string {
