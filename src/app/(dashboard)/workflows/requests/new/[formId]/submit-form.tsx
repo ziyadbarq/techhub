@@ -85,20 +85,9 @@ export function SubmitRequestForm({
   const answered = requiredShown.filter((f) => !isEmpty(values[f.key]));
   const remaining = requiredShown.filter((f) => isEmpty(values[f.key]));
 
-  function validate(): string[] {
-    // A field hidden by its condition (e.g. "GCP project" when the service
-    // isn't GCP) is not required.
-    const requiredFields = schema.fields.filter(
-      (f) =>
-        f.required &&
-        f.type !== "SECTION_HEADER" &&
-        f.type !== "COMPUTED" &&
-        isShown(f.key),
-    );
-    return requiredFields
-      .filter((f) => isEmpty(values[f.key]))
-      .map((f) => f.key);
-  }
+  // The button stays off until every required answer shown is given, so
+  // nobody has to press it to find out what is missing.
+  const canSubmit = remaining.length === 0;
 
   /** Drop answers to fields that are hidden by their condition right now. */
   function submittedValues(): Record<string, unknown> {
@@ -114,15 +103,9 @@ export function SubmitRequestForm({
 
   async function handleSubmit() {
     setError(null);
-    const empty = validate();
-    if (empty.length > 0) {
-      setMissing(empty);
-      const labels = schema.fields
-        .filter((f) => empty.includes(f.key))
-        .map((f) => f.label);
-      setError(
-        `Please fill the required field${labels.length === 1 ? "" : "s"}: ${labels.join(", ")}`,
-      );
+    if (!canSubmit) {
+      // Not reachable from the button (it is off); kept for Enter and the like.
+      setMissing(remaining.map((f) => f.key));
       return;
     }
     setMissing([]);
@@ -155,10 +138,19 @@ export function SubmitRequestForm({
     </p>
   ) : null;
   const submitButton = (
-    <Button onClick={handleSubmit} disabled={submitting} variant="primary">
+    <Button
+      onClick={handleSubmit}
+      disabled={submitting || !canSubmit}
+      variant="primary"
+      title={canSubmit ? undefined : "Answer the required questions to submit"}
+    >
       {submitting ? "Submitting…" : "Submit request"}
     </Button>
   );
+  const goTo = (key: string) =>
+    document
+      .getElementById(`field-${key}`)
+      ?.scrollIntoView({ behavior: "smooth", block: "center" });
 
   return (
     <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start lg:gap-8">
@@ -187,9 +179,26 @@ export function SubmitRequestForm({
           }
         />
         {/* Narrow screens: submit at the end of the form. */}
-        <div className="mt-6 space-y-4 lg:hidden">
+        <div className="mt-6 space-y-3 lg:hidden">
           {errorBox}
           {submitButton}
+          {canSubmit ? null : (
+            <p className="text-caption text-[var(--color-stone)]">
+              To submit, answer:{" "}
+              {remaining.map((f, i) => (
+                <span key={f.key}>
+                  {i > 0 ? ", " : null}
+                  <button
+                    type="button"
+                    onClick={() => goTo(f.key)}
+                    className="text-[var(--color-charcoal)] underline underline-offset-2"
+                  >
+                    {f.label}
+                  </button>
+                </span>
+              ))}
+            </p>
+          )}
         </div>
       </Card>
 
@@ -223,14 +232,7 @@ export function SubmitRequestForm({
                   <li key={f.key}>
                     <button
                       type="button"
-                      onClick={() =>
-                        document
-                          .getElementById(`field-${f.key}`)
-                          ?.scrollIntoView({
-                            behavior: "smooth",
-                            block: "center",
-                          })
-                      }
+                      onClick={() => goTo(f.key)}
                       className="text-caption w-full truncate rounded px-1.5 py-1 text-left text-[var(--color-charcoal)] hover:bg-[var(--color-surface-soft)] hover:text-[var(--color-ink)]"
                     >
                       {f.label}
