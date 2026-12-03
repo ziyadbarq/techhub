@@ -192,11 +192,18 @@ livenessProbe:
 
 readinessProbe:
   httpGet:
-    path: /api/health
+    path: /api/health?mode=ready
     port: 3000
   initialDelaySeconds: 10
   periodSeconds: 5
+  timeoutSeconds: 20
 ```
+
+Update the live readiness probe in the external GitOps Helm values; changing
+this example alone does not change deployed workloads. Keep liveness on
+`/api/health`. Readiness checks core services and configured bucket access;
+see [File Storage](../infrastructure/FILE_STORAGE.md#health-checks) for its
+60-second per-process cache and GCS permissions.
 
 **2. Development (GCP)** - `manifests/techhub/values-gcpdev.yaml`:
 

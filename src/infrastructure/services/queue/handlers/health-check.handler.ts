@@ -12,15 +12,17 @@ import { DI_TOKENS } from "@/di/types";
 import type { PrismaClient } from "@/generated/prisma/server";
 import type { IJobQueueService } from "@/core/services/job-queue.service.interface";
 import type { ILoggerService } from "@/core/services";
+import type { IStorageHealthService } from "@/core/services/storage-health.service.interface";
 
 interface HealthCheckResult {
   database?: boolean;
   redis?: boolean;
+  storage?: boolean;
   allHealthy: boolean;
   checkedAt: string;
 }
 
-const SUPPORTED_CHECKS = ["database", "redis"] as const;
+const SUPPORTED_CHECKS = ["database", "redis", "storage"] as const;
 type SupportedCheck = (typeof SUPPORTED_CHECKS)[number];
 
 /**
@@ -36,7 +38,16 @@ type SupportedCheck = (typeof SUPPORTED_CHECKS)[number];
 export async function handleHealthCheck(
   job: Job<HealthCheckJobData>,
 ): Promise<HealthCheckResult> {
-  const { checks, notifyOnFailure } = job.data;
+  const { notifyOnFailure } = job.data;
+  // BullMQ may retain the payload of an already-scheduled repeatable job.
+  const checks =
+    job.opts?.repeat?.pattern === "*/5 * * * *" &&
+    job.opts.repeat.tz === "UTC" &&
+    job.data.checks.length === 2 &&
+    job.data.checks.includes("database") &&
+    job.data.checks.includes("redis")
+      ? [...job.data.checks, "storage" as const]
+      : job.data.checks;
 
   const container = getContainer();
   const logger = container.get<ILoggerService>(DI_TOKENS.ILoggerService);
@@ -117,6 +128,35 @@ export async function handleHealthCheck(
     }
 
     await job.updateProgress(90);
+
+    if (checks.includes("storage")) {
+      try {
+        const storage = container.get<IStorageHealthService>(
+          DI_TOKENS.IStorageHealthService,
+        );
+        const health = await storage.check();
+        result.storage = health.healthy;
+        if (!health.healthy) {
+          result.allHealthy = false;
+          logger.error(
+            "Storage health check failed",
+            new Error(health.message),
+            {
+              jobId: job.id,
+              backend: health.backend,
+            },
+          );
+        }
+      } catch (error) {
+        result.storage = false;
+        result.allHealthy = false;
+        logger.error(
+          "Storage health check failed",
+          error instanceof Error ? error : new Error(String(error)),
+          { jobId: job.id },
+        );
+      }
+    }
 
     // Log final result
     if (result.allHealthy) {

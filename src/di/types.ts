@@ -144,6 +144,7 @@ export const DI_TOKENS = {
    * Provides file system operations for debug artifacts and other files
    */
   IFileStorageService: Symbol.for("IFileStorageService"),
+  IStorageHealthService: Symbol.for("IStorageHealthService"),
 
   /**
    * Token for IImageOptimizationService

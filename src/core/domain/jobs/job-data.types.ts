@@ -117,7 +117,7 @@ export interface DataExportJobData extends BaseJobData {
  * Data for health check job
  */
 export interface HealthCheckJobData extends BaseJobData {
-  checks: ("database" | "redis")[];
+  checks: ("database" | "redis" | "storage")[];
   notifyOnFailure: boolean;
 }
 

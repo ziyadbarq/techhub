@@ -1,9 +1,12 @@
+import type { StorageHealth } from "@/core/services/storage-health.service.interface";
+
 /**
  * Core DTOs for system setup and health checks.
  * Shared between use cases and interface adapters.
  */
 
 export interface SystemHealthCheckDto {
+  storage: StorageHealth;
   database: {
     connected: boolean;
     error?: string;
@@ -75,7 +78,7 @@ export interface SystemHealthCheckDto {
     projectUrl?: string;
   };
   overall: boolean; // ALL services including worker (for monitoring/alerts)
-  coreServicesHealthy: boolean; // Core services only: DB + Redis + Env + Migrations (for deployment gates)
+  coreServicesHealthy: boolean; // Core services: DB, Redis, environment, migrations and storage
   integrationsHealthy: boolean; // Optional integrations only: Graph, Intune, Email
 }
 

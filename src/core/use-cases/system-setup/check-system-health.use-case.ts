@@ -14,6 +14,8 @@ import type { IEmailService } from "@/core/services/email.service.interface";
 import type { SystemHealthCheckDto } from "@/core/dtos/system-setup.dto";
 import { QUEUE_NAMES } from "@/core/domain/jobs/job-names";
 import { LogExecution } from "@/lib/decorators";
+import type { IStorageHealthService } from "@/core/services/storage-health.service.interface";
+import { checkCoreHealth } from "./check-core-health";
 
 type ConfigReadiness = {
   configured: boolean;
@@ -130,6 +132,8 @@ export class CheckSystemHealthUseCase {
     private readonly emailService: IEmailService | null,
     @inject(DI_TOKENS.IConfigService)
     private readonly configService: IConfigService,
+    @inject(DI_TOKENS.IStorageHealthService)
+    private readonly storageHealthService: IStorageHealthService,
   ) {}
 
   private getBuildInfo() {
@@ -165,71 +169,10 @@ export class CheckSystemHealthUseCase {
   async execute(): Promise<SystemHealthCheckDto> {
     this.logger.debug("System health check started");
 
-    // Check database connection
-    let databaseConnected = false;
-    let databaseError: string | undefined;
-    let databaseResponseTime: number | undefined;
-    try {
-      const dbStart = performance.now();
-      databaseConnected =
-        await this.systemSetupRepository.checkDatabaseConnection();
-      databaseResponseTime = Math.round(performance.now() - dbStart);
-    } catch (error) {
-      databaseError =
-        error instanceof Error ? error.message : "Unknown database error";
-    }
-
-    // Check Redis connection
-    let redisConnected = false;
-    let redisError: string | undefined;
-    let redisResponseTime: number | undefined;
-    try {
-      const redisStart = performance.now();
-      redisConnected = await this.systemSetupRepository.checkRedisConnection();
-      redisResponseTime = Math.round(performance.now() - redisStart);
-    } catch (error) {
-      redisError =
-        error instanceof Error ? error.message : "Unknown Redis error";
-    }
-
-    // Check environment variables
-    const requiredEnvVars = [
-      "DATABASE_URL",
-      "REDIS_URL",
-      "BETTER_AUTH_SECRET",
-      "BETTER_AUTH_URL",
-    ];
-    const missingEnvVars: string[] = requiredEnvVars.filter(
-      (varName) => !process.env[varName],
+    const core = await checkCoreHealth(
+      this.systemSetupRepository,
+      this.storageHealthService,
     );
-    const environmentValid = missingEnvVars.length === 0;
-    this.logger.debug("Environment validation completed", {
-      environmentValid,
-      missingEnvVarsCount: missingEnvVars.length,
-    });
-
-    // Check migrations
-    let migrationsApplied = false;
-    let pendingMigrationsCount = 0;
-    let migrationsError: string | undefined;
-    try {
-      migrationsApplied =
-        await this.systemSetupRepository.areMigrationsApplied();
-      pendingMigrationsCount =
-        await this.systemSetupRepository.getPendingMigrationsCount();
-    } catch (error) {
-      const errorMsg =
-        error instanceof Error ? error.message : "Unknown migrations error";
-      // Simplify error message for missing migrations table
-      if (
-        errorMsg.includes("_prisma_migrations") &&
-        errorMsg.includes("does not exist")
-      ) {
-        migrationsError = "Migrations not yet applied. Run: npm run db:migrate";
-      } else {
-        migrationsError = errorMsg;
-      }
-    }
 
     // Check seed status using foundational/config records
     let seedStatus = {
@@ -345,11 +288,7 @@ export class CheckSystemHealthUseCase {
     }
 
     // Core services health (deployment gate - excludes worker)
-    const coreServicesHealthy =
-      databaseConnected &&
-      redisConnected &&
-      environmentValid &&
-      migrationsApplied;
+    const coreServicesHealthy = core.coreServicesHealthy;
 
     // Overall health (includes worker for monitoring/alerts)
     const overall = coreServicesHealthy && maintenanceWorkerActive;
@@ -360,11 +299,11 @@ export class CheckSystemHealthUseCase {
       (!emailConfigured || emailConnected);
 
     this.logger.debug("System health check summary", {
-      databaseConnected,
-      redisConnected,
-      environmentValid,
-      migrationsApplied,
-      pendingMigrationsCount,
+      databaseConnected: core.database.connected,
+      redisConnected: core.redis.connected,
+      environmentValid: core.environment.valid,
+      migrationsApplied: core.migrations.applied,
+      pendingMigrationsCount: core.migrations.pending,
       seedingInitialized,
       seedStatus,
       maintenanceWorkerActive,
@@ -374,30 +313,7 @@ export class CheckSystemHealthUseCase {
     });
 
     return {
-      database: {
-        connected: databaseConnected,
-        error: databaseError,
-        message: databaseConnected ? "Connected" : "Disconnected",
-        responseTimeMs: databaseResponseTime,
-      },
-      redis: {
-        connected: redisConnected,
-        error: redisError,
-        message: redisConnected ? "Connected" : "Disconnected",
-        responseTimeMs: redisResponseTime,
-      },
-      environment: {
-        valid: environmentValid,
-        missing: missingEnvVars,
-      },
-      migrations: {
-        applied: migrationsApplied,
-        pending: pendingMigrationsCount,
-        error: migrationsError,
-        message: migrationsApplied
-          ? "All migrations applied"
-          : `${pendingMigrationsCount} pending migrations`,
-      },
+      ...core,
       seeding: {
         initialized: seedingInitialized,
         organizationUnits: seedStatus.organizationUnits,

@@ -25,6 +25,8 @@ import {
   getGcsBucketName,
 } from "@/infrastructure/services/file-storage/gcs-file-storage.service";
 import { ImageOptimizationService } from "@/infrastructure/services/image-optimization.service";
+import type { IStorageHealthService } from "@/core/services/storage-health.service.interface";
+import { StorageHealthService } from "@/infrastructure/services/file-storage/storage-health.service";
 
 /**
  * Binds file storage service dependencies to the container
@@ -44,6 +46,10 @@ import { ImageOptimizationService } from "@/infrastructure/services/image-optimi
  * ```
  */
 export function bindFileStorageDependencies(container: Container): void {
+  container
+    .bind<IStorageHealthService>(DI_TOKENS.IStorageHealthService)
+    .to(StorageHealthService)
+    .inSingletonScope();
   // ==========================================
   // Bind File Storage Service
   // ==========================================

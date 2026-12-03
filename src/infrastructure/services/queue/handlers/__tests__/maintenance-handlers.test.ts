@@ -23,6 +23,8 @@ const mockJobQueueService = {
   isHealthy: vi.fn(),
 };
 
+const mockStorageHealth = { check: vi.fn() };
+
 const mockPrisma = {
   $queryRaw: vi.fn(),
 };
@@ -39,6 +41,7 @@ const mockServices = new Map<symbol, unknown>([
   [DI_TOKENS.IJobQueueService, mockJobQueueService],
   [DI_TOKENS.PrismaClient, mockPrisma],
   [DI_TOKENS.ILoggerService, mockLogger],
+  [DI_TOKENS.IStorageHealthService, mockStorageHealth],
 ]);
 
 vi.mock("@/di/container", () => ({
@@ -58,6 +61,11 @@ describe("maintenance queue handlers", () => {
     mockTaskRepository.findAll.mockResolvedValue([]);
     mockTaskRepository.deleteOldCompleted.mockResolvedValue(0);
     mockJobQueueService.isHealthy.mockResolvedValue(true);
+    mockStorageHealth.check.mockResolvedValue({
+      backend: "gcs",
+      healthy: true,
+      message: "OK",
+    });
     mockPrisma.$queryRaw.mockResolvedValue([{ ok: 1 }]);
     mockMkdir.mockResolvedValue(undefined);
     mockWriteFile.mockResolvedValue(undefined);
@@ -100,6 +108,27 @@ describe("maintenance queue handlers", () => {
     });
     expect(result).not.toHaveProperty("redis");
     expect(mockJobQueueService.isHealthy).not.toHaveBeenCalled();
+    expect(mockStorageHealth.check).not.toHaveBeenCalled();
+  });
+
+  it("reports requested storage failures in the scheduled health result", async () => {
+    mockStorageHealth.check.mockResolvedValue({
+      backend: "gcs",
+      healthy: false,
+      message: "Failed",
+    });
+    const job = {
+      id: "job-storage",
+      data: {
+        checks: ["storage"],
+        notifyOnFailure: true,
+      } satisfies HealthCheckJobData,
+      updateProgress: vi.fn(),
+    };
+    const result = await handleHealthCheck(job as never);
+    expect(result).toMatchObject({ storage: false, allHealthy: false });
+    expect(result).not.toHaveProperty("database");
+    expect(mockLogger.error).toHaveBeenCalled();
   });
 
   it("throws for unsupported health check types", async () => {
@@ -113,10 +142,28 @@ describe("maintenance queue handlers", () => {
     };
 
     await expect(handleHealthCheck(job as never)).rejects.toThrow(
-      "Unsupported health check types: api. Supported: database, redis",
+      "Unsupported health check types: api. Supported: database, redis, storage",
     );
 
     expect(job.updateProgress).not.toHaveBeenCalled();
+  });
+
+  it("adds storage for the existing default repeatable health job", async () => {
+    const job = {
+      id: "legacy-scheduled-health",
+      data: {
+        checks: ["database", "redis"],
+        notifyOnFailure: true,
+      } satisfies HealthCheckJobData,
+      opts: { repeat: { pattern: "*/5 * * * *", tz: "UTC" } },
+      updateProgress: vi.fn(),
+    };
+    const result = await handleHealthCheck(job as never);
+    expect(result).toMatchObject({
+      database: true,
+      redis: true,
+      storage: true,
+    });
   });
 
   it("throws for unsupported database cleanup tables", async () => {

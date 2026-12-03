@@ -289,9 +289,9 @@ export async function setupScheduledJobs(
   // Health Check - Every 5 minutes
   // ==========================================
 
-  // Verify database and Redis connectivity proactively
+  // Verify critical infrastructure proactively
   const healthCheckJobData: HealthCheckJobData = {
-    checks: ["database", "redis"],
+    checks: ["database", "redis", "storage"],
     notifyOnFailure: true,
     createdAt: Date.now(),
   };

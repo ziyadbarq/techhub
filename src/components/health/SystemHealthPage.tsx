@@ -214,7 +214,7 @@ export function SystemHealthPage() {
           return;
         }
 
-        if (!response.ok || !payload.success || !payload.data) {
+        if (!payload.success || !payload.data) {
           setHealth({
             status: payload.status ?? "error",
             checkedAt: payload.checkedAt,
@@ -596,6 +596,22 @@ export function SystemHealthPage() {
                   }
                 />
                 <StatusRow
+                  label="File Storage"
+                  status={
+                    data
+                      ? data.storage.healthy
+                        ? "healthy"
+                        : "unhealthy"
+                      : "checking"
+                  }
+                  message={data?.storage.message}
+                  metric={
+                    data?.storage.responseTimeMs !== undefined
+                      ? `${data.storage.backend.toUpperCase()} · ${data.storage.responseTimeMs} ms`
+                      : data?.storage.backend.toUpperCase()
+                  }
+                />
+                <StatusRow
                   label="Database Migrations"
                   status={
                     data
@@ -823,9 +839,9 @@ export function SystemHealthPage() {
               <CardContent className="space-y-2 text-sm leading-6">
                 <p className="text-muted-foreground">
                   `/api/system-health` powers this dashboard, while
-                  `/api/health` remains the lightweight probe endpoint for
-                  liveness/readiness and monitoring. It returns `200` when core
-                  services are healthy and `503` when they are not.
+                  `/api/health` remains the lightweight liveness endpoint;
+                  `/api/health?mode=ready` checks readiness. It returns `200`
+                  when core services are healthy and `503` when they are not.
                 </p>
                 <p className="text-muted-foreground">
                   This `/health` page is the human-readable view layered on top

@@ -3,6 +3,14 @@ import type { ILoggerService } from "@/core/services/logger.service.interface";
 import type { IConfigService } from "@/core/services/config.service.interface";
 import { CheckSystemHealthUseCase } from "../check-system-health.use-case";
 
+const storageHealth = {
+  check: vi.fn().mockResolvedValue({
+    backend: "local",
+    healthy: true,
+    message: "Local storage selected",
+  }),
+};
+
 function createMockLogger(): ILoggerService {
   const logger = {
     debug: vi.fn(),
@@ -75,6 +83,40 @@ describe("CheckSystemHealthUseCase", () => {
     };
   });
 
+  it("makes core and overall health fail when configured storage fails", async () => {
+    for (const name of [
+      "DATABASE_URL",
+      "REDIS_URL",
+      "BETTER_AUTH_SECRET",
+      "BETTER_AUTH_URL",
+    ]) {
+      vi.stubEnv(name, "configured");
+    }
+    const useCase = new CheckSystemHealthUseCase(
+      systemSetupRepository as never,
+      jobQueueService as never,
+      createMockLogger(),
+      null,
+      null,
+      createMockConfigService({}),
+      {
+        check: vi.fn().mockResolvedValue({
+          backend: "gcs",
+          healthy: false,
+          message: "Failed",
+        }),
+      },
+    );
+    try {
+      const result = await useCase.execute();
+      expect(result.storage).toMatchObject({ backend: "gcs", healthy: false });
+      expect(result.coreServicesHealthy).toBe(false);
+      expect(result.overall).toBe(false);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it("treats configured Microsoft SSO as healthy without a dedicated probe", async () => {
     const useCase = new CheckSystemHealthUseCase(
       systemSetupRepository as never,
@@ -86,6 +128,7 @@ describe("CheckSystemHealthUseCase", () => {
         MICROSOFT_CLIENT_ID: "client-id",
         MICROSOFT_CLIENT_SECRET: "client-secret",
       }),
+      storageHealth,
     );
 
     const result = await useCase.execute();
@@ -108,6 +151,7 @@ describe("CheckSystemHealthUseCase", () => {
         AZURE_CLIENT_ID: "client-id",
         AZURE_CLIENT_SECRET: "client-secret",
       }),
+      storageHealth,
     );
 
     const result = await useCase.execute();
@@ -141,6 +185,7 @@ describe("CheckSystemHealthUseCase", () => {
         AZURE_CLIENT_ID: "client-id",
         AZURE_CLIENT_SECRET: "client-secret",
       }),
+      storageHealth,
     );
 
     const result = await useCase.execute();
@@ -167,6 +212,7 @@ describe("CheckSystemHealthUseCase", () => {
         AZURE_CLIENT_ID: "client-id",
         AZURE_CLIENT_SECRET: "client-secret",
       }),
+      storageHealth,
     );
 
     const result = await useCase.execute();
@@ -200,6 +246,7 @@ describe("CheckSystemHealthUseCase", () => {
         AZURE_CLIENT_ID: "client-id",
         AZURE_CLIENT_SECRET: "client-secret",
       }),
+      storageHealth,
     );
 
     const result = await useCase.execute();
@@ -229,6 +276,7 @@ describe("CheckSystemHealthUseCase", () => {
         AZURE_EMAIL_CLIENT_SECRET: "your-email-client-secret",
         AZURE_EMAIL_FROM: "noreply@yourdomain.com",
       }),
+      storageHealth,
     );
 
     const result = await useCase.execute();

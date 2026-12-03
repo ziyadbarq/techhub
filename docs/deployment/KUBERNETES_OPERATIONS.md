@@ -448,7 +448,13 @@ kubectl describe ingress techhub -n istio-dev
 kubectl run -it --rm debug --image=alpine --restart=Never -n istio-dev -- sh
 # Inside debug pod:
 wget -O- http://techhub:3000/api/health
+wget -O- 'http://techhub:3000/api/health?mode=ready'
 ```
+
+Use `/api/health` for liveness and `/api/health?mode=ready` for readiness.
+Configure the latter in the external GitOps Helm values, with a timeout that
+allows the first storage check to complete (for example 20 seconds). The
+bucket result is cached per process; see [File Storage](../infrastructure/FILE_STORAGE.md#health-checks).
 
 ### Performance Issues
 

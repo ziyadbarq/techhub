@@ -34,7 +34,7 @@ export function getGcsBucketName(): string | undefined {
  * prod "techhub-it-asset-attachments", and a silent fallback would put one
  * environment's signed forms in the other's folder.
  */
-function getPrefix(): string {
+export function getGcsAttachmentsPrefix(): string {
   const raw = (process.env.GCS_ATTACHMENTS_PREFIX ?? "").replace(
     /^\/+|\/+$/g,
     "",
@@ -73,7 +73,7 @@ export class GcsFileStorageService implements IFileStorageService {
    * tries to climb out of it with "..".
    */
   private resolveObjectKey(storagePath: string): string {
-    const prefix = getPrefix();
+    const prefix = getGcsAttachmentsPrefix();
     const normalised = path.posix
       .normalize(storagePath.replace(/^\/+/, ""))
       .replace(/^(\.\.(\/|$))+/, "");
