@@ -39,6 +39,8 @@ import {
   type ColumnFiltersState,
   type VisibilityState,
   type PaginationState,
+  type FilterFn,
+  type Row,
 } from "@tanstack/react-table";
 import {
   ChevronDown,
@@ -70,6 +72,11 @@ import {
 } from "@/components/ui/table";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
+import {
+  matchesSearch,
+  rowSearchText,
+  searchTerms,
+} from "@/components/ui/data-table-search";
 
 // Pagination constants following SOLID principles
 export const VALID_PAGE_SIZES = [10, 50, 100, 500] as const;
@@ -89,12 +96,15 @@ export interface DataTableProps<TData, TValue> {
     onPaginationChange?: (pagination: PaginationState) => void;
     manualPagination?: boolean;
   };
-  // Search/Filter
+  // Search: one box that finds a row by anything it shows (every column
+  // and the record's own text). On by default for tables that hold all
+  // their rows; off for server-paginated ones (they only hold one page).
+  // Pass false when the page has its own search.
   searchable?: boolean;
   searchPlaceholder?: string;
+  /** @deprecated The search covers every column; kept for old callers. */
   searchKey?: string;
-  // Global filter: when true, the search box filters across all columns
-  // instead of a single searchKey column.
+  /** @deprecated The search always covers every column. */
   globalFilter?: boolean;
   // Selection
   selectable?: boolean;
@@ -136,10 +146,8 @@ export function DataTable<TData, TValue>({
   columns,
   data,
   pagination,
-  searchable = false,
+  searchable,
   searchPlaceholder = "Search...",
-  searchKey,
-  globalFilter = false,
   selectable = false,
   onSelectionChange,
   showColumnToggle = true,
@@ -181,6 +189,45 @@ export function DataTable<TData, TValue>({
         pageSize: pagination?.pageSize ?? DEFAULT_PAGE_SIZE,
       },
     );
+
+  // The server holds the rows and sends one page at a time.
+  const isManual =
+    pagination?.manualPagination ?? !!pagination?.onPaginationChange;
+  // The page is the parent's only when it says which page and listens for
+  // changes. Given just a page size, the table pages through on its own
+  // (it used to stay on the first page).
+  const parentPagination: PaginationState | undefined =
+    controlledState?.pagination ??
+    (pagination?.pageIndex !== undefined &&
+    (pagination.onPaginationChange || pagination.onPageChange)
+      ? {
+          pageIndex: pagination.pageIndex,
+          pageSize: pagination.pageSize ?? DEFAULT_PAGE_SIZE,
+        }
+      : undefined);
+  const paginationState = parentPagination ?? internalPagination;
+  // A parent that only hears the page index can't change the page size.
+  const canChangePageSize =
+    !parentPagination ||
+    !!onPaginationChangeProp ||
+    !!pagination?.onPaginationChange;
+  const showSearch = searchable ?? (!isManual && !toolbarSlot);
+
+  // Each row's searchable text, worked out once per row.
+  const searchTextCache = React.useRef(new WeakMap<Row<TData>, string>());
+  const searchRows: FilterFn<TData> = (row, _columnId, terms: string[]) => {
+    let text = searchTextCache.current.get(row);
+    if (text === undefined) {
+      text = rowSearchText(
+        row.original,
+        row.getAllCells().map((cell) => cell.getValue()),
+      );
+      searchTextCache.current.set(row, text);
+    }
+    return matchesSearch(text, terms);
+  };
+  searchRows.resolveFilterValue = (value) => searchTerms(value);
+  searchRows.autoRemove = (terms?: string[]) => !terms || terms.length === 0;
 
   // Track horizontal scroll availability for mobile indicator
   const tableContainerRef = React.useRef<HTMLDivElement>(null);
@@ -248,48 +295,35 @@ export function DataTable<TData, TValue>({
       }
     },
     onPaginationChange: (updaterOrValue) => {
-      const current =
-        controlledState?.pagination ??
-        (pagination
-          ? {
-              pageIndex: pagination.pageIndex ?? 0,
-              pageSize: pagination.pageSize ?? DEFAULT_PAGE_SIZE,
-            }
-          : internalPagination);
       const next =
         typeof updaterOrValue === "function"
-          ? updaterOrValue(current)
+          ? updaterOrValue(paginationState)
           : updaterOrValue;
 
+      if (!parentPagination) setInternalPagination(next);
       if (onPaginationChangeProp) {
         onPaginationChangeProp(next);
       } else if (pagination?.onPaginationChange) {
         pagination.onPaginationChange(next);
-      } else if (pagination?.onPageChange) {
+      } else if (
+        pagination?.onPageChange &&
+        next.pageIndex !== paginationState.pageIndex
+      ) {
         pagination.onPageChange(next.pageIndex);
-        setInternalPagination(next);
-      } else {
-        setInternalPagination(next);
       }
     },
     onGlobalFilterChange: setGlobalFilterValue,
+    globalFilterFn: searchRows,
+    getColumnCanGlobalFilter: () => true,
     state: {
       sorting: controlledState?.sorting ?? sorting,
       columnFilters: controlledState?.columnFilters ?? columnFilters,
       columnVisibility: controlledState?.columnVisibility ?? columnVisibility,
       rowSelection: controlledState?.rowSelection ?? rowSelection,
-      globalFilter: globalFilter ? globalFilterValue : undefined,
-      pagination:
-        controlledState?.pagination ??
-        (pagination
-          ? {
-              pageIndex: pagination.pageIndex ?? 0,
-              pageSize: pagination.pageSize ?? DEFAULT_PAGE_SIZE,
-            }
-          : internalPagination),
+      globalFilter: showSearch ? globalFilterValue : undefined,
+      pagination: paginationState,
     },
-    manualPagination:
-      pagination?.manualPagination ?? !!pagination?.onPaginationChange,
+    manualPagination: isManual,
     pageCount:
       pagination?.pageCount ??
       (pagination?.total
@@ -300,6 +334,28 @@ export function DataTable<TData, TValue>({
   });
 
   const showSkeleton = loading && data.length === 0;
+
+  // "Showing 11–20 of 44": the server's total when it pages, else the rows
+  // left after the search. Never "11 to 10" or "Page 1 of 0".
+  const { pageIndex, pageSize } = table.getState().pagination;
+  const pageCount = Math.max(1, table.getPageCount());
+  const totalRows = isManual
+    ? pagination?.total
+    : table.getFilteredRowModel().rows.length;
+  const searching = showSearch && searchTerms(globalFilterValue).length > 0;
+  const resultsLabel =
+    totalRows === undefined
+      ? `${table.getRowModel().rows.length} on this page`
+      : totalRows === 0
+        ? searching
+          ? "No matches"
+          : "No results"
+        : `Showing ${pageIndex * pageSize + 1}–${Math.min(
+            (pageIndex + 1) * pageSize,
+            totalRows,
+          )} of ${totalRows}${
+            searching && !isManual ? ` (filtered from ${data.length})` : ""
+          }`;
 
   // Notify parent of selection changes
   React.useEffect(() => {
@@ -314,33 +370,20 @@ export function DataTable<TData, TValue>({
   return (
     <div className={cn("space-y-4", className)}>
       {/* Toolbar */}
-      {(searchable || showColumnToggle || toolbarActions || toolbarSlot) && (
+      {(showSearch || showColumnToggle || toolbarActions || toolbarSlot) && (
         <div className="flex items-center justify-between gap-2">
           {/* Custom toolbar slot takes priority if provided */}
           {toolbarSlot ? (
             toolbarSlot
           ) : (
             <div className="flex flex-1 items-center gap-2">
-              {searchable && globalFilter && (
+              {showSearch && (
                 <Input
+                  type="search"
                   placeholder={searchPlaceholder}
+                  aria-label={searchPlaceholder}
                   value={globalFilterValue}
                   onChange={(event) => setGlobalFilterValue(event.target.value)}
-                  className="max-w-sm"
-                />
-              )}
-              {searchable && !globalFilter && searchKey && (
-                <Input
-                  placeholder={searchPlaceholder}
-                  value={
-                    (table.getColumn(searchKey)?.getFilterValue() as string) ??
-                    ""
-                  }
-                  onChange={(event) =>
-                    table
-                      .getColumn(searchKey)
-                      ?.setFilterValue(event.target.value)
-                  }
                   className="max-w-sm"
                 />
               )}
@@ -489,23 +532,16 @@ export function DataTable<TData, TValue>({
               {table.getFilteredRowModel().rows.length} row(s) selected.
             </span>
           ) : (
-            <span>
-              Showing{" "}
-              {table.getState().pagination.pageIndex *
-                table.getState().pagination.pageSize +
-                1}{" "}
-              to{" "}
-              {Math.min(
-                (table.getState().pagination.pageIndex + 1) *
-                  table.getState().pagination.pageSize,
-                table.getFilteredRowModel().rows.length,
-              )}{" "}
-              of {table.getFilteredRowModel().rows.length} results
-            </span>
+            <span>{resultsLabel}</span>
           )}
         </div>
         <div className="flex items-center space-x-6 lg:space-x-8">
-          <div className="flex items-center space-x-2">
+          <div
+            className={cn(
+              "flex items-center space-x-2",
+              !canChangePageSize && "hidden",
+            )}
+          >
             <p className="text-sm font-medium">Rows per page</p>
             <select
               value={table.getState().pagination.pageSize}
@@ -522,8 +558,7 @@ export function DataTable<TData, TValue>({
             </select>
           </div>
           <div className="flex w-[100px] items-center justify-center text-sm font-medium">
-            Page {table.getState().pagination.pageIndex + 1} of{" "}
-            {table.getPageCount()}
+            Page {pageIndex + 1} of {pageCount}
           </div>
           <div className="flex items-center space-x-2">
             <Button
