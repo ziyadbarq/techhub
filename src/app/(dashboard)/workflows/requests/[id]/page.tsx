@@ -577,6 +577,10 @@ export default async function RequestDetailPage({
                   activeStepInstanceId={activeStep?.id ?? null}
                   isTerminal={isTerminal}
                   orgUsers={orgUsers}
+                  activeStepName={activeName}
+                  currentAssigneeIds={
+                    activeStep?.snapshots.map((s) => s.user.id) ?? []
+                  }
                 />
               </div>
             </Card>
