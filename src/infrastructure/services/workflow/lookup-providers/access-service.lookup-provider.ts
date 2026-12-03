@@ -19,9 +19,18 @@ const APPROVER_NAMES = {
   },
 };
 
+/** Every access service, with room to grow; a bound, not a page size. */
+export const ACCESS_SERVICES_MAX = 1000;
+
 @injectable()
 export class AccessServiceLookupProvider implements ILookupProvider {
   readonly key = "ACCESS_SERVICES";
+
+  /**
+   * The services are a list administrators keep, which people scroll as
+   * well as search: the picker shows all of them, not the first few.
+   */
+  readonly maxResults = ACCESS_SERVICES_MAX;
 
   constructor(
     @inject(DI_TOKENS.PrismaClient)
@@ -46,7 +55,7 @@ export class AccessServiceLookupProvider implements ILookupProvider {
           { slug: { contains: query, mode: "insensitive" } },
         ],
       },
-      take: Math.min(limit, 50),
+      take: Math.min(limit, this.maxResults),
       orderBy: { name: "asc" },
       include: APPROVER_NAMES,
     });

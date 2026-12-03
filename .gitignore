@@ -77,3 +77,4 @@ yarn.lock
 
 # DevOps deployment values and environment-specific configuration
 /devops/
+/flowbit/

@@ -406,7 +406,9 @@ export function DatabaseBackupsPanel() {
             </div>
           )}
 
-          {isLoading ? (
+          {/* Only before the first load: a refresh (every few seconds while a
+              backup runs) keeps the table, its search and its page. */}
+          {isLoading && backups.length === 0 ? (
             <div className="text-muted-foreground flex items-center justify-center gap-2 rounded-lg border p-6 text-sm">
               <Loader2 className="h-4 w-4 animate-spin" />
               Loading backups...

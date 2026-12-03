@@ -1,6 +1,12 @@
 "use client";
 
 import { useState, useTransition, useEffect } from "react";
+
+import {
+  ListFooter,
+  ListSearchInput,
+  useListControls,
+} from "@/components/ui/list-controls";
 import { toast } from "sonner";
 import type { AccessServiceData } from "@/core/repositories/workflow/access-service.repository.interface";
 import type { AccessServiceRole } from "@/generated/prisma";
@@ -47,6 +53,16 @@ function Badge({ active }: { active: boolean }) {
   );
 }
 
+/** A service is found by its name, slug, or the people on it. */
+function serviceSearchText(svc: AccessServiceData) {
+  return [
+    svc.name,
+    svc.slug,
+    svc.isActive ? "active" : "inactive",
+    (svc.assignees ?? []).map((a) => [a.userName, a.userEmail]),
+  ];
+}
+
 /** People who already have an account go by user id; the rest by person id. */
 function toAssignee(user: ActiveUserOption, role: AccessServiceRole) {
   return user.userId
@@ -73,6 +89,7 @@ function slugify(value: string): string {
 export function AccessServicesClient({ initialServices, can }: Props) {
   const [services, setServices] =
     useState<AccessServiceData[]>(initialServices);
+  const list = useListControls(services, { text: serviceSearchText });
   const [editingService, setEditingService] =
     useState<AccessServiceData | null>(null);
   const [showForm, setShowForm] = useState(false);
@@ -430,6 +447,12 @@ export function AccessServicesClient({ initialServices, can }: Props) {
       )}
 
       {/* Service Table */}
+      {services.length > 0 ? (
+        <ListSearchInput
+          controls={list}
+          placeholder="Search services, slugs or people…"
+        />
+      ) : null}
       <div className="overflow-hidden rounded-lg border">
         <table className="w-full text-sm">
           <thead className="bg-muted/50">
@@ -455,7 +478,17 @@ export function AccessServicesClient({ initialServices, can }: Props) {
                 </td>
               </tr>
             )}
-            {services.map((svc) => (
+            {services.length > 0 && list.matchCount === 0 && (
+              <tr>
+                <td
+                  colSpan={6}
+                  className="text-muted-foreground px-4 py-8 text-center"
+                >
+                  No services match “{list.query.trim()}”.
+                </td>
+              </tr>
+            )}
+            {list.pageRows.map((svc) => (
               <tr key={svc.id} className="hover:bg-muted/20">
                 <td className="px-4 py-3 font-medium">{svc.name}</td>
                 <td className="text-muted-foreground px-4 py-3 font-mono text-xs">
@@ -514,6 +547,7 @@ export function AccessServicesClient({ initialServices, can }: Props) {
           </tbody>
         </table>
       </div>
+      <ListFooter controls={list} />
 
       {/* Side sheet backdrop */}
       <div

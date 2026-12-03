@@ -37,6 +37,12 @@ export interface ILookupProvider {
   readonly key: string;
 
   /**
+   * Most results one search may return. Defaults to 50; a short list that
+   * people pick from by scrolling (the access services) returns all of it.
+   */
+  readonly maxResults?: number;
+
+  /**
    * Search / autocomplete — called by the client combobox.
    * Must respect eligibility filtering for the given user.
    */

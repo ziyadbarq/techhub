@@ -28,6 +28,7 @@ import {
 
 import { workflowLabel } from "@/components/workflows/status-label";
 
+import { RequestSearchInput } from "./request-search-input";
 import { SavedFiltersBar } from "./saved-filters-bar";
 
 export const dynamic = "force-dynamic";
@@ -98,6 +99,7 @@ export default async function RequestsListPage({
     status?: string;
     formId?: string;
     q?: string;
+    page?: string;
   }>;
 }) {
   await requireFeature(FEATURE_FLAGS.WORKFLOW_ENGINE);
@@ -125,6 +127,7 @@ export default async function RequestsListPage({
   const filter = resolveQuickFilter(sp.status);
   const formIdFilter = sp.formId ?? null;
   const query = (sp.q ?? "").trim();
+  const requestedPage = Math.max(1, Math.floor(Number(sp.page) || 1));
 
   // Scope, form and search: what the counts are counted within.
   const base = {
@@ -135,10 +138,15 @@ export default async function RequestsListPage({
     ],
   };
 
+  const listWhere = { AND: [base, quickFilterWhere(filter, userId)] };
+  const listTotal = await prisma.request.count({ where: listWhere });
+  const pageCount = Math.max(1, Math.ceil(listTotal / PAGE_SIZE));
+  const page = Math.min(requestedPage, pageCount);
+
   const [requests, byStatus, waitingCount, savedFilters, formsForFilter] =
     await Promise.all([
       prisma.request.findMany({
-        where: { AND: [base, quickFilterWhere(filter, userId)] },
+        where: listWhere,
         include: {
           form: { select: { name: true } },
           requester: { select: { name: true, email: true } },
@@ -155,8 +163,9 @@ export default async function RequestsListPage({
             },
           },
         },
-        orderBy: [{ updatedAt: "desc" }],
-        take: 100,
+        orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
+        skip: (page - 1) * PAGE_SIZE,
+        take: PAGE_SIZE,
       }),
       prisma.request.groupBy({ by: ["status"], where: base, _count: true }),
       prisma.request.count({
@@ -221,14 +230,18 @@ export default async function RequestsListPage({
     ...(formIdFilter ? { formId: formIdFilter } : {}),
     ...(query ? { q: query } : {}),
   };
-  const href = (next: { status?: QuickFilter }) => {
+  const href = (next: { status?: QuickFilter; page?: number }) => {
     const params = new URLSearchParams({ scope });
     const status = next.status ?? filter;
     if (status !== "all") params.set("status", status);
     if (formIdFilter) params.set("formId", formIdFilter);
     if (query) params.set("q", query);
+    // Another filter starts at page one; the pager keeps the rest.
+    if (next.page && next.page > 1) params.set("page", String(next.page));
     return `/workflows/requests?${params.toString()}`;
   };
+  const firstShown = listTotal === 0 ? 0 : (page - 1) * PAGE_SIZE + 1;
+  const lastShown = Math.min(page * PAGE_SIZE, listTotal);
 
   return (
     <div className="space-y-6">
@@ -289,12 +302,8 @@ export default async function RequestsListPage({
               aria-hidden
               className="text-stone pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2"
             />
-            <input
-              type="search"
-              name="q"
+            <RequestSearchInput
               defaultValue={query}
-              placeholder="Search by reference, form or requester…"
-              aria-label="Search requests"
               className="text-body-sm h-10 w-full rounded-md border border-[var(--color-hairline-strong)] bg-[var(--color-canvas)] pr-3 pl-9 text-[var(--color-ink)] outline-none placeholder:text-[var(--color-stone)] focus:border-[var(--color-brand-blue)] focus:ring-1 focus:ring-[var(--color-brand-blue)]"
             />
           </form>
@@ -446,6 +455,29 @@ export default async function RequestsListPage({
             );
           })}
         </ul>
+        {listTotal > PAGE_SIZE ? (
+          <nav
+            aria-label="Pages"
+            className="flex flex-wrap items-center justify-between gap-3 border-t px-5 py-3"
+          >
+            <span className="text-caption text-stone">
+              Showing {firstShown}–{lastShown} of {listTotal}
+            </span>
+            <span className="flex items-center gap-2">
+              <PagerLink
+                href={page > 1 ? href({ page: page - 1 }) : null}
+                label="Previous"
+              />
+              <span className="text-caption text-stone px-1">
+                Page {page} of {pageCount}
+              </span>
+              <PagerLink
+                href={page < pageCount ? href({ page: page + 1 }) : null}
+                label="Next"
+              />
+            </span>
+          </nav>
+        ) : null}
         {rows.length === 0 ? (
           <div className="px-5 py-14 text-center">
             <p className="text-body-md text-ink">
@@ -465,5 +497,29 @@ export default async function RequestsListPage({
         ) : null}
       </Card>
     </div>
+  );
+}
+
+/** Requests per page. */
+const PAGE_SIZE = 25;
+
+function PagerLink({ href, label }: { href: string | null; label: string }) {
+  const className =
+    "text-body-sm-medium inline-flex h-8 items-center rounded-md border border-[var(--color-hairline-strong)] px-3";
+  return href ? (
+    <Link
+      href={href}
+      scroll={false}
+      className={`${className} text-ink hover:bg-[var(--color-surface-soft)]`}
+    >
+      {label}
+    </Link>
+  ) : (
+    <span
+      aria-disabled
+      className={`${className} text-[var(--color-stone)] opacity-50`}
+    >
+      {label}
+    </span>
   );
 }

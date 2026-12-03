@@ -10,13 +10,12 @@ import { listMaintenanceSchedulesAction } from "@/interface-adapters/controllers
 import { PERMISSIONS } from "@/core/domain/value-objects/permission-key";
 import { requireFeatureAndPermission } from "@/lib/features/feature-permission-guard";
 import {
-  Table,
-  TableBody,
   TableCell,
   TableHead,
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { SearchableRows } from "@/components/ui/list-controls";
 import { Badge } from "@/components/ui/badge";
 import {
   getMaintenancePriorityLabel,
@@ -84,8 +83,8 @@ export default async function MaintenanceSchedulesPage() {
       )}
 
       {/* Schedules Table */}
-      <div className="bg-card rounded-lg border">
-        {schedules.length === 0 ? (
+      {schedules.length === 0 ? (
+        <div className="bg-card rounded-lg border">
           <div className="flex flex-col items-center justify-center py-12 text-center">
             <Calendar className="text-muted-foreground/50 h-12 w-12" />
             <h3 className="mt-4 text-lg font-semibold">
@@ -96,8 +95,14 @@ export default async function MaintenanceSchedulesPage() {
               for your assets.
             </p>
           </div>
-        ) : (
-          <Table>
+        </div>
+      ) : (
+        <SearchableRows
+          placeholder="Search by title, asset, priority or assignee…"
+          colSpan={7}
+          frameClassName="bg-card rounded-lg border"
+          tableClassName="w-full caption-bottom text-sm [&_tbody_tr:last-child]:border-0"
+          head={
             <TableHeader>
               <TableRow>
                 <TableHead>Title</TableHead>
@@ -109,9 +114,32 @@ export default async function MaintenanceSchedulesPage() {
                 <TableHead>Assigned To</TableHead>
               </TableRow>
             </TableHeader>
-            <TableBody>
-              {schedules.map((schedule) => (
-                <TableRow key={schedule.id}>
+          }
+          rows={schedules.map((schedule) => {
+            const scheduleText = getScheduleDescription(
+              schedule.scheduleType,
+              schedule.intervalValue,
+            );
+            const priorityLabel = getMaintenancePriorityLabel(
+              schedule.priority,
+            );
+            return {
+              key: schedule.id,
+              text: [
+                schedule.title,
+                schedule.description,
+                schedule.assetTag,
+                scheduleText,
+                formatDate(schedule.nextDueDate),
+                schedule.isOverdue ? "Overdue" : "",
+                priorityLabel,
+                schedule.isActive ? "Active" : "Inactive",
+                schedule.assignedToName || "Unassigned",
+              ]
+                .filter(Boolean)
+                .join(" "),
+              row: (
+                <TableRow>
                   {/* Title */}
                   <TableCell className="font-medium">
                     <div className="flex flex-col gap-1">
@@ -140,12 +168,7 @@ export default async function MaintenanceSchedulesPage() {
 
                   {/* Schedule Type & Interval */}
                   <TableCell>
-                    <span className="text-sm">
-                      {getScheduleDescription(
-                        schedule.scheduleType,
-                        schedule.intervalValue,
-                      )}
-                    </span>
+                    <span className="text-sm">{scheduleText}</span>
                   </TableCell>
 
                   {/* Next Due Date */}
@@ -171,7 +194,7 @@ export default async function MaintenanceSchedulesPage() {
                       variant="outline"
                       className={getPriorityBadgeColor(schedule.priority)}
                     >
-                      {getMaintenancePriorityLabel(schedule.priority)}
+                      {priorityLabel}
                     </Badge>
                   </TableCell>
 
@@ -198,11 +221,11 @@ export default async function MaintenanceSchedulesPage() {
                     )}
                   </TableCell>
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        )}
-      </div>
+              ),
+            };
+          })}
+        />
+      )}
     </div>
   );
 }

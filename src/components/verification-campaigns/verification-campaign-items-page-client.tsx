@@ -48,6 +48,11 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import {
+  ListFooter,
+  ListSearchInput,
+  useListControls,
+} from "@/components/ui/list-controls";
 import type { VerificationCampaignDTO } from "@/interface-adapters/presenters/verification-campaign.presenter";
 import type { VerificationItemDTO } from "@/interface-adapters/presenters/verification-item.presenter";
 import {
@@ -86,11 +91,24 @@ function targetLabel(item: VerificationItemDTO) {
   return item.targetType === "CI" ? "Configuration Item" : "Asset";
 }
 
+/** What the row shows; the target and verifier ids are the only names it has. */
+function itemSearchText(item: VerificationItemDTO) {
+  return [
+    targetLabel(item),
+    item.targetId,
+    formatStatus(item.status),
+    item.verifierPersonId,
+    formatDate(item.verifiedAt),
+    item.comment,
+  ];
+}
+
 export function VerificationCampaignItemsPageClient({
   campaign,
   initialItems,
 }: VerificationCampaignItemsPageClientProps) {
   const [items, setItems] = useState<VerificationItemDTO[]>(initialItems);
+  const list = useListControls(items, { text: itemSearchText });
   const [isLoading, setIsLoading] = useState(false);
   const [previewItem, setPreviewItem] = useState<VerificationItemDTO | null>(
     null,
@@ -272,6 +290,12 @@ export function VerificationCampaignItemsPageClient({
         onAdded={loadItems}
       />
 
+      {items.length > 0 ? (
+        <ListSearchInput
+          controls={list}
+          placeholder="Search by target, status, verifier or comment…"
+        />
+      ) : null}
       <div className="rounded-md border">
         <Table>
           <TableHeader>
@@ -292,8 +316,14 @@ export function VerificationCampaignItemsPageClient({
                   Loading...
                 </TableCell>
               </TableRow>
+            ) : items.length && list.matchCount === 0 ? (
+              <TableRow>
+                <TableCell colSpan={7} className="text-center">
+                  No matches.
+                </TableCell>
+              </TableRow>
             ) : items.length ? (
-              items.map((item) => (
+              list.pageRows.map((item) => (
                 <TableRow key={item.id}>
                   <TableCell>{targetLabel(item)}</TableCell>
                   <TableCell className="font-mono text-xs">
@@ -401,6 +431,7 @@ export function VerificationCampaignItemsPageClient({
           </TableBody>
         </Table>
       </div>
+      <ListFooter controls={list} />
 
       <Dialog open={!!previewItem} onOpenChange={() => setPreviewItem(null)}>
         <DialogContent className="max-w-2xl">

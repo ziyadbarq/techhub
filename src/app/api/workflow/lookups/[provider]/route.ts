@@ -11,6 +11,9 @@ export const dynamic = "force-dynamic";
 
 const ALLOWED_PROVIDERS = new Set(["ACCESS_SERVICES"]);
 
+/** Results per search for a provider that doesn't set its own maximum. */
+const DEFAULT_MAX_RESULTS = 50;
+
 export async function GET(
   request: NextRequest,
   props: { params: Promise<{ provider: string }> },
@@ -35,12 +38,17 @@ export async function GET(
     const { searchParams } = new URL(request.url);
     const id = searchParams.get("id")?.trim();
     const query = searchParams.get("q") ?? "";
-    const limit = Math.min(parseInt(searchParams.get("limit") ?? "20", 10), 50);
 
     const registry = getContainer().get<ILookupProviderRegistry>(
       DI_TOKENS.IWorkflowLookupProviderRegistry,
     );
     const provider = registry.get(providerKey);
+    const maxResults = provider.maxResults ?? DEFAULT_MAX_RESULTS;
+    const asked = parseInt(searchParams.get("limit") ?? "20", 10);
+    const limit = Math.min(
+      Number.isFinite(asked) && asked > 0 ? asked : 20,
+      maxResults,
+    );
     if (id) {
       const result = await provider.findById(id, session.user.id);
       return NextResponse.json({ results: result ? [result] : [] });

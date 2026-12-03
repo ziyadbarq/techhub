@@ -30,15 +30,25 @@ import {
 import { UserAvatar } from "@/components/shared/user-avatar";
 import { LinkUserToPersonDialog } from "./LinkUserToPersonDialog";
 import { formatDate } from "@/lib/utils/date-format";
+import {
+  ListFooter,
+  ListSearchInput,
+  useListControls,
+} from "@/components/ui/list-controls";
 
 interface UsersWithoutPersonsTableProps {
   data: UserWithoutPersonDTO[];
+}
+
+function userSearchText(user: UserWithoutPersonDTO) {
+  return [user.name, user.email, formatDate(user.createdAt)];
 }
 
 export function UsersWithoutPersonsTable({
   data,
 }: UsersWithoutPersonsTableProps) {
   const router = useRouter();
+  const list = useListControls(data, { text: userSearchText });
   const [selectedUser, setSelectedUser] =
     React.useState<UserWithoutPersonDTO | null>(null);
 
@@ -73,6 +83,11 @@ export function UsersWithoutPersonsTable({
           Person records
         </div>
 
+        <ListSearchInput
+          controls={list}
+          placeholder="Search by name or email…"
+        />
+
         <div className="rounded-md border">
           <Table>
             <TableHeader>
@@ -84,7 +99,17 @@ export function UsersWithoutPersonsTable({
               </TableRow>
             </TableHeader>
             <TableBody>
-              {data.map((user) => (
+              {list.matchCount === 0 ? (
+                <TableRow>
+                  <TableCell
+                    colSpan={4}
+                    className="text-muted-foreground py-8 text-center"
+                  >
+                    No matches.
+                  </TableCell>
+                </TableRow>
+              ) : null}
+              {list.pageRows.map((user) => (
                 <TableRow key={user.id}>
                   <TableCell>
                     <div className="flex items-center gap-3">
@@ -138,6 +163,8 @@ export function UsersWithoutPersonsTable({
             </TableBody>
           </Table>
         </div>
+
+        <ListFooter controls={list} />
       </div>
 
       {/* Link Dialog */}

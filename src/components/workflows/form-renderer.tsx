@@ -1209,7 +1209,7 @@ function AccessServiceCombobox({
         requestRef.current = controller;
         setLoading(true);
         fetch(
-          `/api/workflow/lookups/ACCESS_SERVICES?q=${encodeURIComponent(query)}&limit=20`,
+          `/api/workflow/lookups/ACCESS_SERVICES?q=${encodeURIComponent(query)}&limit=1000`,
           { signal: controller.signal },
         )
           .then((r) => (r.ok ? r.json() : { results: [] }))

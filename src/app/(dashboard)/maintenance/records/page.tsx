@@ -10,13 +10,12 @@ import { listMaintenanceRecordsAction } from "@/interface-adapters/controllers/m
 import { PERMISSIONS } from "@/core/domain/value-objects/permission-key";
 import { requireFeatureAndPermission } from "@/lib/features/feature-permission-guard";
 import {
-  Table,
-  TableBody,
   TableCell,
   TableHead,
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { SearchableRows } from "@/components/ui/list-controls";
 import { Badge } from "@/components/ui/badge";
 import {
   getMaintenanceStatusLabel,
@@ -105,8 +104,8 @@ export default async function MaintenanceRecordsPage() {
       )}
 
       {/* Records Table */}
-      <div className="bg-card rounded-lg border">
-        {records.length === 0 ? (
+      {records.length === 0 ? (
+        <div className="bg-card rounded-lg border">
           <div className="flex flex-col items-center justify-center py-12 text-center">
             <ClipboardList className="text-muted-foreground/50 h-12 w-12" />
             <h3 className="mt-4 text-lg font-semibold">
@@ -117,8 +116,14 @@ export default async function MaintenanceRecordsPage() {
               your assets.
             </p>
           </div>
-        ) : (
-          <Table>
+        </div>
+      ) : (
+        <SearchableRows
+          placeholder="Search by title, asset, status or person…"
+          colSpan={7}
+          frameClassName="bg-card rounded-lg border"
+          tableClassName="w-full caption-bottom text-sm [&_tbody_tr:last-child]:border-0"
+          head={
             <TableHeader>
               <TableRow>
                 <TableHead>Title</TableHead>
@@ -130,9 +135,27 @@ export default async function MaintenanceRecordsPage() {
                 <TableHead className="text-right">Cost</TableHead>
               </TableRow>
             </TableHeader>
-            <TableBody>
-              {records.map((record) => (
-                <TableRow key={record.id}>
+          }
+          rows={records.map((record) => {
+            const statusLabel = getMaintenanceStatusLabel(record.status);
+            const isOverdue = record.isOverdue && !record.isComplete;
+            return {
+              key: record.id,
+              text: [
+                record.title,
+                record.description,
+                record.assetTag,
+                statusLabel,
+                formatDate(record.scheduledDate),
+                isOverdue ? "Overdue" : "",
+                record.completedDate ? formatDate(record.completedDate) : "",
+                record.performedByName || "Unassigned",
+                record.cost === null ? "" : formatCurrency(record.cost),
+              ]
+                .filter(Boolean)
+                .join(" "),
+              row: (
+                <TableRow>
                   {/* Title */}
                   <TableCell className="font-medium">
                     <div className="flex flex-col gap-1">
@@ -165,7 +188,7 @@ export default async function MaintenanceRecordsPage() {
                       variant="outline"
                       className={getStatusBadgeColor(record.status)}
                     >
-                      {getMaintenanceStatusLabel(record.status)}
+                      {statusLabel}
                     </Badge>
                   </TableCell>
 
@@ -175,7 +198,7 @@ export default async function MaintenanceRecordsPage() {
                       <span className="text-sm">
                         {formatDate(record.scheduledDate)}
                       </span>
-                      {record.isOverdue && !record.isComplete && (
+                      {isOverdue && (
                         <Badge
                           variant="outline"
                           className="w-fit border-red-500/20 bg-red-500/10 text-red-700 dark:text-red-400"
@@ -213,11 +236,11 @@ export default async function MaintenanceRecordsPage() {
                     </span>
                   </TableCell>
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        )}
-      </div>
+              ),
+            };
+          })}
+        />
+      )}
     </div>
   );
 }

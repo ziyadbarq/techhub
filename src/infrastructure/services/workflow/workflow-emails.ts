@@ -82,7 +82,7 @@ export function isWorkflowEmailKey(key: unknown): key is WorkflowEmailKey {
   return typeof key === "string" && key in WORKFLOW_EMAILS;
 }
 
-/** The app's public address, for links in emails (no trailing slash). */
+/** The app's runtime public address, for links in emails (no trailing slash). */
 export function appBaseUrl(): string {
   return getRuntimeAppUrl();
 }

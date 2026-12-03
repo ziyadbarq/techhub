@@ -1,4 +1,5 @@
-import { Card, LinkButton } from "@/components/design";
+import { LinkButton } from "@/components/design";
+import { SearchableRows } from "@/components/ui/list-controls";
 import { prisma } from "@/infrastructure/database/prisma/client";
 import { FEATURE_FLAGS } from "@/lib/features/feature-flag-keys";
 import { requireFeature } from "@/lib/features/server";
@@ -91,92 +92,90 @@ export default async function AdminUsersPage() {
         </div>
       </header>
 
-      <Card className="overflow-hidden p-0">
-        <div className="overflow-x-auto">
-          <table className="min-w-full text-left">
-            <thead className="border-b border-[var(--color-hairline-soft)] bg-[var(--color-surface-soft)]">
-              <tr className="text-micro-uppercase text-stone">
-                <th className="px-5 py-3">Member</th>
-                <th className="px-5 py-3">Roles</th>
-                <th className="px-5 py-3">Open requests</th>
-                <th className="px-5 py-3">Active assignments</th>
-                <th className="px-5 py-3">Delegations</th>
-                <th className="px-5 py-3">Joined</th>
+      <SearchableRows
+        placeholder="Search by name, email or role…"
+        colSpan={6}
+        emptyText="No users yet."
+        frameClassName="bg-card text-card-foreground overflow-hidden rounded-xl border shadow-sm"
+        tableClassName="min-w-full text-left"
+        cellClassName="text-body-md px-5 py-12 text-center"
+        head={
+          <thead className="border-b border-[var(--color-hairline-soft)] bg-[var(--color-surface-soft)]">
+            <tr className="text-micro-uppercase text-stone">
+              <th className="px-5 py-3">Member</th>
+              <th className="px-5 py-3">Roles</th>
+              <th className="px-5 py-3">Open requests</th>
+              <th className="px-5 py-3">Active assignments</th>
+              <th className="px-5 py-3">Delegations</th>
+              <th className="px-5 py-3">Joined</th>
+            </tr>
+          </thead>
+        }
+        rows={users.map((m) => {
+          const initial = (m.name || m.email).slice(0, 1).toUpperCase();
+          const dlgFrom = delegFromCount.get(m.id) ?? 0;
+          const dlgTo = delegToCount.get(m.id) ?? 0;
+          return {
+            key: m.id,
+            text: [
+              m.name,
+              m.email,
+              ...m.roles.map((r) => r.role.name),
+              formatDate(m.createdAt),
+            ].join(" "),
+            row: (
+              <tr className="border-b border-[var(--color-hairline-soft)] last:border-0">
+                <td className="px-5 py-3">
+                  <div className="flex items-center gap-3">
+                    <span
+                      className="text-body-sm-medium text-ink flex h-9 w-9 shrink-0 items-center justify-center rounded-full"
+                      style={{ background: "var(--color-yellow-light)" }}
+                    >
+                      {initial}
+                    </span>
+                    <div className="min-w-0">
+                      <p className="text-body-sm-medium text-ink truncate">
+                        {m.name || "(no name)"}
+                      </p>
+                      <p className="text-caption text-stone truncate">
+                        {m.email}
+                      </p>
+                    </div>
+                  </div>
+                </td>
+                <td className="px-5 py-3">
+                  <RolesEditor
+                    userId={m.id}
+                    initialRoleIds={m.roles.map((r) => r.role.id)}
+                    allRoles={allRoles}
+                    readOnly
+                  />
+                </td>
+                <td className="text-body-sm text-charcoal px-5 py-3">
+                  {openCount.get(m.id) ?? 0}
+                </td>
+                <td className="text-body-sm text-charcoal px-5 py-3">
+                  {assignmentCount.get(m.id) ?? 0}
+                </td>
+                <td className="text-body-sm text-slate px-5 py-3">
+                  {dlgFrom + dlgTo === 0 ? (
+                    <span className="text-stone">—</span>
+                  ) : (
+                    <span className="text-caption">
+                      {dlgFrom > 0 ? `from ${dlgFrom}` : null}
+                      {dlgFrom > 0 && dlgTo > 0 ? " · " : null}
+                      {dlgTo > 0 ? `to ${dlgTo}` : null}
+                    </span>
+                  )}
+                </td>
+                <td className="text-body-sm text-stone px-5 py-3">
+                  {formatDate(m.createdAt)}
+                </td>
               </tr>
-            </thead>
-            <tbody>
-              {users.map((m) => {
-                const initial = (m.name || m.email).slice(0, 1).toUpperCase();
-                const dlgFrom = delegFromCount.get(m.id) ?? 0;
-                const dlgTo = delegToCount.get(m.id) ?? 0;
-                return (
-                  <tr
-                    key={m.id}
-                    className="border-b border-[var(--color-hairline-soft)] last:border-0"
-                  >
-                    <td className="px-5 py-3">
-                      <div className="flex items-center gap-3">
-                        <span
-                          className="text-body-sm-medium text-ink flex h-9 w-9 shrink-0 items-center justify-center rounded-full"
-                          style={{ background: "var(--color-yellow-light)" }}
-                        >
-                          {initial}
-                        </span>
-                        <div className="min-w-0">
-                          <p className="text-body-sm-medium text-ink truncate">
-                            {m.name || "(no name)"}
-                          </p>
-                          <p className="text-caption text-stone truncate">
-                            {m.email}
-                          </p>
-                        </div>
-                      </div>
-                    </td>
-                    <td className="px-5 py-3">
-                      <RolesEditor
-                        userId={m.id}
-                        initialRoleIds={m.roles.map((r) => r.role.id)}
-                        allRoles={allRoles}
-                        readOnly
-                      />
-                    </td>
-                    <td className="text-body-sm text-charcoal px-5 py-3">
-                      {openCount.get(m.id) ?? 0}
-                    </td>
-                    <td className="text-body-sm text-charcoal px-5 py-3">
-                      {assignmentCount.get(m.id) ?? 0}
-                    </td>
-                    <td className="text-body-sm text-slate px-5 py-3">
-                      {dlgFrom + dlgTo === 0 ? (
-                        <span className="text-stone">—</span>
-                      ) : (
-                        <span className="text-caption">
-                          {dlgFrom > 0 ? `from ${dlgFrom}` : null}
-                          {dlgFrom > 0 && dlgTo > 0 ? " · " : null}
-                          {dlgTo > 0 ? `to ${dlgTo}` : null}
-                        </span>
-                      )}
-                    </td>
-                    <td className="text-body-sm text-stone px-5 py-3">
-                      {formatDate(m.createdAt)}
-                    </td>
-                  </tr>
-                );
-              })}
-              {users.length === 0 ? (
-                <tr>
-                  <td
-                    colSpan={6}
-                    className="text-body-md text-stone px-5 py-12 text-center"
-                  >
-                    No users yet.
-                  </td>
-                </tr>
-              ) : null}
-            </tbody>
-          </table>
-        </div>
-      </Card>
+            ),
+          };
+        })}
+      />
 
       <p className="text-caption text-stone">
         Role assignments are managed in the global RBAC admin area.

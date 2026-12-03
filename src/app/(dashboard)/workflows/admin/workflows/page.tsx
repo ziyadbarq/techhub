@@ -1,6 +1,7 @@
 import Link from "next/link";
 
-import { Badge, Card, LinkButton } from "@/components/design";
+import { Badge, LinkButton } from "@/components/design";
+import { SearchableRows } from "@/components/ui/list-controls";
 import { prisma } from "@/infrastructure/database/prisma/client";
 import { FEATURE_FLAGS } from "@/lib/features/feature-flag-keys";
 import { requireFeature } from "@/lib/features/server";
@@ -40,71 +41,68 @@ export default async function AdminWorkflowsListPage() {
         </LinkButton>
       </header>
 
-      <Card className="overflow-hidden p-0">
-        <div className="overflow-x-auto">
-          <table className="min-w-full text-left">
-            <thead className="border-b border-[var(--color-hairline-soft)] bg-[var(--color-surface-soft)]">
-              <tr className="text-micro-uppercase text-stone">
-                <th className="px-5 py-3">Name</th>
-                <th className="px-5 py-3">Published</th>
-                <th className="px-5 py-3">Versions</th>
-                <th className="px-5 py-3">Forms</th>
-                <th className="px-5 py-3"></th>
-              </tr>
-            </thead>
-            <tbody>
-              {definitions.map((d) => (
-                <tr
-                  key={d.id}
-                  className="border-b border-[var(--color-hairline-soft)] last:border-0"
+      <SearchableRows
+        placeholder="Search workflows…"
+        colSpan={5}
+        emptyText="No workflows yet."
+        frameClassName="bg-card text-card-foreground overflow-hidden rounded-xl border shadow-sm"
+        tableClassName="min-w-full text-left"
+        cellClassName="text-body-md px-5 py-12 text-center"
+        head={
+          <thead className="border-b border-[var(--color-hairline-soft)] bg-[var(--color-surface-soft)]">
+            <tr className="text-micro-uppercase text-stone">
+              <th className="px-5 py-3">Name</th>
+              <th className="px-5 py-3">Published</th>
+              <th className="px-5 py-3">Versions</th>
+              <th className="px-5 py-3">Forms</th>
+              <th className="px-5 py-3"></th>
+            </tr>
+          </thead>
+        }
+        rows={definitions.map((d) => ({
+          key: d.id,
+          text: [
+            d.name,
+            d.isBuiltIn ? "Built-in" : "",
+            d.publishedVersion
+              ? `v${d.publishedVersion.versionNumber}`
+              : "Draft only",
+          ].join(" "),
+          row: (
+            <tr className="border-b border-[var(--color-hairline-soft)] last:border-0">
+              <td className="text-body-sm-medium text-ink px-5 py-3">
+                <span className="inline-flex items-center gap-2">
+                  {d.name}
+                  {d.isBuiltIn ? <Badge tone="neutral">Built-in</Badge> : null}
+                </span>
+              </td>
+              <td className="px-5 py-3">
+                {d.publishedVersion ? (
+                  <Badge tone="success">
+                    v{d.publishedVersion.versionNumber}
+                  </Badge>
+                ) : (
+                  <Badge tone="neutral">Draft only</Badge>
+                )}
+              </td>
+              <td className="text-body-sm text-slate px-5 py-3">
+                {d._count.versions}
+              </td>
+              <td className="text-body-sm text-slate px-5 py-3">
+                {d._count.forms}
+              </td>
+              <td className="px-5 py-3 text-right">
+                <Link
+                  href={`/workflows/designer/${d.id}`}
+                  className="text-body-sm-medium text-[var(--color-brand-blue)] hover:underline"
                 >
-                  <td className="text-body-sm-medium text-ink px-5 py-3">
-                    <span className="inline-flex items-center gap-2">
-                      {d.name}
-                      {d.isBuiltIn ? (
-                        <Badge tone="neutral">Built-in</Badge>
-                      ) : null}
-                    </span>
-                  </td>
-                  <td className="px-5 py-3">
-                    {d.publishedVersion ? (
-                      <Badge tone="success">
-                        v{d.publishedVersion.versionNumber}
-                      </Badge>
-                    ) : (
-                      <Badge tone="neutral">Draft only</Badge>
-                    )}
-                  </td>
-                  <td className="text-body-sm text-slate px-5 py-3">
-                    {d._count.versions}
-                  </td>
-                  <td className="text-body-sm text-slate px-5 py-3">
-                    {d._count.forms}
-                  </td>
-                  <td className="px-5 py-3 text-right">
-                    <Link
-                      href={`/workflows/designer/${d.id}`}
-                      className="text-body-sm-medium text-[var(--color-brand-blue)] hover:underline"
-                    >
-                      {d.isBuiltIn ? "View →" : "Edit →"}
-                    </Link>
-                  </td>
-                </tr>
-              ))}
-              {definitions.length === 0 ? (
-                <tr>
-                  <td
-                    colSpan={5}
-                    className="text-body-md text-stone px-5 py-12 text-center"
-                  >
-                    No workflows yet.
-                  </td>
-                </tr>
-              ) : null}
-            </tbody>
-          </table>
-        </div>
-      </Card>
+                  {d.isBuiltIn ? "View →" : "Edit →"}
+                </Link>
+              </td>
+            </tr>
+          ),
+        }))}
+      />
     </div>
   );
 }

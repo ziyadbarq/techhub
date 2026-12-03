@@ -52,6 +52,11 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
+import {
+  ListFooter,
+  ListSearchInput,
+  useListControls,
+} from "@/components/ui/list-controls";
 import { LinkPersonToUserDialog } from "./LinkPersonToUserDialog";
 
 interface PersonsWithoutUsersTableProps {
@@ -66,10 +71,22 @@ interface UserCredentials {
 
 const NEW_USER_CREDS_STORAGE_KEY = "user-provisioning/new-user-creds";
 
+function personSearchText(person: PersonWithoutUserDTO) {
+  return [
+    person.firstName,
+    person.lastName,
+    person.title,
+    person.employeeId,
+    person.email,
+    person.orgUnit.name,
+  ];
+}
+
 export function PersonsWithoutUsersTable({
   data,
 }: PersonsWithoutUsersTableProps) {
   const router = useRouter();
+  const list = useListControls(data, { text: personSearchText });
   const [isCreating, setIsCreating] = React.useState(false);
   const [selectedPerson, setSelectedPerson] =
     React.useState<PersonWithoutUserDTO | null>(null);
@@ -204,6 +221,11 @@ Please change your password after first login.`;
           user accounts
         </div>
 
+        <ListSearchInput
+          controls={list}
+          placeholder="Search by name, email, title or organization…"
+        />
+
         <div className="rounded-md border">
           <Table>
             <TableHeader>
@@ -216,7 +238,17 @@ Please change your password after first login.`;
               </TableRow>
             </TableHeader>
             <TableBody>
-              {data.map((person) => (
+              {list.matchCount === 0 ? (
+                <TableRow>
+                  <TableCell
+                    colSpan={5}
+                    className="text-muted-foreground py-8 text-center"
+                  >
+                    No matches.
+                  </TableCell>
+                </TableRow>
+              ) : null}
+              {list.pageRows.map((person) => (
                 <TableRow key={person.id}>
                   <TableCell>
                     <div className="flex items-start gap-2">
@@ -278,6 +310,8 @@ Please change your password after first login.`;
             </TableBody>
           </Table>
         </div>
+
+        <ListFooter controls={list} />
       </div>
 
       {/* Confirmation Dialog */}

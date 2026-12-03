@@ -81,9 +81,10 @@ describe("requester information submission", () => {
       />,
     );
     expect(screen.queryByText("0/1")).not.toBeNull();
-    fireEvent.click(
-      screen.getAllByRole("button", { name: "Submit request" })[1],
-    );
+    const button = screen.getAllByRole("button", { name: "Submit request" })[1];
+    // Said before pressing anything, and the button stays off.
+    expect(button.hasAttribute("disabled")).toBe(true);
+    fireEvent.click(button);
     expect(
       screen.getAllByText(
         "Required requester information is unavailable: Manager. Contact your administrator.",
