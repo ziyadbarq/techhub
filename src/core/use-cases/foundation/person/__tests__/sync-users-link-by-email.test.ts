@@ -62,6 +62,7 @@ function build(
     findAllWithAzureAdId: vi.fn(async () => []),
     create: vi.fn(async (p: Person) => p),
     update: vi.fn(async (p: Person) => p),
+    updateManager: vi.fn().mockResolvedValue(undefined),
   };
   const graphService = {
     fetchAllUsers: vi.fn(async () => [GRAPH_USER]),
@@ -191,12 +192,16 @@ describe("Graph sync: people who existed before the sync", () => {
       new Map([["entra-1", { managerId: null }]]),
     );
     await setup.useCase.execute();
-    expect(person.managerId).toBeNull();
-    person.update({ managerId: "old-manager" });
+    expect(setup.personRepository.updateManager).toHaveBeenCalledWith(
+      person.id,
+      null,
+    );
+    setup.personRepository.updateManager.mockClear();
     setup.graphService.fetchAllManagers.mockResolvedValue(
       new Map([["entra-1", { managerId: null, error: "throttled" }]]),
     );
     const result = await setup.useCase.execute();
+    expect(setup.personRepository.updateManager).not.toHaveBeenCalled();
     expect(person.managerId).toBe("old-manager");
     expect(result.errors[0].error).toContain("throttled");
   });

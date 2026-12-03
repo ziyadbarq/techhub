@@ -448,7 +448,9 @@ export class SyncUsersFromGraphUseCase {
                 );
               }
 
-              await this.personRepository.update(existingPerson);
+              await this.personRepository.update(existingPerson, {
+                syncLinkedUserEmail: true,
+              });
             }
             result.updated++;
           } else {
@@ -759,8 +761,7 @@ export class SyncUsersFromGraphUseCase {
         const managerId = validManager?.id ?? null;
         if (person && person.managerId !== managerId) {
           if (!dryRun) {
-            person.update({ managerId });
-            await this.personRepository.update(person);
+            await this.personRepository.updateManager(person.id, managerId);
           }
           linkedCount++;
         }

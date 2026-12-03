@@ -328,45 +328,110 @@ export class PrismaPersonRepository implements IPersonRepository {
     });
   }
 
-  async update(person: Person): Promise<Person> {
+  async update(
+    person: Person,
+    options?: { syncLinkedUserEmail?: boolean },
+  ): Promise<Person> {
     const timer = this.logger.startTimer();
 
     try {
-      const updated = await this.prisma.$transaction(async (tx) => {
-        const saved = await tx.person.update({
-          where: { id: person.id },
-          data: {
-            azureAdId: person.azureAdId,
-            firstName: person.firstName,
-            lastName: person.lastName,
-            middleName: person.middleName,
-            email: person.email,
-            employeeId: person.employeeId,
-            orgUnitId: person.orgUnitId,
+      const { updated, emailConflict } = await this.prisma.$transaction(
+        async (tx) => {
+          let email = person.email;
+          let emailConflict = false;
+          let changedLoginEmail = false;
+          if (options?.syncLinkedUserEmail) {
+            const previous = await tx.person.findUniqueOrThrow({
+              where: { id: person.id },
+              select: { email: true, userId: true },
+            });
+            if (previous.userId !== person.userId) {
+              throw new Error(
+                "Person's linked login changed during Entra sync; retry required",
+              );
+            }
+            if (person.userId) {
+              const user = await tx.user.findUniqueOrThrow({
+                where: { id: person.userId },
+                select: { email: true },
+              });
+              if (
+                previous.email.toLowerCase() !== email.toLowerCase() ||
+                user.email.toLowerCase() !== email.toLowerCase()
+              ) {
+                const userConflict = await tx.user.findFirst({
+                  where: {
+                    id: { not: person.userId },
+                    email: { equals: email, mode: "insensitive" },
+                  },
+                  select: { id: true },
+                });
+                const personConflict = await tx.person.findFirst({
+                  where: {
+                    id: { not: person.id },
+                    email: { equals: email, mode: "insensitive" },
+                  },
+                  select: { id: true },
+                });
+                if (userConflict || personConflict) {
+                  email = previous.email;
+                  emailConflict = true;
+                } else if (user.email.toLowerCase() !== email.toLowerCase()) {
+                  await tx.user.update({
+                    where: { id: person.userId },
+                    data: { email: email.toLowerCase(), emailVerified: null },
+                  });
+                  changedLoginEmail = true;
+                }
+              }
+            }
+          }
+          const saved = await tx.person.update({
+            where: { id: person.id },
+            data: {
+              azureAdId: person.azureAdId,
+              firstName: person.firstName,
+              lastName: person.lastName,
+              middleName: person.middleName,
+              email,
+              employeeId: person.employeeId,
+              orgUnitId: person.orgUnitId,
 
-            managerId: person.managerId,
-            title: person.title,
-            office: person.office,
-            phone: person.phone,
-            mobile: person.mobile,
-            locationId: person.locationId,
-            department: person.department,
-            hireDate: person.hireDate,
-            terminationDate: person.terminationDate,
-            isActive: person.isActive,
-            isExcluded: person.isExcluded,
-            userId: person.userId,
-            metadata:
-              (person.metadata as Prisma.InputJsonValue) ?? Prisma.JsonNull,
-            updatedAt: person.updatedAt,
-          },
-        });
-        if ((!person.isActive || person.isExcluded) && person.userId) {
-          await tx.session.deleteMany({ where: { userId: person.userId } });
-        }
-        return saved;
-      });
+              managerId: person.managerId,
+              title: person.title,
+              office: person.office,
+              phone: person.phone,
+              mobile: person.mobile,
+              locationId: person.locationId,
+              department: person.department,
+              hireDate: person.hireDate,
+              terminationDate: person.terminationDate,
+              isActive: person.isActive,
+              isExcluded: person.isExcluded,
+              userId: person.userId,
+              metadata:
+                (person.metadata as Prisma.InputJsonValue) ?? Prisma.JsonNull,
+              updatedAt: person.updatedAt,
+            },
+          });
+          if (
+            (!person.isActive || person.isExcluded || changedLoginEmail) &&
+            person.userId
+          ) {
+            await tx.session.deleteMany({ where: { userId: person.userId } });
+          }
+          return { updated: saved, emailConflict };
+        },
+        options?.syncLinkedUserEmail
+          ? { isolationLevel: Prisma.TransactionIsolationLevel.Serializable }
+          : undefined,
+      );
 
+      if (emailConflict) {
+        throw new Error(
+          "Entra email conflicts with another person or login; existing email was preserved",
+        );
+      }
       this.logger.timed("update", "Person updated", timer(), {
         id: updated.id,
       });
@@ -388,6 +453,22 @@ export class PrismaPersonRepository implements IPersonRepository {
       this.logger.timed("delete", "Person deleted", timer(), { id });
     } catch (error) {
       this.logger.error("delete", "Failed to delete person", error);
+      throw error;
+    }
+  }
+
+  async updateManager(id: string, managerId: string | null): Promise<void> {
+    try {
+      await this.prisma.person.update({
+        where: { id },
+        data: { managerId },
+      });
+    } catch (error) {
+      this.logger.error(
+        "updateManager",
+        "Failed to update person manager",
+        error,
+      );
       throw error;
     }
   }

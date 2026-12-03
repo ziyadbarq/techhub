@@ -13,9 +13,12 @@
   global concurrency is one. Check the worker dashboard for schedule and
   failures. A missed run during an outage is not an immediate synchronization
   guarantee.
-- **Sync Now** enqueues a durable job and displays completion or failure.
-  The person detail action refreshes one linked person synchronously. The
-  interactive `npm run sync:users` script is a separate manual path.
+- **Sync Now**, single-person refresh, and the interactive
+  `npm run sync:users` script enqueue durable jobs on the same queue.
+  They require a running worker. The UI shows queued or running status, and
+  the CLI waits for completion; a job continues if the user leaves the page
+  or closes the script. Its start time depends on earlier jobs and cannot be
+  predicted. Use the worker dashboard and job ID to check it later.
 - The sync selects a subset of user fields, not the complete Microsoft
   profile. It imports names, email, first business phone, mobile, employee ID,
   title, department, office, account status and hire date, and maps the
@@ -36,21 +39,25 @@
   errors before relying on approvals.
 - Deactivating or excluding a linked person through the Person repository
   deletes their sessions transactionally. Better Auth's cookie session cache
-  is disabled so subsequent session checks consult the session store.
+  is disabled so subsequent session checks consult the session store. New
+  Better Auth sessions are blocked for inactive or excluded linked people,
+  regardless of sign-in method; unlinked accounts are also checked against a
+  matching Person email. An unlinked bootstrap account with no Person remains
+  eligible. Failed Microsoft SSO does not delete the existing user or accounts.
 - Department-based auto-exclusions are marked in Person metadata. Sync only
   automatically re-includes people bearing that marker; manual exclusions
   remain excluded. Existing excluded records without a marker are preserved
   and should be reviewed before manual inclusion.
-- Profile sync updates `Person`; it does not automatically rename a linked
-  Better Auth user's email or revoke sessions when an account is disabled in
-  Entra before a sync detects it. Review identity changes and choose a
+- When a linked Person's Entra email changes, sync also updates the Better
+  Auth login email, clears its email-verification state, and revokes existing
+  sessions. Case-insensitive conflicts with another Person or login preserve
+  the old emails and are reported as sync errors; other profile and
+  deactivation changes still apply. Administrators must resolve conflicts.
+  The email is Graph's `mail` or, if absent, the user principal name.
+- Sync cannot revoke sessions until it detects an Entra account change. Use a
   separate offboarding control where a shorter delay is required.
-- The dedicated queue serializes queued full syncs across replicas. The
-  interactive CLI and synchronous single-person refresh do not use that queue;
-  avoid running them concurrently with a full sync.
-- Revocation removes existing sessions. Microsoft SSO eligibility is checked
-  on login; review other enabled sign-in methods separately when designing
-  offboarding controls.
+- The dedicated queue serializes scheduled and manual user sync jobs across
+  worker replicas, including single-person refreshes and CLI dry runs.
 
 Review Graph credentials, permissions, worker health, and the sync job after
 deployment. A worker or Redis outage, Graph errors, the safety threshold, or

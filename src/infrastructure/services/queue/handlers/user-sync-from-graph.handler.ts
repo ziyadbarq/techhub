@@ -100,6 +100,8 @@ export async function handleUserSyncFromGraph(
       includeGuests: job.data.includeGuests ?? false,
       defaultOrgUnitId,
       deactivateMissing: job.data.deactivateMissing ?? true,
+      targetAzureIds: job.data.targetAzureIds,
+      dryRun: job.data.dryRun,
       onProgress,
     });
 

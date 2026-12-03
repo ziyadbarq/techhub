@@ -14,6 +14,7 @@ import { prismaAdapter } from "better-auth/adapters/prisma";
 import { APIError, createAuthMiddleware } from "better-auth/api";
 import { lastLoginMethod, twoFactor } from "better-auth/plugins";
 import { nextCookies } from "./plugins/next-cookies";
+import { getSessionEligibility } from "./session-eligibility";
 
 /**
  * Prisma Client Extension for Token Encryption
@@ -747,6 +748,52 @@ const createAuth = () =>
       },
     },
 
+    databaseHooks: {
+      session: {
+        create: {
+          before: async (session) => {
+            const reason = await getSessionEligibility(
+              getPrismaWithEncryption(),
+              session.userId,
+            );
+            if (reason) {
+              getLogger().warn(
+                "Session creation blocked for ineligible person",
+                {
+                  userId: session.userId,
+                  reason,
+                },
+              );
+              throw new APIError("FORBIDDEN", {
+                message: "This account is not permitted to access the system.",
+              });
+            }
+          },
+          after: async (session) => {
+            try {
+              const reason = await getSessionEligibility(
+                getPrismaWithEncryption(),
+                session.userId,
+              );
+              if (!reason) return;
+              getLogger().warn("New session revoked for ineligible person", {
+                userId: session.userId,
+                reason,
+              });
+              throw new APIError("FORBIDDEN", {
+                message: "This account is not permitted to access the system.",
+              });
+            } catch (error) {
+              await getPrismaWithEncryption().session.deleteMany({
+                where: { sessionToken: session.token, userId: session.userId },
+              });
+              throw error;
+            }
+          },
+        },
+      },
+    },
+
     // Email/Password authentication (always enabled to allow login)
     // Registration is controlled via UI (NEXT_PUBLIC_ENABLE_EMAIL_REGISTRATION)
     // This ensures existing users can still log in even when registration is disabled
@@ -970,13 +1017,13 @@ const createAuth = () =>
         }
 
         // For OAuth (Microsoft SSO), validate Person exists and is eligible
-        if (isOAuthCallback && user.email) {
+        if (isOAuthCallback) {
           authDebugLog("info", "Validating Person for SSO login", {
             userId: user.id,
             userEmail: user.email,
           });
 
-          const validation = await validatePersonForSSO(user.email);
+          const validation = await validatePersonForSSO(user.email ?? "");
 
           if (!validation.valid) {
             // Person not found, inactive, or excluded - block access
@@ -995,35 +1042,15 @@ const createAuth = () =>
               },
             );
 
-            // Clean up: Delete the session, account, and user that were just created
-            try {
-              // Delete session first (foreign key constraint)
-              await getPrismaWithEncryption().session.deleteMany({
-                where: { userId: user.id },
+            const sessionToken = ctx.context.newSession?.session?.token;
+            if (!sessionToken) {
+              throw new APIError("INTERNAL_SERVER_ERROR", {
+                message: "Unable to revoke the unauthorized session.",
               });
-
-              // Delete account (OAuth provider link)
-              await getPrismaWithEncryption().account.deleteMany({
-                where: { userId: user.id },
-              });
-
-              // Delete the user record
-              await getPrismaWithEncryption().user.delete({
-                where: { id: user.id },
-              });
-
-              authDebugLog("info", "Cleaned up unauthorized SSO user records", {
-                userId: user.id,
-              });
-            } catch (cleanupError) {
-              getLogger().error(
-                "Failed to clean up unauthorized SSO user records",
-                cleanupError instanceof Error
-                  ? cleanupError
-                  : new Error(String(cleanupError)),
-                { userId: user.id },
-              );
             }
+            await getPrismaWithEncryption().session.deleteMany({
+              where: { sessionToken, userId: user.id },
+            });
 
             // Redirect to error page with encoded message
             const errorUrl = new URL(
@@ -1064,8 +1091,6 @@ const createAuth = () =>
         });
 
         if (linkResult.status === "blocked") {
-          // For OAuth, this shouldn't happen as we validated above
-          // For email/password, log and continue (don't block login, just Person linkage)
           getLogger().error(
             "Failed to auto-link user to person",
             new Error(linkResult.message ?? "Unknown error"),
@@ -1075,6 +1100,20 @@ const createAuth = () =>
               reason: linkResult.reason,
             },
           );
+          if (isOAuthCallback) {
+            const sessionToken = ctx.context.newSession?.session?.token;
+            if (!sessionToken) {
+              throw new APIError("INTERNAL_SERVER_ERROR", {
+                message: "Unable to revoke the unauthorized session.",
+              });
+            }
+            await getPrismaWithEncryption().session.deleteMany({
+              where: { sessionToken, userId: user.id },
+            });
+            throw new APIError("FORBIDDEN", {
+              message: "Unable to link this Microsoft account to an employee.",
+            });
+          }
           return;
         }
 

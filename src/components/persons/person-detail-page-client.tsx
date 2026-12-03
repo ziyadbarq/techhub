@@ -86,7 +86,10 @@ import {
   getPersonDetailsAction,
   getPersonLinkedUserAction,
 } from "@/interface-adapters/controllers/person-details.controller";
-import { syncPersonFromGraphAction } from "@/interface-adapters/controllers/microsoft-graph.controller";
+import {
+  getUserSyncJobStatusAction,
+  syncPersonFromGraphAction,
+} from "@/interface-adapters/controllers/microsoft-graph.controller";
 import {
   createUserForPersonAction,
   linkUserToPersonAction,
@@ -149,6 +152,61 @@ export function PersonDetailPageClient({
     "email" | "password" | "both" | null
   >(null);
   const [isSyncingFromGraph, setIsSyncingFromGraph] = useState(false);
+  const [syncJobId, setSyncJobId] = useState<string | null>(null);
+  const [syncLabel, setSyncLabel] = useState("Queued");
+
+  useEffect(() => {
+    if (!syncJobId) return;
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const check = async () => {
+      try {
+        const status = await getUserSyncJobStatusAction(syncJobId);
+        if (cancelled) return;
+        if (!status.success) {
+          toast.error(status.error);
+        } else if (status.data.state === "completed") {
+          const updated = await getPersonDetailsAction(person.id);
+          if (cancelled) return;
+          if (updated.success) {
+            setPerson(updated.data);
+            toast.success("Person synced from Microsoft Graph");
+            router.refresh();
+          } else {
+            toast.error(`Sync completed, but refresh failed: ${updated.error}`);
+          }
+        } else if (status.data.state === "failed") {
+          toast.error(status.data.error || "Person sync failed");
+        } else {
+          setSyncLabel(
+            status.data.workerAvailable === false
+              ? "Worker unavailable"
+              : status.data.state === "active"
+                ? `Syncing ${status.data.progress}%`
+                : status.data.queuePaused
+                  ? "Queue paused"
+                  : status.data.state === "delayed"
+                    ? "Retry scheduled"
+                    : "Queued",
+          );
+          timer = setTimeout(check, 5000);
+          return;
+        }
+      } catch {
+        if (cancelled) return;
+        toast.error(
+          "Unable to check sync status; inspect the worker dashboard",
+        );
+      }
+      setSyncJobId(null);
+      setIsSyncingFromGraph(false);
+    };
+    void check();
+    return () => {
+      cancelled = true;
+      if (timer) clearTimeout(timer);
+    };
+  }, [syncJobId, person.id, router]);
 
   // Permission checks
   const canUpdate = hasPermission(PERMISSIONS.PERSONS_UPDATE);
@@ -463,18 +521,20 @@ Please change your password after first login.`;
     try {
       const result = await syncPersonFromGraphAction(person.id);
       if (result.success) {
-        const updated = await getPersonDetailsAction(person.id);
-        if (updated.success) {
-          setPerson(updated.data);
-        }
-        toast.success("Person synced from Microsoft Graph");
-        router.refresh();
+        setSyncLabel("Queued");
+        setSyncJobId(result.data.jobId);
+        toast.info(
+          "Person sync queued. It will start after earlier sync jobs; the start time is not yet known.",
+          {
+            description: `Job ${result.data.jobId}. It continues if you leave this page.`,
+          },
+        );
       } else {
         toast.error(result.error ?? "Failed to sync person");
+        setIsSyncingFromGraph(false);
       }
     } catch {
       toast.error("Failed to sync person");
-    } finally {
       setIsSyncingFromGraph(false);
     }
   };
@@ -627,7 +687,7 @@ Please change your password after first login.`;
                     <RefreshCw
                       className={`mr-2 h-4 w-4 ${isSyncingFromGraph ? "animate-spin" : ""}`}
                     />
-                    {isSyncingFromGraph ? "Syncing..." : "Sync from Entra"}
+                    {isSyncingFromGraph ? `${syncLabel}...` : "Sync from Entra"}
                   </Button>
                 </TooltipTrigger>
                 <TooltipContent>
@@ -683,7 +743,7 @@ Please change your password after first login.`;
                     <RefreshCw
                       className={`mr-2 h-4 w-4 ${isSyncingFromGraph ? "animate-spin" : ""}`}
                     />
-                    {isSyncingFromGraph ? "Syncing..." : "Sync from Entra"}
+                    {isSyncingFromGraph ? `${syncLabel}...` : "Sync from Entra"}
                   </DropdownMenuItem>
                 )}
 

@@ -14,18 +14,17 @@ import { requirePermission } from "@/lib/permissions/server";
 import { getCurrentUserId } from "@/lib/auth/session";
 import { PERMISSIONS } from "@/core/domain/value-objects/permission-key";
 
-import type { SyncUsersFromGraphUseCase } from "@/core/use-cases/foundation/person";
 import type { CreateOrganizationUnitUseCase } from "@/core/use-cases/foundation/organization-unit";
 import { IMicrosoftGraphService } from "@/core/services/microsoft-graph.service.interface";
 import type { IConfigService } from "@/core/services/config.service.interface";
 import type { IOrganizationUnitRepository } from "@/core/repositories/organization-unit.repository.interface";
 import type { IRoleRepository } from "@/core/repositories/role-repository.interface";
 import type { IPersonRepository } from "@/core/repositories/person.repository.interface";
-import type { SyncResult } from "@/lib/schemas/graph-user.schema";
 import { OrganizationUnitType } from "@/core/domain/value-objects/foundation-enums";
 import { z } from "zod";
 import type { IJobQueueService } from "@/core/services/job-queue.service.interface";
 import { MAINTENANCE_JOBS, QUEUE_NAMES } from "@/core/domain/jobs/job-names";
+import type { UserSyncFromGraphJobData } from "@/core/domain/jobs/job-data.types";
 
 /**
  * Schema for sync options
@@ -42,20 +41,6 @@ export type SyncOptionsDTO = z.infer<typeof SyncOptionsSchema>;
 /**
  * Sync result presenter type
  */
-export interface SyncResultDTO {
-  created: number;
-  updated: number;
-  deactivated: number;
-  /** Users auto-excluded due to missing department (service accounts) */
-  excluded: number;
-  errorCount: number;
-  errors: Array<{
-    azureAdId: string;
-    email?: string;
-    error: string;
-  }>;
-}
-
 export interface EnqueuedSyncResultDTO {
   jobId: string;
 }
@@ -117,47 +102,48 @@ export async function testGraphConnectionAction(): Promise<
  * Synchronizes users from Microsoft Entra ID (Azure AD) to local Person records.
  * Uses azureAdId as the immutable source of truth for identity.
  */
+async function queueUserSync(
+  data: UserSyncFromGraphJobData,
+): Promise<ActionResponse<EnqueuedSyncResultDTO>> {
+  const queue = getContainer().get<IJobQueueService>(
+    DI_TOKENS.IJobQueueService,
+  );
+  if (!(await queue.hasActiveWorkers(QUEUE_NAMES.USER_SYNC))) {
+    return {
+      success: false,
+      error: "No user sync worker is available. Check the worker dashboard.",
+    };
+  }
+  if (await queue.isQueuePaused(QUEUE_NAMES.USER_SYNC)) {
+    return {
+      success: false,
+      error: "The user sync queue is paused. Check the worker dashboard.",
+    };
+  }
+  const jobId = await queue.addJob(
+    QUEUE_NAMES.USER_SYNC,
+    MAINTENANCE_JOBS.USER_SYNC_FROM_GRAPH,
+    data,
+  );
+  return { success: true, data: { jobId } };
+}
+
 export async function syncUsersFromGraphAction(
   options: SyncOptionsDTO,
-): Promise<ActionResponse<SyncResultDTO>> {
+): Promise<ActionResponse<EnqueuedSyncResultDTO>> {
   try {
     await requirePermission(PERMISSIONS.PERSONS_SYNC);
-
-    // Ensure Microsoft Graph module is loaded (HEAVY tier, lazy loaded)
-    await ensureModuleLoaded("microsoft-graph");
-
     const validated = SyncOptionsSchema.parse(options);
-
-    const container = getContainer();
-    const useCase = container.get<SyncUsersFromGraphUseCase>(
-      DI_TOKENS.SyncUsersFromGraphUseCase,
-    );
-
-    const result: SyncResult = await useCase.execute({
-      includeDisabled: validated.includeDisabled,
-      includeGuests: validated.includeGuests,
-      defaultOrgUnitId: validated.defaultOrgUnitId,
-      deactivateMissing: validated.deactivateMissing,
+    return await queueUserSync({
+      ...validated,
+      triggeredBy: (await getCurrentUserId()) ?? undefined,
+      createdAt: Date.now(),
     });
-
-    revalidatePath("/persons");
-
-    return {
-      success: true,
-      data: {
-        created: result.created,
-        updated: result.updated,
-        deactivated: result.deactivated,
-        excluded: result.excluded,
-        errorCount: result.errors.length,
-        errors: result.errors,
-      },
-    };
   } catch (error) {
     return handleControllerError(
       error,
       { function: "syncUsersFromGraphAction" },
-      "Failed to sync users from Microsoft Graph",
+      "Failed to queue users from Microsoft Graph",
     );
   }
 }
@@ -179,35 +165,14 @@ export async function enqueueUsersFromGraphSyncAction(
     }).parse(options);
 
     const currentUserId = await getCurrentUserId();
-    const queue = getContainer().get<IJobQueueService>(
-      DI_TOKENS.IJobQueueService,
-    );
-    if (!(await queue.hasActiveWorkers(QUEUE_NAMES.USER_SYNC))) {
-      return {
-        success: false,
-        error: "No user sync worker is available. Check the worker dashboard.",
-      };
-    }
-    if (await queue.isQueuePaused(QUEUE_NAMES.USER_SYNC)) {
-      return {
-        success: false,
-        error: "The user sync queue is paused. Check the worker dashboard.",
-      };
-    }
-    const jobId = await queue.addJob(
-      QUEUE_NAMES.USER_SYNC,
-      MAINTENANCE_JOBS.USER_SYNC_FROM_GRAPH,
-      {
-        includeDisabled: validated.includeDisabled,
-        includeGuests: validated.includeGuests,
-        defaultOrgUnitId: validated.defaultOrgUnitId,
-        deactivateMissing: validated.deactivateMissing,
-        triggeredBy: currentUserId ?? undefined,
-        createdAt: Date.now(),
-      },
-    );
-
-    return { success: true, data: { jobId } };
+    return await queueUserSync({
+      includeDisabled: validated.includeDisabled,
+      includeGuests: validated.includeGuests,
+      defaultOrgUnitId: validated.defaultOrgUnitId,
+      deactivateMissing: validated.deactivateMissing,
+      triggeredBy: currentUserId ?? undefined,
+      createdAt: Date.now(),
+    });
   } catch (error) {
     return handleControllerError(
       error,
@@ -217,10 +182,14 @@ export async function enqueueUsersFromGraphSyncAction(
   }
 }
 
-export async function getUserSyncJobStatusAction(
-  jobId: string,
-): Promise<
-  ActionResponse<{ state: string; progress: number; error?: string }>
+export async function getUserSyncJobStatusAction(jobId: string): Promise<
+  ActionResponse<{
+    state: string;
+    progress: number;
+    error?: string;
+    queuePaused?: boolean;
+    workerAvailable?: boolean;
+  }>
 > {
   try {
     await requirePermission(PERMISSIONS.PERSONS_SYNC);
@@ -232,12 +201,24 @@ export async function getUserSyncJobStatusAction(
     if (!job || job.name !== MAINTENANCE_JOBS.USER_SYNC_FROM_GRAPH) {
       return { success: false, error: "Sync job not found" };
     }
+    if (job.state === "completed") {
+      revalidatePath("/persons", "layout");
+    }
+    const pending = !["completed", "failed"].includes(job.state);
+    const [queuePaused, workerAvailable] = pending
+      ? await Promise.all([
+          queue.isQueuePaused(QUEUE_NAMES.USER_SYNC),
+          queue.hasActiveWorkers(QUEUE_NAMES.USER_SYNC),
+        ])
+      : [undefined, undefined];
     return {
       success: true,
       data: {
         state: job.state,
         progress: job.progress,
         error: job.failedReason,
+        queuePaused,
+        workerAvailable,
       },
     };
   } catch (error) {
@@ -256,7 +237,7 @@ export async function getUserSyncJobStatusAction(
  */
 export async function syncPersonFromGraphAction(
   personId: string,
-): Promise<ActionResponse<SyncResultDTO>> {
+): Promise<ActionResponse<EnqueuedSyncResultDTO>> {
   try {
     await requirePermission(PERMISSIONS.PERSONS_SYNC);
 
@@ -287,39 +268,15 @@ export async function syncPersonFromGraphAction(
       };
     }
 
-    const useCase = container.get<SyncUsersFromGraphUseCase>(
-      DI_TOKENS.SyncUsersFromGraphUseCase,
-    );
-
-    const result: SyncResult = await useCase.execute({
+    return await queueUserSync({
       targetAzureIds: [person.azureAdId],
       includeDisabled: true,
       includeGuests: false,
       defaultOrgUnitId: person.orgUnitId,
       deactivateMissing: false,
+      triggeredBy: (await getCurrentUserId()) ?? undefined,
+      createdAt: Date.now(),
     });
-
-    if (result.errors.length > 0) {
-      return {
-        success: false,
-        error: `Person sync incomplete: ${result.errors[0]?.error ?? "unknown error"}`,
-      };
-    }
-
-    revalidatePath("/persons");
-    revalidatePath(`/persons/${personId}`);
-
-    return {
-      success: true,
-      data: {
-        created: result.created,
-        updated: result.updated,
-        deactivated: result.deactivated,
-        excluded: result.excluded,
-        errorCount: result.errors.length,
-        errors: result.errors,
-      },
-    };
   } catch (error) {
     return handleControllerError(
       error,

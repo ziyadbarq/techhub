@@ -85,6 +85,7 @@ export function PersonsPageClient({
   const [isTogglingExclusion, setIsTogglingExclusion] = useState(false);
   const [isSyncing, setIsSyncing] = useState(false);
   const [syncJobId, setSyncJobId] = useState<string | null>(null);
+  const [syncLabel, setSyncLabel] = useState("Queued");
 
   // View state
   const [activeView, setActiveView] = useState<ViewType>("table");
@@ -201,6 +202,17 @@ export function PersonsPageClient({
         } else if (status.data.state === "failed") {
           toast.error(status.data.error || "Microsoft Graph sync failed");
         } else {
+          setSyncLabel(
+            status.data.workerAvailable === false
+              ? "Worker unavailable"
+              : status.data.state === "active"
+                ? `Syncing ${status.data.progress}%`
+                : status.data.queuePaused
+                  ? "Queue paused"
+                  : status.data.state === "delayed"
+                    ? "Retry scheduled"
+                    : "Queued",
+          );
           timer = setTimeout(check, 5000);
           return;
         }
@@ -381,7 +393,13 @@ export function PersonsPageClient({
       if (result.success) {
         queued = true;
         setSyncJobId(result.data.jobId);
-        toast.success("Microsoft Graph sync queued");
+        setSyncLabel("Queued");
+        toast.info(
+          "Microsoft Graph sync queued. It will start after earlier sync jobs; the start time is not yet known.",
+          {
+            description: `Job ${result.data.jobId}. It continues if you leave this page.`,
+          },
+        );
       } else {
         toast.error(result.error || "Sync failed");
       }
@@ -442,7 +460,7 @@ export function PersonsPageClient({
               <RefreshCw
                 className={`mr-2 h-4 w-4 ${isSyncing ? "animate-spin" : ""}`}
               />
-              {isSyncing ? "Syncing..." : "Sync Now"}
+              {isSyncing ? `${syncLabel}...` : "Sync Now"}
             </Button>
           )}
           {canCreate && statusFilter === "active" && (

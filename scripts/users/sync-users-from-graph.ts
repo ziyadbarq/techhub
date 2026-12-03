@@ -18,64 +18,34 @@ import {
 } from "../../src/infrastructure/database/prisma/client.js";
 import { confirm, select } from "@inquirer/prompts";
 import chalk from "chalk";
-import ora, { type Ora } from "ora";
+import ora from "ora";
+import { z } from "zod";
 import { initContainer, getContainer } from "../../src/di/container.js";
 import { DI_TOKENS } from "../../src/di/types.js";
-import type { SyncUsersFromGraphUseCase } from "../../src/core/use-cases/foundation/person/index.js";
 import { IMicrosoftGraphService } from "../../src/core/services/microsoft-graph.service.interface.js";
-import type {
-  GraphSyncProgress,
-  GraphSyncPhase,
-} from "../../src/lib/schemas/graph-sync-progress.types.js";
+import type { IJobQueueService } from "../../src/core/services/job-queue.service.interface.js";
+import {
+  MAINTENANCE_JOBS,
+  QUEUE_NAMES,
+} from "../../src/core/domain/jobs/job-names.js";
 
 // Global state
 let isDryRun = false;
-let currentSpinner: Ora | null = null;
-let lastPhase: GraphSyncPhase | null = null;
+let jobQueue: IJobQueueService | null = null;
 
-/**
- * Handle progress updates from the sync use case
- */
-function handleProgress(progress: GraphSyncProgress): void {
-  const { phase, phaseLabel, currentIndex, totalItems, stats } = progress;
-
-  // Phase changed - complete previous spinner and start new one
-  if (phase !== lastPhase) {
-    if (currentSpinner) {
-      currentSpinner.succeed();
-    }
-
-    // Don't start spinner for 'complete' phase
-    if (phase !== "complete") {
-      currentSpinner = ora({
-        text: phaseLabel,
-        color: "cyan",
-      }).start();
-    }
-
-    lastPhase = phase;
-  } else if (currentSpinner && phase !== "complete") {
-    // Same phase - update spinner text with progress
-    const statsText = buildStatsText(stats);
-    if (totalItems > 1 && currentIndex > 0) {
-      currentSpinner.text = `${phaseLabel} ${statsText}`;
-    } else {
-      currentSpinner.text = phaseLabel;
-    }
-  }
-}
-
-/**
- * Build stats text for spinner
- */
-function buildStatsText(stats: GraphSyncProgress["stats"]): string {
-  const parts: string[] = [];
-  if (stats.created > 0) parts.push(chalk.green(`+${stats.created}`));
-  if (stats.updated > 0) parts.push(chalk.blue(`↻${stats.updated}`));
-  if (stats.excluded > 0) parts.push(chalk.gray(`⊖${stats.excluded}`));
-  if (stats.errors > 0) parts.push(chalk.red(`✗${stats.errors}`));
-  return parts.length > 0 ? `(${parts.join(" ")})` : "";
-}
+const syncResultSchema = z.object({
+  created: z.number(),
+  updated: z.number(),
+  deactivated: z.number(),
+  excluded: z.number(),
+  errors: z.array(
+    z.object({
+      azureAdId: z.string(),
+      email: z.string().optional(),
+      error: z.string(),
+    }),
+  ),
+});
 
 /**
  * Display welcome banner
@@ -322,28 +292,76 @@ async function runSync(): Promise<void> {
     return;
   }
 
-  // Run sync
-  console.log(chalk.gray("\n⏳ Starting user synchronization...\n"));
-
-  // Reset spinner state
-  currentSpinner = null;
-  lastPhase = null;
-
   const container = getContainer();
-  const syncUseCase = container.get<SyncUsersFromGraphUseCase>(
-    DI_TOKENS.SyncUsersFromGraphUseCase,
-  );
+  jobQueue = container.get<IJobQueueService>(DI_TOKENS.IJobQueueService);
+  if (!(await jobQueue.hasActiveWorkers(QUEUE_NAMES.USER_SYNC))) {
+    throw new Error(
+      "No user sync worker is available. Start the worker first.",
+    );
+  }
+  if (await jobQueue.isQueuePaused(QUEUE_NAMES.USER_SYNC)) {
+    throw new Error("The user sync queue is paused. Resume it first.");
+  }
 
   const startTime = Date.now();
-
-  const result = await syncUseCase.execute({
-    includeDisabled,
-    includeGuests,
-    defaultOrgUnitId,
-    deactivateMissing,
-    dryRun: isDryRun,
-    onProgress: handleProgress,
-  });
+  const jobId = await jobQueue.addJob(
+    QUEUE_NAMES.USER_SYNC,
+    MAINTENANCE_JOBS.USER_SYNC_FROM_GRAPH,
+    {
+      includeDisabled,
+      includeGuests,
+      defaultOrgUnitId,
+      deactivateMissing,
+      dryRun: isDryRun,
+      createdAt: Date.now(),
+    },
+    { attempts: 1 },
+  );
+  console.log(
+    chalk.gray(
+      `\nQueued job ${jobId}. It starts after earlier sync jobs; the start time is unknown.`,
+    ),
+  );
+  console.log(
+    chalk.gray(
+      "The job continues if this script exits; use the worker dashboard to check it.\n",
+    ),
+  );
+  const spinner = ora("Waiting in the user sync queue").start();
+  let result: z.infer<typeof syncResultSchema>;
+  try {
+    while (true) {
+      const status = await jobQueue.getJobStatus(QUEUE_NAMES.USER_SYNC, jobId);
+      if (!status) throw new Error(`Sync job ${jobId} was not found`);
+      if (status.state === "failed") {
+        throw new Error(
+          status.failedReason || "User sync failed; check worker logs",
+        );
+      }
+      if (status.state === "completed") {
+        result = syncResultSchema.parse(status.returnValue);
+        spinner.succeed("User sync completed");
+        break;
+      }
+      const [paused, workerAvailable] = await Promise.all([
+        jobQueue.isQueuePaused(QUEUE_NAMES.USER_SYNC),
+        jobQueue.hasActiveWorkers(QUEUE_NAMES.USER_SYNC),
+      ]);
+      spinner.text = !workerAvailable
+        ? "Worker unavailable; the job has not completed"
+        : status.state === "active"
+          ? `User sync running (${status.progress}%)`
+          : paused
+            ? "Queue paused; the job will wait until it is resumed"
+            : status.state === "delayed"
+              ? "Retry scheduled (start time unknown)"
+              : "Waiting in the user sync queue (start time unknown)";
+      await new Promise((resolve) => setTimeout(resolve, 5000));
+    }
+  } catch (error) {
+    spinner.fail("User sync did not complete successfully");
+    throw error;
+  }
 
   const duration = ((Date.now() - startTime) / 1000).toFixed(2);
 
@@ -407,7 +425,8 @@ async function main(): Promise<void> {
     const isValid = await validateEnvironment();
     if (!isValid) {
       console.log(chalk.red("\n✗ Environment validation failed. Exiting."));
-      process.exit(1);
+      process.exitCode = 1;
+      return;
     }
 
     // Run sync
@@ -425,8 +444,9 @@ async function main(): Promise<void> {
     } else {
       console.error(chalk.red("\n✗ Fatal error:"), error);
     }
-    process.exit(1);
+    process.exitCode = 1;
   } finally {
+    if (jobQueue) await jobQueue.close();
     await prisma.$disconnect();
     await pool.end();
   }

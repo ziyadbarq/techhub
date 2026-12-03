@@ -47,7 +47,7 @@ function setup(opts: {
     findById: vi.fn(async (id: string) =>
       id === "boss" ? byAzure["aad-boss"] : null,
     ),
-    update: vi.fn().mockResolvedValue(undefined),
+    updateManager: vi.fn().mockResolvedValue(undefined),
   } as unknown as IPersonRepository;
   const orgUnits = {
     findById: vi
@@ -86,7 +86,7 @@ describe("PrepareLineManagerUseCase", () => {
       managerPersonId: "boss",
       linkedFromDirectory: true,
     });
-    expect(people.update).toHaveBeenCalled();
+    expect(people.updateManager).toHaveBeenCalledWith("me", "boss");
     expect(ensure.execute).toHaveBeenCalledWith({
       personIds: ["boss"],
       requestedBy: undefined,

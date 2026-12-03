@@ -156,7 +156,12 @@ export interface IPersonRepository {
   /**
    * Update person
    */
-  update(person: Person): Promise<Person>;
+  update(
+    person: Person,
+    options?: { syncLinkedUserEmail?: boolean },
+  ): Promise<Person>;
+
+  updateManager(id: string, managerId: string | null): Promise<void>;
 
   /**
    * Delete person

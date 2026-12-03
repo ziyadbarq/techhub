@@ -79,8 +79,8 @@ export class PrepareLineManagerUseCase {
             ? managerPerson.id
             : null;
         if (person.managerId !== managerId) {
+          await this.people.updateManager(person.id, managerId);
           person.update({ managerId });
-          await this.people.update(person);
           linkedFromDirectory = managerId !== null;
         }
         if (manager && !managerId) {
@@ -103,8 +103,8 @@ export class PrepareLineManagerUseCase {
         !currentManager.isActive ||
         currentManager.isExcluded
       ) {
+        await this.people.updateManager(person.id, null);
         person.update({ managerId: null });
-        await this.people.update(person);
       }
     }
 

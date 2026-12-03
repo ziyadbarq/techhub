@@ -174,6 +174,12 @@ export interface UserSyncFromGraphJobData extends BaseJobData {
    */
   deactivateMissing?: boolean;
 
+  /** Limit the sync to specific Entra user IDs. */
+  targetAzureIds?: string[];
+
+  /** Preview changes without writing them. */
+  dryRun?: boolean;
+
   /**
    * User who triggered the sync (for audit logging)
    */
