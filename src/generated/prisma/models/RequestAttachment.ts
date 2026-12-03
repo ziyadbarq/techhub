@@ -1490,7 +1490,7 @@ export interface RequestAttachmentDelegate<ExtArgs extends runtime.Types.Extensi
    *     // ... provide data here
    *   ]
    * })
-   *     
+   *
    */
   createMany<T extends RequestAttachmentCreateManyArgs>(args?: Prisma.SelectSubset<T, RequestAttachmentCreateManyArgs<ExtArgs>>): Prisma.PrismaPromise<Prisma.BatchPayload>
 
@@ -1817,7 +1817,7 @@ export interface RequestAttachmentFieldRefs {
   readonly supersedesId: Prisma.FieldRef<"RequestAttachment", 'String'>
   readonly createdAt: Prisma.FieldRef<"RequestAttachment", 'DateTime'>
 }
-    
+
 
 // Custom InputTypes
 /**

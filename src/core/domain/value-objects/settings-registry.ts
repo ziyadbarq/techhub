@@ -7,18 +7,10 @@
 import { SETTING_KEYS } from "./setting-keys";
 
 export type SettingTab =
-  | "general"
-  | "authentication"
-  | "email"
-  | "integrations"
-  | "environment";
+  "general" | "authentication" | "email" | "integrations" | "environment";
 
 export type SettingValueType =
-  | "string"
-  | "number"
-  | "boolean"
-  | "enum"
-  | "secret";
+  "string" | "number" | "boolean" | "enum" | "secret";
 
 export interface SettingDefinition {
   key: string;
@@ -112,6 +104,19 @@ const SETTINGS_DEFINITIONS: SettingDefinition[] = [
     requiresRestart: false,
     defaultValue: "30000",
     validation: { min: 5000, max: 300000 },
+  },
+  {
+    key: SETTING_KEYS.PERSON_AUTO_EXCLUDE_WITHOUT_DEPARTMENT,
+    label: "Auto-exclude users without department",
+    description:
+      "During Microsoft Graph sync, exclude people whose department is missing. When disabled, all synced people are included.",
+    tab: "general",
+    valueType: "boolean",
+    isSecret: false,
+    isEditable: true,
+    envVarName: "PERSON_AUTO_EXCLUDE_WITHOUT_DEPARTMENT",
+    requiresRestart: false,
+    defaultValue: "true",
   },
 
   // ==========================================

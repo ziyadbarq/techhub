@@ -40,3 +40,7 @@ fi
 
 # Recreate Prisma index file (both CI and local)
 node scripts/build/recreate-prisma-index.js
+
+# Prisma 7 emits trailing whitespace in generated JSDoc comments. Keep the
+# checked-in client stable across regeneration without reformatting its code.
+node scripts/build/normalize-prisma-generated.js

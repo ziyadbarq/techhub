@@ -137,13 +137,25 @@ scripts/
 
 ### One-Time Fixes (Archive)
 
-| Script                          | Purpose                             | Status    |
-| ------------------------------- | ----------------------------------- | --------- |
-| **fix-manifest-permissions.ts** | Fix route manifest permissions      | Completed |
-| **fix-prisma-imports.ts**       | Fix Prisma import paths             | Completed |
-| **fix-network-asset-tags.ts**   | Fix asset tag formatting            | Completed |
-| **check-user-person-links.ts**  | Diagnostic for user-person links    | Utility   |
-| **extract-lookup-values.ts**    | Extract lookup values for debugging | Utility   |
+| Script                          | Purpose                                                            | Status                      |
+| ------------------------------- | ------------------------------------------------------------------ | --------------------------- |
+| **fix-manifest-permissions.ts** | Fix route manifest permissions                                     | Completed                   |
+| **fix-prisma-imports.ts**       | Fix Prisma import paths                                            | Completed                   |
+| **fix-network-asset-tags.ts**   | Fix asset tag formatting                                           | Completed                   |
+| **check-user-person-links.ts**  | Diagnostic for user-person links                                   | Utility                     |
+| **extract-lookup-values.ts**    | Extract lookup values for debugging                                | Utility                     |
+| **cleanup-demo-data.ts**        | Safely remove exact dev-seeded employees/assets from a reviewed DB | `npm run cleanup:demo-data` |
+
+For the one-time demo-data cleanup, load the target database credentials and
+always run the command without arguments first. Review the displayed
+`host:port/database` target, exact email/asset allowlists, protected records, and
+planned counts. The script makes no changes by default. Back up the target
+database before applying, then apply against the database loaded from
+`DATABASE_URL`:
+
+```bash
+npm run cleanup:demo-data -- --apply
+```
 
 ## Common Workflows
 

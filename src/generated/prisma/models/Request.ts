@@ -4268,7 +4268,7 @@ export interface RequestDelegate<ExtArgs extends runtime.Types.Extensions.Intern
    *     // ... provide data here
    *   ]
    * })
-   *     
+   *
    */
   createMany<T extends RequestCreateManyArgs>(args?: Prisma.SelectSubset<T, RequestCreateManyArgs<ExtArgs>>): Prisma.PrismaPromise<Prisma.BatchPayload>
 
@@ -4613,7 +4613,7 @@ export interface RequestFieldRefs {
   readonly createdAt: Prisma.FieldRef<"Request", 'DateTime'>
   readonly updatedAt: Prisma.FieldRef<"Request", 'DateTime'>
 }
-    
+
 
 // Custom InputTypes
 /**

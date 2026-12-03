@@ -38,7 +38,13 @@ function existingPerson(azureAdId: string | null) {
   } as never);
 }
 
-function build(personByEmail: Person | null) {
+function build(
+  personByEmail: Person | null,
+  options?: {
+    autoExcludeWithoutDepartment?: boolean;
+    department?: string | null;
+  },
+) {
   const logger = {
     child: () => logger,
     info: vi.fn(),
@@ -77,9 +83,18 @@ function build(personByEmail: Person | null) {
     } as never,
     {
       isInternalUser: () => true,
-      transformGraphUserToPerson: () => PERSON_DATA,
+      transformGraphUserToPerson: () => ({
+        ...PERSON_DATA,
+        department:
+          options?.department === undefined
+            ? PERSON_DATA.department
+            : options.department,
+      }),
     } as never,
     { generateId: () => "new-id" } as never,
+    {
+      getBoolean: vi.fn(async () => options?.autoExcludeWithoutDepartment),
+    } as never,
   );
   return { useCase, personRepository };
 }
@@ -111,6 +126,33 @@ describe("Graph sync: people who existed before the sync", () => {
     expect(personRepository.update).not.toHaveBeenCalledWith(
       expect.objectContaining({ azureAdId: "entra-1" }),
     );
+  });
+
+  it("auto-excludes existing people without a department when enabled", async () => {
+    const person = existingPerson(null);
+    const { useCase, personRepository } = build(person, {
+      department: null,
+      autoExcludeWithoutDepartment: true,
+    });
+
+    await useCase.execute();
+
+    expect(personRepository.update).toHaveBeenCalled();
+    expect(person.isExcluded).toBe(true);
+  });
+
+  it("includes existing excluded people when department-based exclusion is disabled", async () => {
+    const person = existingPerson(null);
+    person.exclude();
+    const { useCase, personRepository } = build(person, {
+      department: null,
+      autoExcludeWithoutDepartment: false,
+    });
+
+    await useCase.execute();
+
+    expect(personRepository.update).toHaveBeenCalled();
+    expect(person.isExcluded).toBe(false);
   });
 });
 

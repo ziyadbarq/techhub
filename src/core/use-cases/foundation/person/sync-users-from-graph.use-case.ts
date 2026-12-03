@@ -23,11 +23,13 @@ import type { IOrganizationUnitRepository } from "@/core/repositories/organizati
 import type { ILocationRepository } from "@/core/repositories/location.repository.interface";
 import type { IRoleRepository } from "@/core/repositories/role-repository.interface";
 import { Person } from "@/core/domain/entities/person.entity";
+import { SETTING_KEYS } from "@/core/domain/value-objects/setting-keys";
 import type {
   IGraphUserMapperService,
   SyncResult,
   TransformGraphUserOptions,
 } from "@/core/services/graph-user-mapper.service.interface";
+import type { IConfigService } from "@/core/services/config.service.interface";
 import type { GraphUser } from "@/core/services/graph-user-mapper.service.interface";
 import { LogExecution } from "@/lib/decorators";
 import type { IIdGenerator } from "@/core/services/id-generator.service.interface";
@@ -127,6 +129,8 @@ export class SyncUsersFromGraphUseCase {
     private readonly graphUserMapper: IGraphUserMapperService,
     @inject(DI_TOKENS.IIdGenerator)
     private readonly idGenerator: IIdGenerator,
+    @inject(DI_TOKENS.IConfigService)
+    private readonly configService: IConfigService,
   ) {
     this.logger = logger.child({ useCase: "SyncUsersFromGraphUseCase" });
   }
@@ -218,6 +222,10 @@ export class SyncUsersFromGraphUseCase {
 
       // Build transform options with org unit, location, and role maps
       const transformOptions = await this.buildTransformOptions(options);
+      const autoExcludeWithoutDepartment =
+        (await this.configService.getBoolean(
+          SETTING_KEYS.PERSON_AUTO_EXCLUDE_WITHOUT_DEPARTMENT,
+        )) ?? true;
 
       this.reportProgress(
         onProgress,
@@ -384,24 +392,28 @@ export class SyncUsersFromGraphUseCase {
                 locationId: personData.locationId,
               });
 
-              // Auto-exclude users without department (service accounts, system accounts)
-              // If department becomes null/empty, exclude from TechHub
-              // If department is set, include in TechHub
               const hasDepartment = !!personData.department?.trim();
-              if (!hasDepartment && !existingPerson.isExcluded) {
+              const shouldExclude =
+                autoExcludeWithoutDepartment && !hasDepartment;
+              if (shouldExclude && !existingPerson.isExcluded) {
                 existingPerson.exclude();
                 result.excluded++;
                 this.logger.debug("Auto-excluding user without department", {
                   azureAdId: personData.azureAdId,
                   email: personData.email,
                 });
-              } else if (hasDepartment && existingPerson.isExcluded) {
+              } else if (!shouldExclude && existingPerson.isExcluded) {
                 existingPerson.include();
-                this.logger.debug("Auto-including user with department", {
-                  azureAdId: personData.azureAdId,
-                  email: personData.email,
-                  department: personData.department,
-                });
+                this.logger.debug(
+                  autoExcludeWithoutDepartment
+                    ? "Auto-including user with department"
+                    : "Including user because department-based exclusion is disabled",
+                  {
+                    azureAdId: personData.azureAdId,
+                    email: personData.email,
+                    department: personData.department,
+                  },
+                );
               }
 
               await this.personRepository.update(existingPerson);
@@ -426,9 +438,8 @@ export class SyncUsersFromGraphUseCase {
                 locationId: personData.locationId,
               });
 
-              // Auto-exclude new users without department (service accounts, system accounts)
               const hasDepartment = !!personData.department?.trim();
-              if (!hasDepartment) {
+              if (autoExcludeWithoutDepartment && !hasDepartment) {
                 newPerson.exclude();
                 result.excluded++;
                 this.logger.debug(

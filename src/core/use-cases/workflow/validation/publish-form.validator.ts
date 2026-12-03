@@ -60,9 +60,6 @@ export function validateFormForPublish(
 
     // SYSTEM_FIELD checks
     if (field.type === "SYSTEM_FIELD") {
-      if (field.required) {
-        errors.push(`SYSTEM_FIELD "${field.key}" must not be required.`);
-      }
       const config = field.config as { systemField?: string } | undefined;
       if (
         !config?.systemField ||

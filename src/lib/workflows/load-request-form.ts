@@ -5,7 +5,7 @@ import { getCurrentUserId } from "@/lib/auth/session";
 import { FEATURE_FLAGS } from "@/lib/features/feature-flag-keys";
 import { requireFeature } from "@/lib/features/server";
 import { PERMISSIONS } from "@/core/domain/value-objects/permission-key";
-import { lineManagerPersonId } from "@/core/domain/workflow/line-manager";
+import { resolveRequesterSystemFields } from "@/core/use-cases/workflow/engine/requester-system-fields";
 import { prepareRequesterLineManager } from "./prepare-line-manager";
 import { requirePermission } from "@/lib/permissions/server";
 
@@ -67,39 +67,7 @@ export async function loadRequestFormData(formId: string) {
   // Link the line manager from Active Directory if it isn't yet.
   await prepareRequesterLineManager(userId, { ensureAccount: false });
 
-  // Resolve SYSTEM_FIELD values from requester's Person record
-  const person = await prisma.person.findFirst({
-    where: { userId, isActive: true },
-    select: {
-      id: true,
-      firstName: true,
-      lastName: true,
-      email: true,
-      managerId: true,
-      orgUnit: { select: { managerId: true } },
-    },
-  });
-  const systemFieldValues: Record<string, string> = {};
-  if (person) {
-    systemFieldValues["REQUESTER_NAME"] =
-      `${person.firstName} ${person.lastName}`.trim();
-    systemFieldValues["REQUESTER_EMAIL"] = person.email;
-    const managerPersonId = lineManagerPersonId({
-      id: person.id,
-      managerId: person.managerId,
-      orgUnitManagerId: person.orgUnit.managerId,
-    });
-    if (managerPersonId) {
-      const manager = await prisma.person.findUnique({
-        where: { id: managerPersonId },
-        select: { firstName: true, lastName: true },
-      });
-      if (manager) {
-        systemFieldValues["REQUESTER_MANAGER_NAME"] =
-          `${manager.firstName} ${manager.lastName}`.trim();
-      }
-    }
-  }
+  const systemFieldValues = await resolveRequesterSystemFields(prisma, userId);
 
   return { form, orgUsers, formNameToId, systemFieldValues };
 }

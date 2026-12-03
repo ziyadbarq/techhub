@@ -1,0 +1,94 @@
+/**
+ * @vitest-environment jsdom
+ */
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { useEffect } from "react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { SubmitRequestForm } from "./submit-form";
+
+const push = vi.fn();
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
+vi.mock("@/components/workflows/form-renderer", () => ({
+  FormRenderer: ({
+    onVisibleFieldsChange,
+  }: {
+    onVisibleFieldsChange: (keys: string[]) => void;
+  }) => {
+    useEffect(
+      () => onVisibleFieldsChange(["manager"]),
+      [onVisibleFieldsChange],
+    );
+    return null;
+  },
+}));
+
+const schema = {
+  fields: [
+    {
+      key: "manager",
+      label: "Manager",
+      type: "SYSTEM_FIELD",
+      required: true,
+      position: 0,
+      config: { systemField: "REQUESTER_MANAGER_NAME" },
+    },
+  ],
+};
+
+describe("requester information submission", () => {
+  beforeEach(() => {
+    vi.stubGlobal("matchMedia", () => ({
+      matches: true,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }));
+    vi.stubGlobal("fetch", vi.fn());
+    push.mockReset();
+  });
+
+  it("allows a populated required manager without sending it as an answer", async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(
+      new Response(JSON.stringify({ requestId: "request" }), { status: 200 }),
+    );
+    render(
+      <SubmitRequestForm
+        formId="form"
+        schema={schema}
+        users={[]}
+        systemFieldValues={{ REQUESTER_MANAGER_NAME: "Line Manager" }}
+      />,
+    );
+    expect(screen.queryByText("1/1")).not.toBeNull();
+    fireEvent.click(
+      screen.getAllByRole("button", { name: "Submit request" })[1],
+    );
+    await waitFor(() => expect(push).toHaveBeenCalled());
+    expect(fetch).toHaveBeenCalledWith(
+      "/api/workflow/requests",
+      expect.objectContaining({
+        body: JSON.stringify({ formId: "form", fieldValues: {} }),
+      }),
+    );
+  });
+
+  it("explains that missing requester information needs an administrator", () => {
+    render(
+      <SubmitRequestForm
+        formId="form"
+        schema={schema}
+        users={[]}
+        systemFieldValues={{}}
+      />,
+    );
+    expect(screen.queryByText("0/1")).not.toBeNull();
+    fireEvent.click(
+      screen.getAllByRole("button", { name: "Submit request" })[1],
+    );
+    expect(
+      screen.getAllByText(
+        "Required requester information is unavailable: Manager. Contact your administrator.",
+      ).length,
+    ).toBeGreaterThan(0);
+    expect(fetch).not.toHaveBeenCalled();
+  });
+});

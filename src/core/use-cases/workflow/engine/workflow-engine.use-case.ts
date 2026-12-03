@@ -20,6 +20,7 @@ import {
   decideConditionalSkip,
   serviceFieldGatingStep,
 } from "./conditional-skip";
+import { resolveRequesterSystemFields } from "./requester-system-fields";
 import {
   isAccessServiceField,
   serviceSlugKey,
@@ -165,6 +166,7 @@ export class WorkflowEngine implements IWorkflowEngine {
           type: string;
           required?: boolean;
           config?: Record<string, unknown>;
+          visibility?: string;
           visibilityRules?: Expression;
         }>;
       };
@@ -235,6 +237,32 @@ export class WorkflowEngine implements IWorkflowEngine {
         }
       }
       for (const key of hiddenByCondition) delete sanitizedFieldValues[key];
+
+      const requiredSystemFields = (schema.fields ?? []).filter(
+        (f) =>
+          f.type === "SYSTEM_FIELD" &&
+          f.required &&
+          f.visibility !== "HIDDEN" &&
+          f.visibility !== "ADMINISTRATIVE" &&
+          !hiddenByCondition.has(f.key) &&
+          fieldStateAt(schemaWithStates, SUBMIT_STEP_KEY, f) !== "HIDDEN",
+      );
+      if (requiredSystemFields.length > 0) {
+        const systemValues = ctx.userId
+          ? await resolveRequesterSystemFields(tx, ctx.userId)
+          : {};
+        const missingSystemFields = requiredSystemFields.filter((f) => {
+          const systemKey = f.config?.systemField;
+          return (
+            typeof systemKey !== "string" || !systemValues[systemKey]?.trim()
+          );
+        });
+        if (missingSystemFields.length > 0) {
+          throw new InvalidStateError(
+            `Required requester information is unavailable: ${missingSystemFields.map((f) => f.label ?? f.key).join(", ")}. Contact your administrator.`,
+          );
+        }
+      }
 
       // Required-field guard (defense-in-depth — UI also validates).
       const missing: string[] = [];

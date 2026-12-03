@@ -34,6 +34,8 @@ DI wiring lives at [src/di/modules/workflow.module.ts](../../src/di/modules/work
 3. **Workflow builder** (`/workflows/designer/[id]`): the path reads top to bottom (approved → next step, rejected → back to the requester, no next step → completed). "Before you publish" lists problems and blocks publishing until fixed. Pure graph helpers live in `src/lib/workflows/builder/`.
 4. A form is offered to employees (Browse forms, submit page) only when the form **and** its approval path are published; the engine refuses submissions against an unpublished path.
 
+Visible required requester-info fields are checked against the requester's current account information at submission. If a value such as the line manager is unavailable, an administrator must update the account information; these read-only values are not accepted from the submitted form.
+
 ## Three-field state model
 
 Every `Request` is uniquely described at any instant by three orthogonal columns:

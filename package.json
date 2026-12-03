@@ -40,6 +40,7 @@
     "db:reset": "dotenv -e .env.local -- prisma migrate reset --force && npm run db:seed:dev",
     "db:backup": "bash scripts/deploy/db-backup.sh backup",
     "db:restore": "bash scripts/deploy/db-backup.sh restore",
+    "cleanup:demo-data": "dotenv -e .env.local -- tsx scripts/one-time/cleanup-demo-data.ts",
     "download:oci": "dotenv -e .env.local -- tsx scripts/imports/download-oci-data.ts",
     "compare:oci": "dotenv -e .env.local -- tsx scripts/imports/compare-oci-data.ts",
     "drift:check": "dotenv -e .env.local -- tsx scripts/db/verify-migration-drift.ts",

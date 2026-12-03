@@ -106,10 +106,11 @@ export function FormRenderer({
   invalidFieldKeys = [],
   formNameToId = {},
   mode = "submit",
-  systemFieldValues = {},
+  systemFieldValues,
   onVisibleFieldsChange,
   panels,
 }: FormRendererProps) {
+  const resolvedSystemFieldValues = systemFieldValues ?? {};
   const invalidSet = new Set(invalidFieldKeys);
   const update = (key: string, value: unknown) => {
     onChange({ ...values, [key]: value });
@@ -179,7 +180,7 @@ export function FormRenderer({
   // manager…) read as one details card, not as disabled inputs. Fields next
   // to each other share a card. Outside the submit form no values are
   // passed and the request page shows the requester itself.
-  const hasSystemValues = Object.keys(systemFieldValues).length > 0;
+  const hasSystemValues = systemFieldValues !== undefined;
   const systemGroupOf = new Map<string, FormFieldDef[]>();
   let group: FormFieldDef[] | null = null;
   for (const field of sortedFields) {
@@ -205,7 +206,7 @@ export function FormRenderer({
         <RequesterDetails
           key={field.key}
           fields={fields}
-          values={systemFieldValues}
+          values={resolvedSystemFieldValues}
         />
       );
     }
@@ -313,7 +314,7 @@ export function FormRenderer({
             users={users}
             onChange={(v) => update(field.key, v)}
             formNameToId={formNameToId}
-            systemFieldValues={systemFieldValues}
+            systemFieldValues={resolvedSystemFieldValues}
             onServiceSlug={(slug) => setServiceSlug(field.key, slug)}
             routeTarget={panels?.route ?? null}
           />
@@ -358,7 +359,7 @@ export function FormRenderer({
         ? createPortal(
             <RequesterDetails
               fields={allSystemFields}
-              values={systemFieldValues}
+              values={resolvedSystemFieldValues}
               stacked
             />,
             panels.requester,
