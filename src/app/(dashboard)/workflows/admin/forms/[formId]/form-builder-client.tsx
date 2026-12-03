@@ -1572,8 +1572,9 @@ function FieldEditor({
             </option>
           </select>
           <p className="text-caption text-stone mt-1">
-            Read-only. Value is resolved automatically at form load and never
-            stored in field values.
+            Read-only. Resolved from the requester&apos;s account and never
+            stored in field values. If required, it must be available when
+            submitting.
           </p>
         </label>
       )}

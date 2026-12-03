@@ -70,6 +70,13 @@ export function SubmitRequestForm({
   /** Fields the form currently shows; null until the form reports them. */
   const [visibleKeys, setVisibleKeys] = useState<string[] | null>(null);
   const isShown = (key: string) => !visibleKeys || visibleKeys.includes(key);
+  const fieldValue = (field: FormSchema["fields"][number]) => {
+    if (field.type !== "SYSTEM_FIELD") return values[field.key];
+    const systemKey = field.config?.systemField;
+    return typeof systemKey === "string"
+      ? systemFieldValues?.[systemKey]
+      : undefined;
+  };
   // Wide screens: the requester and the submit button sit in a side panel
   // that stays in view while the questions scroll. The approval path stays
   // in the form, under the service, where there is room to read it.
@@ -79,24 +86,20 @@ export function SubmitRequestForm({
   );
 
   const requiredShown = schema.fields.filter(
-    (f) =>
-      f.required && !NOT_ANSWERED_BY_REQUESTER.has(f.type) && isShown(f.key),
+    (f) => f.required && !NOT_VALIDATED_ON_SUBMIT.has(f.type) && isShown(f.key),
   );
-  const answered = requiredShown.filter((f) => !isEmpty(values[f.key]));
-  const remaining = requiredShown.filter((f) => isEmpty(values[f.key]));
+  const answered = requiredShown.filter((f) => !isEmpty(fieldValue(f)));
+  const remaining = requiredShown.filter((f) => isEmpty(fieldValue(f)));
 
   function validate(): string[] {
     // A field hidden by its condition (e.g. "GCP project" when the service
     // isn't GCP) is not required.
     const requiredFields = schema.fields.filter(
       (f) =>
-        f.required &&
-        f.type !== "SECTION_HEADER" &&
-        f.type !== "COMPUTED" &&
-        isShown(f.key),
+        f.required && !NOT_VALIDATED_ON_SUBMIT.has(f.type) && isShown(f.key),
     );
     return requiredFields
-      .filter((f) => isEmpty(values[f.key]))
+      .filter((f) => isEmpty(fieldValue(f)))
       .map((f) => f.key);
   }
 
@@ -117,11 +120,24 @@ export function SubmitRequestForm({
     const empty = validate();
     if (empty.length > 0) {
       setMissing(empty);
-      const labels = schema.fields
-        .filter((f) => empty.includes(f.key))
+      const missingFields = schema.fields.filter((f) => empty.includes(f.key));
+      const labels = missingFields
+        .filter((f) => f.type !== "SYSTEM_FIELD")
+        .map((f) => f.label);
+      const systemLabels = missingFields
+        .filter((f) => f.type === "SYSTEM_FIELD")
         .map((f) => f.label);
       setError(
-        `Please fill the required field${labels.length === 1 ? "" : "s"}: ${labels.join(", ")}`,
+        [
+          labels.length
+            ? `Please fill the required field${labels.length === 1 ? "" : "s"}: ${labels.join(", ")}.`
+            : null,
+          systemLabels.length
+            ? `Required requester information is unavailable: ${systemLabels.join(", ")}. Contact your administrator.`
+            : null,
+        ]
+          .filter(Boolean)
+          .join(" "),
       );
       return;
     }
@@ -172,7 +188,12 @@ export function SubmitRequestForm({
           onChange={(v) => {
             setValues(v);
             if (missing.length > 0) {
-              const stillMissing = missing.filter((key) => isEmpty(v[key]));
+              const stillMissing = missing.filter((key) => {
+                const field = schema.fields.find((f) => f.key === key);
+                return field?.type === "SYSTEM_FIELD"
+                  ? isEmpty(fieldValue(field))
+                  : isEmpty(v[key]);
+              });
               setMissing(stillMissing);
               if (stillMissing.length === 0) setError(null);
             }
@@ -203,7 +224,7 @@ export function SubmitRequestForm({
               <p className="text-body-sm-medium text-[var(--color-ink)]">
                 {remaining.length === 0
                   ? "Ready to submit"
-                  : `${remaining.length} required ${remaining.length === 1 ? "answer" : "answers"} left`}
+                  : `${remaining.length} required ${remaining.length === 1 ? "field" : "fields"} left`}
               </p>
               <p className="text-caption text-[var(--color-stone)]">
                 {answered.length}/{requiredShown.length}
@@ -221,20 +242,26 @@ export function SubmitRequestForm({
               <ul className="mt-3 space-y-1">
                 {remaining.slice(0, MAX_LISTED).map((f) => (
                   <li key={f.key}>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        document
-                          .getElementById(`field-${f.key}`)
-                          ?.scrollIntoView({
-                            behavior: "smooth",
-                            block: "center",
-                          })
-                      }
-                      className="text-caption w-full truncate rounded px-1.5 py-1 text-left text-[var(--color-charcoal)] hover:bg-[var(--color-surface-soft)] hover:text-[var(--color-ink)]"
-                    >
-                      {f.label}
-                    </button>
+                    {f.type === "SYSTEM_FIELD" ? (
+                      <span className="text-caption block px-1.5 py-1 text-[var(--color-charcoal)]">
+                        {f.label} (unavailable)
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          document
+                            .getElementById(`field-${f.key}`)
+                            ?.scrollIntoView({
+                              behavior: "smooth",
+                              block: "center",
+                            })
+                        }
+                        className="text-caption w-full truncate rounded px-1.5 py-1 text-left text-[var(--color-charcoal)] hover:bg-[var(--color-surface-soft)] hover:text-[var(--color-ink)]"
+                      >
+                        {f.label}
+                      </button>
+                    )}
                   </li>
                 ))}
                 {remaining.length > MAX_LISTED ? (
@@ -245,8 +272,8 @@ export function SubmitRequestForm({
               </ul>
             ) : (
               <p className="text-caption mt-3 flex items-center gap-1.5 text-[var(--color-stone)]">
-                <Check className="h-3.5 w-3.5" /> Every required question is
-                answered.
+                <Check className="h-3.5 w-3.5" /> All required fields are
+                complete.
               </p>
             )}
             <div className="mt-4 space-y-3">
@@ -266,9 +293,4 @@ export function SubmitRequestForm({
 /** Required answers named in the submit card; the rest are counted. */
 const MAX_LISTED = 4;
 
-/** Fields the requester doesn't fill in. */
-const NOT_ANSWERED_BY_REQUESTER = new Set([
-  "SECTION_HEADER",
-  "COMPUTED",
-  "SYSTEM_FIELD",
-]);
+const NOT_VALIDATED_ON_SUBMIT = new Set(["SECTION_HEADER", "COMPUTED"]);
