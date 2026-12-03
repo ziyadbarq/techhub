@@ -43,6 +43,10 @@
 >
 > See: [SYSTEM_SETUP.md](../features/SYSTEM_SETUP.md#sso-login-restriction-microsoft-oauth)
 
+### Department-Based Exclusion
+
+Microsoft Graph sync excludes people with a missing or blank department by default, treating them as possible service or system accounts. Admins can turn this behavior on or off from **Admin → Settings → General** using **Auto-exclude users without department**. When disabled, each synced person is included, including previously excluded people.
+
 ---
 
 ## Tech Stack Summary
