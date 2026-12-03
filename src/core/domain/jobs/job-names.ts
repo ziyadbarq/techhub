@@ -80,6 +80,7 @@ export const QUEUE_NAMES = {
   EMAIL: "email",
   TASKS: "tasks",
   MAINTENANCE: "maintenance",
+  USER_SYNC: "user-sync",
   WORKFLOW: "workflow",
 } as const;
 

@@ -161,12 +161,12 @@ export interface UserSyncFromGraphJobData extends BaseJobData {
   /**
    * Default organization unit ID for new users
    */
-  defaultOrgUnitId: string;
+  defaultOrgUnitId?: string;
 
   /**
    * Default primary role ID for new users
    */
-  defaultPrimaryRoleId: string;
+  defaultPrimaryRoleId?: string;
 
   /**
    * Whether to deactivate users not found in Graph

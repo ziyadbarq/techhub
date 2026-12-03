@@ -249,6 +249,44 @@ if (process.argv.includes("--seed-config-only")) {
   await runMigrations();
   await runSeedIfEmpty();
 
+  const { spawn } = await import("node:child_process");
+  console.log("[TechHub] Starting background worker...");
+  const worker = spawn(
+    process.execPath,
+    [
+      "--import",
+      "tsx",
+      "--import",
+      "./scripts/build/shim-server-only.js",
+      "src/infrastructure/services/queue/worker.ts",
+    ],
+    { stdio: "inherit", env: process.env },
+  );
+  let stopping = false;
+  worker.on("error", (error) => {
+    console.error("[TechHub] Background worker failed to start:", error);
+    process.exit(1);
+  });
+  worker.on("exit", (code, signal) => {
+    if (!stopping) {
+      console.error(
+        `[TechHub] Background worker exited (code=${code}, signal=${signal})`,
+      );
+      process.exit(1);
+    }
+  });
+  for (const signal of ["SIGTERM", "SIGINT"]) {
+    process.once(signal, () => {
+      stopping = true;
+      worker.once("exit", () => process.exit(0));
+      worker.kill(signal);
+      setTimeout(() => {
+        worker.kill("SIGKILL");
+        process.exit(1);
+      }, 30000).unref();
+    });
+  }
+
   console.log("[TechHub] Starting Next.js server...");
   await import("./server.js");
 }

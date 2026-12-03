@@ -225,6 +225,14 @@ export class BullMQService implements IJobQueueService {
   // Job Management
   // ========================================
 
+  async setGlobalConcurrency(
+    queueName: string,
+    concurrency: number,
+  ): Promise<void> {
+    const queue = await this.getQueue(queueName);
+    await queue.setGlobalConcurrency(concurrency);
+  }
+
   async addJob<T = unknown>(
     queueName: string,
     jobName: string,
@@ -353,12 +361,13 @@ export class BullMQService implements IJobQueueService {
         return null;
       }
 
-      const _state = await job.getState();
+      const state = await job.getState();
       const progress = job.progress as number;
 
       return {
         id: job.id!,
         name: job.name,
+        state,
         data: job.data,
         progress: typeof progress === "number" ? progress : 0,
         returnValue: job.returnvalue,

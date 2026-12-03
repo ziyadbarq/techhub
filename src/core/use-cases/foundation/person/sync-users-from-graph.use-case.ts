@@ -300,6 +300,13 @@ export class SyncUsersFromGraphUseCase {
         this.logger.warn("No Graph users available to sync", {
           targetAzureIds,
         });
+        if (result.errors.length === 0) {
+          result.errors.push({
+            azureAdId: hasTargetAzureIds ? targetAzureIds[0] : "",
+            error:
+              "No eligible Graph users were returned; no changes were made",
+          });
+        }
         return result;
       }
 
@@ -371,6 +378,15 @@ export class SyncUsersFromGraphUseCase {
             }
           }
 
+          if (
+            options?.dryRun &&
+            autoExcludeWithoutDepartment &&
+            !personData.department?.trim() &&
+            !existingPerson?.isExcluded
+          ) {
+            result.excluded++;
+          }
+
           if (existingPerson) {
             // Update existing person (including email, org unit, location which may change)
             if (!options?.dryRun) {
@@ -384,7 +400,10 @@ export class SyncUsersFromGraphUseCase {
                 title: personData.title,
                 department: personData.department,
                 office: personData.office,
-                isActive: personData.isActive,
+                isActive:
+                  !hasTargetAzureIds && !personData.isActive
+                    ? existingPerson.isActive
+                    : personData.isActive,
                 hireDate: personData.hireDate,
                 // Update org unit based on department mapping
                 orgUnitId: personData.orgUnitId,
@@ -397,13 +416,26 @@ export class SyncUsersFromGraphUseCase {
                 autoExcludeWithoutDepartment && !hasDepartment;
               if (shouldExclude && !existingPerson.isExcluded) {
                 existingPerson.exclude();
+                existingPerson.update({
+                  metadata: {
+                    ...existingPerson.metadata,
+                    graphAutoExcluded: true,
+                  },
+                });
                 result.excluded++;
                 this.logger.debug("Auto-excluding user without department", {
                   azureAdId: personData.azureAdId,
                   email: personData.email,
                 });
-              } else if (!shouldExclude && existingPerson.isExcluded) {
+              } else if (
+                !shouldExclude &&
+                existingPerson.isExcluded &&
+                existingPerson.metadata?.graphAutoExcluded === true
+              ) {
                 existingPerson.include();
+                const metadata = { ...existingPerson.metadata };
+                delete metadata.graphAutoExcluded;
+                existingPerson.update({ metadata });
                 this.logger.debug(
                   autoExcludeWithoutDepartment
                     ? "Auto-including user with department"
@@ -437,10 +469,14 @@ export class SyncUsersFromGraphUseCase {
                 orgUnitId: personData.orgUnitId,
                 locationId: personData.locationId,
               });
+              if (!personData.isActive) {
+                newPerson.deactivate();
+              }
 
               const hasDepartment = !!personData.department?.trim();
               if (autoExcludeWithoutDepartment && !hasDepartment) {
                 newPerson.exclude();
+                newPerson.update({ metadata: { graphAutoExcluded: true } });
                 result.excluded++;
                 this.logger.debug(
                   "Auto-excluding new user without department",
@@ -468,9 +504,45 @@ export class SyncUsersFromGraphUseCase {
         }
       }
 
-      // Pass 2: Link managers (using azureAdId for lookups)
+      // Reconcile account status before choosing eligible managers.
+      if (
+        !hasTargetAzureIds &&
+        (options?.deactivateMissing !== false || options?.includeDisabled)
+      ) {
+        this.logger.info("Pass 2: Deactivating removed users");
+        this.reportProgress(
+          onProgress,
+          "deactivating-removed",
+          "Checking for removed users...",
+          0,
+          1,
+          getStats(),
+          startTime,
+          -1,
+        );
+
+        const deactivatedCount = await this.deactivateRemovedUsers(
+          graphUsers,
+          result,
+          options?.deactivateMissing !== false,
+          options?.dryRun,
+        );
+        result.deactivated = deactivatedCount;
+
+        this.reportProgress(
+          onProgress,
+          "deactivating-removed",
+          `Deactivated ${deactivatedCount} removed users`,
+          1,
+          1,
+          getStats(),
+          startTime,
+          0,
+        );
+      }
+
       if (!options?.skipManagerLinking) {
-        this.logger.info("Pass 2: Linking managers");
+        this.logger.info("Pass 3: Linking managers");
         this.reportProgress(
           onProgress,
           "linking-managers",
@@ -484,6 +556,7 @@ export class SyncUsersFromGraphUseCase {
 
         await this.linkManagers(
           graphUsers.map((u) => u.id),
+          result,
           options?.dryRun,
           onProgress,
           startTime,
@@ -496,38 +569,6 @@ export class SyncUsersFromGraphUseCase {
           "Manager relationships linked",
           totalUsers,
           totalUsers,
-          getStats(),
-          startTime,
-          0,
-        );
-      }
-
-      // Pass 3: Deactivate users no longer in Graph
-      if (!hasTargetAzureIds && options?.deactivateMissing !== false) {
-        this.logger.info("Pass 3: Deactivating removed users");
-        this.reportProgress(
-          onProgress,
-          "deactivating-removed",
-          "Checking for removed users...",
-          0,
-          1,
-          getStats(),
-          startTime,
-          -1,
-        );
-
-        const deactivatedCount = await this.deactivateRemovedUsers(
-          graphUsers.map((u) => u.id),
-          options?.dryRun,
-        );
-        result.deactivated = deactivatedCount;
-
-        this.reportProgress(
-          onProgress,
-          "deactivating-removed",
-          `Deactivated ${deactivatedCount} removed users`,
-          1,
-          1,
           getStats(),
           startTime,
           0,
@@ -651,6 +692,7 @@ export class SyncUsersFromGraphUseCase {
    */
   private async linkManagers(
     graphUserIds: string[],
+    result: SyncResult,
     dryRun?: boolean,
     onProgress?: GraphSyncProgressCallback,
     startTime?: number,
@@ -663,7 +705,7 @@ export class SyncUsersFromGraphUseCase {
     const totalManagers = managerMap.size;
     let currentIndex = 0;
 
-    for (const [userAzureId, managerAzureId] of managerMap) {
+    for (const [userAzureId, managerResult] of managerMap) {
       currentIndex++;
 
       // Report progress every 20 manager links
@@ -682,14 +724,42 @@ export class SyncUsersFromGraphUseCase {
       }
 
       try {
+        if (managerResult.error) {
+          result.errors.push({
+            azureAdId: userAzureId,
+            error: `Manager lookup failed: ${managerResult.error}`,
+          });
+          continue;
+        }
         // Find both person and manager by their Azure AD IDs
         const person = await this.personRepository.findByAzureAdId(userAzureId);
-        const manager =
-          await this.personRepository.findByAzureAdId(managerAzureId);
+        const manager = managerResult.managerId
+          ? await this.personRepository.findByAzureAdId(managerResult.managerId)
+          : null;
 
-        if (person && manager && person.managerId !== manager.id) {
+        const validManager =
+          manager &&
+          manager.id !== person?.id &&
+          manager.isActive &&
+          !manager.isExcluded
+            ? manager
+            : null;
+        const managerWillBeCreated =
+          dryRun &&
+          managerResult.managerId &&
+          !manager &&
+          graphUserIds.includes(managerResult.managerId);
+        if (managerResult.managerId && !validManager && !managerWillBeCreated) {
+          result.errors.push({
+            azureAdId: userAzureId,
+            error:
+              "Directory manager is missing, inactive, excluded, or self-referential",
+          });
+        }
+        const managerId = validManager?.id ?? null;
+        if (person && person.managerId !== managerId) {
           if (!dryRun) {
-            person.update({ managerId: manager.id });
+            person.update({ managerId });
             await this.personRepository.update(person);
           }
           linkedCount++;
@@ -697,8 +767,12 @@ export class SyncUsersFromGraphUseCase {
       } catch (error) {
         this.logger.warn("Failed to link manager", {
           userAzureId,
-          managerAzureId,
+          managerAzureId: managerResult.managerId,
           error: error instanceof Error ? error.message : String(error),
+        });
+        result.errors.push({
+          azureAdId: userAzureId,
+          error: `Manager linking failed: ${error instanceof Error ? error.message : String(error)}`,
         });
       }
     }
@@ -710,36 +784,65 @@ export class SyncUsersFromGraphUseCase {
    * Deactivate persons no longer in Graph
    */
   private async deactivateRemovedUsers(
-    currentGraphIds: string[],
+    graphUsers: GraphUser[],
+    result: SyncResult,
+    checkMissing: boolean,
     dryRun?: boolean,
   ): Promise<number> {
-    const graphIdSet = new Set(currentGraphIds);
+    const graphById = new Map(graphUsers.map((user) => [user.id, user]));
 
     // Get all persons that have been synced from Graph (have azureAdId)
     const syncedPersons = await this.personRepository.findAllWithAzureAdId();
 
-    let deactivatedCount = 0;
+    const candidates: Person[] = [];
     for (const person of syncedPersons) {
-      // If person has azureAdId but is not in current Graph data, deactivate
-      if (
-        person.azureAdId &&
-        !graphIdSet.has(person.azureAdId) &&
-        person.isActive
-      ) {
-        if (!dryRun) {
-          person.update({
-            isActive: false,
-            terminationDate: new Date(),
-          });
-          await this.personRepository.update(person);
+      if (!person.azureAdId || !person.isActive) continue;
+      const current = graphById.get(person.azureAdId);
+      if (current) {
+        if (!current.accountEnabled) candidates.push(person);
+        continue;
+      }
+      if (!checkMissing) continue;
+      try {
+        const directoryUser = await this.graphService.fetchUser(
+          person.azureAdId,
+        );
+        if (!directoryUser || !directoryUser.accountEnabled) {
+          candidates.push(person);
         }
-        deactivatedCount++;
+      } catch (error) {
+        result.errors.push({
+          azureAdId: person.azureAdId,
+          error: `Could not verify missing user: ${error instanceof Error ? error.message : String(error)}`,
+        });
+      }
+    }
+
+    const activeCount = syncedPersons.filter(
+      (person) => person.isActive,
+    ).length;
+    if (candidates.length > 10 && candidates.length > activeCount * 0.1) {
+      result.errors.push({
+        azureAdId: "",
+        error: `Deactivation blocked: ${candidates.length} of ${activeCount} active synced people exceed the safety threshold`,
+      });
+      this.logger.warn("Mass deactivation blocked", {
+        candidates: candidates.length,
+        activeCount,
+      });
+      return 0;
+    }
+
+    for (const person of candidates) {
+      if (!dryRun) {
+        person.update({ isActive: false });
+        await this.personRepository.update(person);
       }
     }
 
     this.logger.info("Deactivation completed", {
-      deactivatedCount,
+      deactivatedCount: candidates.length,
     });
-    return deactivatedCount;
+    return candidates.length;
   }
 }

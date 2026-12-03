@@ -124,7 +124,6 @@ function displayHelp(): void {
   console.log(
     chalk.gray("  npm run sync:users -- --help    # Show this help\n"),
   );
-
   console.log(chalk.white("Environment Variables Required:"));
   console.log(chalk.gray("  AZURE_TENANT_ID      - Your Azure tenant ID"));
   console.log(
@@ -310,70 +309,6 @@ async function runSync(): Promise<void> {
         "⚠️  DRY-RUN MODE: Showing what would happen, but not applying changes.\n",
       ),
     );
-
-    // In dry-run mode, just show a preview
-    const container = getContainer();
-    const graphService = container.get<IMicrosoftGraphService>(
-      IMicrosoftGraphService,
-    );
-
-    const graphUsers = await graphService.fetchAllUsers({
-      includeDisabled,
-      includeGuests,
-    });
-
-    // Get existing persons with azureAdId
-    const existingPersons = await prisma.person.findMany({
-      where: { azureAdId: { not: null } },
-      select: { azureAdId: true },
-    });
-
-    const existingIds = new Set(existingPersons.map((p) => p.azureAdId));
-
-    const newUsers = graphUsers.filter((u) => !existingIds.has(u.id));
-    const updateUsers = graphUsers.filter((u) => existingIds.has(u.id));
-
-    console.log(chalk.cyan.bold("┌─────────────────────────────────────────┐"));
-    console.log(chalk.cyan.bold("│ Dry-Run Preview                         │"));
-    console.log(chalk.cyan.bold("└─────────────────────────────────────────┘"));
-    console.log(chalk.green(`  Would create: ${newUsers.length} new persons`));
-    console.log(
-      chalk.blue(`  Would update: ${updateUsers.length} existing persons`),
-    );
-    if (deactivateMissing) {
-      const graphIds = new Set(graphUsers.map((u) => u.id));
-      const toDeactivate = existingPersons.filter(
-        (p) => p.azureAdId && !graphIds.has(p.azureAdId),
-      );
-      console.log(
-        chalk.yellow(`  Would deactivate: ${toDeactivate.length} persons`),
-      );
-    }
-    console.log("");
-
-    // Show sample new users
-    if (newUsers.length > 0) {
-      console.log(chalk.gray("Sample new users (first 5):"));
-      for (const user of newUsers.slice(0, 5)) {
-        console.log(
-          chalk.gray(
-            `  ${user.displayName} <${user.mail || user.userPrincipalName}>`,
-          ),
-        );
-      }
-      if (newUsers.length > 5) {
-        console.log(chalk.gray(`  ... and ${newUsers.length - 5} more\n`));
-      } else {
-        console.log("");
-      }
-    }
-
-    console.log(
-      chalk.blue(
-        "✓ Dry-run complete. Run without --dry-run to apply changes.\n",
-      ),
-    );
-    return;
   }
 
   // Confirm before running
@@ -406,6 +341,7 @@ async function runSync(): Promise<void> {
     includeGuests,
     defaultOrgUnitId,
     deactivateMissing,
+    dryRun: isDryRun,
     onProgress: handleProgress,
   });
 
@@ -413,7 +349,13 @@ async function runSync(): Promise<void> {
 
   // Display results
   console.log(chalk.cyan.bold("\n┌─────────────────────────────────────────┐"));
-  console.log(chalk.cyan.bold("│ Sync Complete                           │"));
+  console.log(
+    chalk.cyan.bold(
+      isDryRun
+        ? "│ Dry-Run Preview                         │"
+        : "│ Sync Complete                           │",
+    ),
+  );
   console.log(chalk.cyan.bold("└─────────────────────────────────────────┘"));
   console.log(chalk.green(`  ✓ Created:     ${result.created}`));
   console.log(chalk.blue(`  ↻ Updated:     ${result.updated}`));
@@ -439,6 +381,7 @@ async function runSync(): Promise<void> {
     if (result.errors.length > 10) {
       console.log(chalk.red(`  ... and ${result.errors.length - 10} more\n`));
     }
+    process.exitCode = 1;
   }
 }
 

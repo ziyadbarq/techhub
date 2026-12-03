@@ -38,21 +38,18 @@ export class RequesterManagerAssigneeResolver implements IAssigneeResolver {
         orgUnit: { select: { managerId: true } },
       },
     });
-    const managerId = requesterPerson
-      ? lineManagerPersonId({
-          id: requesterPerson.id,
-          managerId: requesterPerson.managerId,
-          orgUnitManagerId: requesterPerson.orgUnit.managerId,
-        })
-      : null;
+    if (!requesterPerson) return [];
+    const managerId = lineManagerPersonId({
+      id: requesterPerson.id,
+      managerId: requesterPerson.managerId,
+      orgUnitManagerId: requesterPerson.orgUnit.managerId,
+    });
     if (!managerId) return [];
-
     const manager = await exec.tx.person.findUnique({
       where: { id: managerId },
-      select: { userId: true, isActive: true },
+      select: { userId: true, isActive: true, isExcluded: true },
     });
-    if (!manager?.userId || !manager.isActive) return [];
-
+    if (!manager?.userId || !manager.isActive || manager.isExcluded) return [];
     return [manager.userId];
   }
 }

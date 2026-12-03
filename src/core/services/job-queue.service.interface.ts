@@ -80,6 +80,7 @@ export interface RepeatableJobOptions {
 export interface JobStatus {
   id: string;
   name: string;
+  state: string;
   data: unknown;
   progress: number;
   returnValue?: unknown;
@@ -138,6 +139,7 @@ export interface QueueJobSummary {
  * - Supports multiple named queues
  */
 export interface IJobQueueService {
+  setGlobalConcurrency(queueName: string, concurrency: number): Promise<void>;
   // ========================================
   // Job Management
   // ========================================

@@ -8,6 +8,7 @@ const GRAPH_USER = {
   id: "entra-1",
   mail: "ahmed@barq.com",
   userPrincipalName: "ahmed@barq.com",
+  accountEnabled: true,
 };
 
 const PERSON_DATA = {
@@ -62,6 +63,16 @@ function build(
     create: vi.fn(async (p: Person) => p),
     update: vi.fn(async (p: Person) => p),
   };
+  const graphService = {
+    fetchAllUsers: vi.fn(async () => [GRAPH_USER]),
+    fetchAllManagers: vi.fn(
+      async () =>
+        new Map<string, { managerId: string | null; error?: string }>(),
+    ),
+    fetchUser: vi.fn(
+      async (_id: string): Promise<typeof GRAPH_USER | null> => null,
+    ),
+  };
   const useCase = new SyncUsersFromGraphUseCase(
     logger as never,
     personRepository as never,
@@ -76,15 +87,12 @@ function build(
         { id: "role-viewer", name: "viewer", displayName: "Viewer" },
       ]),
     } as never,
-    {
-      fetchAllUsers: vi.fn(async () => [GRAPH_USER]),
-      fetchAllManagers: vi.fn(async () => new Map()),
-      fetchUser: vi.fn(),
-    } as never,
+    graphService as never,
     {
       isInternalUser: () => true,
-      transformGraphUserToPerson: () => ({
+      transformGraphUserToPerson: (user: typeof GRAPH_USER) => ({
         ...PERSON_DATA,
+        isActive: user.accountEnabled,
         department:
           options?.department === undefined
             ? PERSON_DATA.department
@@ -96,7 +104,7 @@ function build(
       getBoolean: vi.fn(async () => options?.autoExcludeWithoutDepartment),
     } as never,
   );
-  return { useCase, personRepository };
+  return { useCase, personRepository, graphService };
 }
 
 describe("Graph sync: people who existed before the sync", () => {
@@ -141,7 +149,7 @@ describe("Graph sync: people who existed before the sync", () => {
     expect(person.isExcluded).toBe(true);
   });
 
-  it("includes existing excluded people when department-based exclusion is disabled", async () => {
+  it("preserves manually excluded people when department-based exclusion is disabled", async () => {
     const person = existingPerson(null);
     person.exclude();
     const { useCase, personRepository } = build(person, {
@@ -152,7 +160,85 @@ describe("Graph sync: people who existed before the sync", () => {
     await useCase.execute();
 
     expect(personRepository.update).toHaveBeenCalled();
+    expect(person.isExcluded).toBe(true);
+  });
+
+  it("re-includes a person previously auto-excluded by sync", async () => {
+    const person = existingPerson(null);
+    person.exclude();
+    person.update({ metadata: { graphAutoExcluded: true } });
+    const { useCase } = build(person, { autoExcludeWithoutDepartment: false });
+    await useCase.execute();
     expect(person.isExcluded).toBe(false);
+    expect(person.metadata?.graphAutoExcluded).toBeUndefined();
+  });
+
+  it("creates a newly imported disabled person as inactive", async () => {
+    const { useCase, personRepository, graphService } = build(null);
+    graphService.fetchAllUsers.mockResolvedValue([
+      { ...GRAPH_USER, accountEnabled: false },
+    ]);
+    await useCase.execute({ includeDisabled: true });
+    expect(personRepository.create.mock.calls[0][0].isActive).toBe(false);
+  });
+
+  it("clears a removed manager but preserves it on lookup failure", async () => {
+    const person = existingPerson(null);
+    person.update({ managerId: "old-manager" });
+    const setup = build(person);
+    setup.personRepository.findByAzureAdId.mockResolvedValue(person as never);
+    setup.graphService.fetchAllManagers.mockResolvedValue(
+      new Map([["entra-1", { managerId: null }]]),
+    );
+    await setup.useCase.execute();
+    expect(person.managerId).toBeNull();
+    person.update({ managerId: "old-manager" });
+    setup.graphService.fetchAllManagers.mockResolvedValue(
+      new Map([["entra-1", { managerId: null, error: "throttled" }]]),
+    );
+    const result = await setup.useCase.execute();
+    expect(person.managerId).toBe("old-manager");
+    expect(result.errors[0].error).toContain("throttled");
+  });
+
+  it("blocks mass deactivation above both safety thresholds", async () => {
+    const { useCase, personRepository } = build(null);
+    const missing = Array.from({ length: 11 }, (_, i) =>
+      existingPerson(`missing-${i}`),
+    );
+    personRepository.findAllWithAzureAdId.mockResolvedValue(missing as never);
+    const result = await useCase.execute({ skipManagerLinking: true });
+    expect(result.deactivated).toBe(0);
+    expect(missing.every((person) => person.isActive)).toBe(true);
+    expect(result.errors[0].error).toContain("Deactivation blocked");
+  });
+
+  it("allows 11 confirmed deactivations when they are exactly 10% of active people", async () => {
+    const { useCase, personRepository, graphService } = build(null);
+    const people = Array.from({ length: 110 }, (_, i) =>
+      existingPerson(`missing-${i}`),
+    );
+    personRepository.findAllWithAzureAdId.mockResolvedValue(people as never);
+    graphService.fetchUser.mockImplementation(async (id) =>
+      Number(id.slice("missing-".length)) < 11 ? null : { ...GRAPH_USER, id },
+    );
+    const result = await useCase.execute({ skipManagerLinking: true });
+    expect(result.deactivated).toBe(11);
+    expect(people.filter((person) => !person.isActive)).toHaveLength(11);
+    expect(result.errors).toEqual([]);
+  });
+
+  it("does not deactivate a filtered-out person whose directory account is enabled", async () => {
+    const { useCase, personRepository, graphService } = build(null);
+    const missing = existingPerson("filtered-user");
+    personRepository.findAllWithAzureAdId.mockResolvedValue([missing] as never);
+    graphService.fetchUser.mockResolvedValue({
+      ...GRAPH_USER,
+      id: "filtered-user",
+    });
+    const result = await useCase.execute({ skipManagerLinking: true });
+    expect(result.deactivated).toBe(0);
+    expect(missing.isActive).toBe(true);
   });
 });
 

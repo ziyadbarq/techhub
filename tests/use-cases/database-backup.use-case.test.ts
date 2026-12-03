@@ -144,6 +144,7 @@ class MockBackupRepository implements IDatabaseBackupRepository {
 }
 
 class MockJobQueue implements IJobQueueService {
+  async setGlobalConcurrency() {}
   public jobs: Array<{
     queue: string;
     name: string;

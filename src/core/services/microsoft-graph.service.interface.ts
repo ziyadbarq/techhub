@@ -110,22 +110,25 @@ export interface IMicrosoftGraphService {
    * Fetches managers for multiple users in batches.
    *
    * Optimized for bulk operations, processes users in batches to avoid
-   * API throttling. Returns a map of user Azure AD ID to manager Azure AD ID.
+   * API throttling. Each entry distinguishes a confirmed missing manager from
+   * a failed lookup.
    *
    * @param userIds - Array of Azure AD Object IDs
-   * @returns Promise resolving to Map<userId, managerId>
+   * @returns Promise resolving to lookup results keyed by user ID
    *
    * @example
    * ```typescript
    * const userIds = ['id1', 'id2', 'id3'];
    * const managerMap = await graphService.fetchAllManagers(userIds);
    *
-   * for (const [userId, managerId] of managerMap) {
-   *   console.log(`User ${userId} reports to ${managerId}`);
+   * for (const [userId, result] of managerMap) {
+   *   console.log(`User ${userId} reports to ${result.managerId}`);
    * }
    * ```
    */
-  fetchAllManagers(userIds: string[]): Promise<Map<string, string>>;
+  fetchAllManagers(
+    userIds: string[],
+  ): Promise<Map<string, { managerId: string | null; error?: string }>>;
 
   /**
    * Tests the connection to Microsoft Graph API.

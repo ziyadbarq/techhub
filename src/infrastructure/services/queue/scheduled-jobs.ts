@@ -130,6 +130,26 @@ export async function setupScheduledJobs(
   });
 
   // ==========================================
+  // Microsoft Graph User Sync
+  // ==========================================
+
+  await jobQueueService.scheduleJob(
+    QUEUE_NAMES.USER_SYNC,
+    MAINTENANCE_JOBS.USER_SYNC_FROM_GRAPH,
+    {
+      includeDisabled: false,
+      includeGuests: false,
+      deactivateMissing: true,
+      createdAt: Date.now(),
+    },
+    { pattern: "0 * * * *", tz: "UTC" },
+  );
+  logger.info("Microsoft Graph user sync scheduled", {
+    pattern: "0 * * * *",
+    timezone: "UTC",
+  });
+
+  // ==========================================
   // Microsoft Intune Device Sync
   // ==========================================
 

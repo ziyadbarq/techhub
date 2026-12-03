@@ -34,6 +34,7 @@ import {
 import {
   enqueueUsersFromGraphSyncAction,
   getPersonSyncDefaultsAction,
+  getUserSyncJobStatusAction,
 } from "@/interface-adapters/controllers/microsoft-graph.controller";
 import { DirectorySearch } from "@/components/employee-directory/directory-search";
 import {
@@ -83,6 +84,7 @@ export function PersonsPageClient({
   const [isLoading, setIsLoading] = useState(false);
   const [isTogglingExclusion, setIsTogglingExclusion] = useState(false);
   const [isSyncing, setIsSyncing] = useState(false);
+  const [syncJobId, setSyncJobId] = useState<string | null>(null);
 
   // View state
   const [activeView, setActiveView] = useState<ViewType>("table");
@@ -181,6 +183,42 @@ export function PersonsPageClient({
       // Silently fail
     }
   }, []);
+
+  useEffect(() => {
+    if (!syncJobId) return;
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const check = async () => {
+      try {
+        const status = await getUserSyncJobStatusAction(syncJobId);
+        if (cancelled) return;
+        if (!status.success) {
+          toast.error(status.error);
+        } else if (status.data.state === "completed") {
+          toast.success("Microsoft Graph sync completed");
+          void reloadData();
+          void loadExcludedCount();
+        } else if (status.data.state === "failed") {
+          toast.error(status.data.error || "Microsoft Graph sync failed");
+        } else {
+          timer = setTimeout(check, 5000);
+          return;
+        }
+      } catch {
+        if (cancelled) return;
+        toast.error(
+          "Unable to check sync status; inspect the worker dashboard",
+        );
+      }
+      setSyncJobId(null);
+      setIsSyncing(false);
+    };
+    void check();
+    return () => {
+      cancelled = true;
+      if (timer) clearTimeout(timer);
+    };
+  }, [syncJobId, reloadData, loadExcludedCount]);
 
   // Load excluded count on mount
   useEffect(() => {
@@ -323,6 +361,7 @@ export function PersonsPageClient({
   // Handle sync from Microsoft Graph
   const handleSync = useCallback(async () => {
     setIsSyncing(true);
+    let queued = false;
     try {
       // Fetch defaults for sync (BARQ org unit, viewer role)
       const defaults = await getPersonSyncDefaultsAction();
@@ -340,14 +379,16 @@ export function PersonsPageClient({
       });
 
       if (result.success) {
-        toast.success("Microsoft Graph sync started in the background");
+        queued = true;
+        setSyncJobId(result.data.jobId);
+        toast.success("Microsoft Graph sync queued");
       } else {
         toast.error(result.error || "Sync failed");
       }
     } catch {
       toast.error("Sync failed");
     } finally {
-      setIsSyncing(false);
+      if (!queued) setIsSyncing(false);
     }
   }, []);
 

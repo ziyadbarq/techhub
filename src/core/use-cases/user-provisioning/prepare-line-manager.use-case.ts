@@ -62,7 +62,7 @@ export class PrepareLineManagerUseCase {
     }
 
     let linkedFromDirectory = false;
-    if (!person.managerId && person.azureAdId && this.graph) {
+    if (person.azureAdId && this.graph) {
       try {
         const manager = await withTimeout(
           this.graph.fetchUserManager(person.azureAdId),
@@ -71,11 +71,19 @@ export class PrepareLineManagerUseCase {
         const managerPerson = manager
           ? await this.people.findByAzureAdId(manager.id)
           : null;
-        if (managerPerson && managerPerson.id !== person.id) {
-          person.update({ managerId: managerPerson.id });
+        const managerId =
+          managerPerson &&
+          managerPerson.id !== person.id &&
+          managerPerson.isActive &&
+          !managerPerson.isExcluded
+            ? managerPerson.id
+            : null;
+        if (person.managerId !== managerId) {
+          person.update({ managerId });
           await this.people.update(person);
-          linkedFromDirectory = true;
-        } else if (manager) {
+          linkedFromDirectory = managerId !== null;
+        }
+        if (manager && !managerId) {
           this.logger.warn("user-provisioning.line-manager.not-synced", {
             personId: person.id,
           });
@@ -85,6 +93,18 @@ export class PrepareLineManagerUseCase {
           personId: person.id,
           error: error instanceof Error ? error.message : String(error),
         });
+      }
+    }
+
+    if (person.managerId) {
+      const currentManager = await this.people.findById(person.managerId);
+      if (
+        !currentManager ||
+        !currentManager.isActive ||
+        currentManager.isExcluded
+      ) {
+        person.update({ managerId: null });
+        await this.people.update(person);
       }
     }
 

@@ -1,8 +1,60 @@
 # Microsoft Graph User Sync - Integration Guide
 
-> **Target File**: `docs/integrations/MS_GRAPH_USER_SYNC.md`
-> **Last Updated**: 2025-11-26
-> **Tested With**: Barq tenant (1000+ users)
+> The implementation notes below describe the current behavior. The remaining
+> code samples and checklists are historical design examples, not deployment
+> instructions or the current implementation.
+
+## Current implementation and operations
+
+- The background worker schedules a full user sync at the start of every hour
+  (UTC). Production `docker-start.mjs` starts the worker alongside the web
+  server; PM2 deployments run the existing separate worker. Redis must be
+  available. Worker replicas share the dedicated `user-sync` queue, whose
+  global concurrency is one. Check the worker dashboard for schedule and
+  failures. A missed run during an outage is not an immediate synchronization
+  guarantee.
+- **Sync Now** enqueues a durable job and displays completion or failure.
+  The person detail action refreshes one linked person synchronously. The
+  interactive `npm run sync:users` script is a separate manual path.
+- The sync selects a subset of user fields, not the complete Microsoft
+  profile. It imports names, email, first business phone, mobile, employee ID,
+  title, department, office, account status and hire date, and maps the
+  department and office to local organization units and locations. It does
+  not synchronize Graph group membership, photos, or Better Auth roles.
+- Missing selected properties or invalid users fail the fetch instead of
+  being treated as an empty profile. By default only enabled internal users
+  in the configured domain allowlist are imported. Missing people are checked
+  individually in Graph: only confirmed deleted or disabled accounts are
+  deactivated, not accounts merely excluded by a filter. More than 10
+  candidates **and** more than 10% of active linked people blocks the entire
+  deactivation pass and fails the job for investigation.
+- Managers are fetched separately. A confirmed missing or unavailable local
+  manager clears the old relationship; lookup failures preserve it and are
+  reported. Workflow preparation refreshes the manager and uses the
+  organization-unit manager when no direct manager is linked. A directory
+  lookup failure retains the previous link, so investigate stale-manager
+  errors before relying on approvals.
+- Deactivating or excluding a linked person through the Person repository
+  deletes their sessions transactionally. Better Auth's cookie session cache
+  is disabled so subsequent session checks consult the session store.
+- Department-based auto-exclusions are marked in Person metadata. Sync only
+  automatically re-includes people bearing that marker; manual exclusions
+  remain excluded. Existing excluded records without a marker are preserved
+  and should be reviewed before manual inclusion.
+- Profile sync updates `Person`; it does not automatically rename a linked
+  Better Auth user's email or revoke sessions when an account is disabled in
+  Entra before a sync detects it. Review identity changes and choose a
+  separate offboarding control where a shorter delay is required.
+- The dedicated queue serializes queued full syncs across replicas. The
+  interactive CLI and synchronous single-person refresh do not use that queue;
+  avoid running them concurrently with a full sync.
+- Revocation removes existing sessions. Microsoft SSO eligibility is checked
+  on login; review other enabled sign-in methods separately when designing
+  offboarding controls.
+
+Review Graph credentials, permissions, worker health, and the sync job after
+deployment. A worker or Redis outage, Graph errors, the safety threshold, or
+an incomplete profile can prevent a successful hourly run.
 
 ---
 
@@ -45,7 +97,7 @@
 
 ### Department-Based Exclusion
 
-Microsoft Graph sync excludes people with a missing or blank department by default, treating them as possible service or system accounts. Admins can turn this behavior on or off from **Admin → Settings → General** using **Auto-exclude users without department**. When disabled, each synced person is included, including previously excluded people.
+Microsoft Graph sync excludes people with a missing or blank department by default, treating them as possible service or system accounts. Admins can turn this behavior on or off from **Admin → Settings → General** using **Auto-exclude users without department**. Only exclusions created by this automatic rule are automatically reversed; manual and unmarked exclusions are preserved.
 
 ---
 
@@ -61,7 +113,7 @@ Microsoft Graph sync excludes people with a missing or blank department by defau
 - Email/password (configurable registration)
 - Microsoft Entra ID (Azure AD) OAuth with configurable tenant
 - AES-256-GCM encrypted OAuth token storage (PBKDF2, 100k iterations)
-- Cookie-based sessions (7-day expiry, 1-day refresh, 5-minute cache)
+- Cookie-based sessions (7-day expiry, 1-day refresh, no cookie session cache)
 
 **Authorization**: Custom RBAC system with 269 permissions across 14 groups. Server-side enforcement via `requirePermission()` in server components/actions; feature flags via `requireFeature()`.
 

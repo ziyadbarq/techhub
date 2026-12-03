@@ -828,7 +828,7 @@ const createAuth = () =>
       expiresIn: 60 * 60 * 24 * 7, // 7 days
       updateAge: 60 * 60 * 24, // 1 day
       cookieCache: {
-        enabled: true,
+        enabled: false,
         maxAge: 10 * 60, // 10 minutes (increased for internal enterprise app)
       },
     },

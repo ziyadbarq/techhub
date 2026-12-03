@@ -17,13 +17,15 @@ import { PERMISSIONS } from "@/core/domain/value-objects/permission-key";
 import type { SyncUsersFromGraphUseCase } from "@/core/use-cases/foundation/person";
 import type { CreateOrganizationUnitUseCase } from "@/core/use-cases/foundation/organization-unit";
 import { IMicrosoftGraphService } from "@/core/services/microsoft-graph.service.interface";
-import type { ILoggerService } from "@/core/services/logger.service.interface";
+import type { IConfigService } from "@/core/services/config.service.interface";
 import type { IOrganizationUnitRepository } from "@/core/repositories/organization-unit.repository.interface";
 import type { IRoleRepository } from "@/core/repositories/role-repository.interface";
 import type { IPersonRepository } from "@/core/repositories/person.repository.interface";
 import type { SyncResult } from "@/lib/schemas/graph-user.schema";
 import { OrganizationUnitType } from "@/core/domain/value-objects/foundation-enums";
 import { z } from "zod";
+import type { IJobQueueService } from "@/core/services/job-queue.service.interface";
+import { MAINTENANCE_JOBS, QUEUE_NAMES } from "@/core/domain/jobs/job-names";
 
 /**
  * Schema for sync options
@@ -176,49 +178,73 @@ export async function enqueueUsersFromGraphSyncAction(
       defaultPrimaryRoleId: z.string().min(1, "Primary role is required"),
     }).parse(options);
 
-    const container = getContainer();
     const currentUserId = await getCurrentUserId();
-    await ensureModuleLoaded("microsoft-graph");
-
-    const useCase = container.get<SyncUsersFromGraphUseCase>(
-      DI_TOKENS.SyncUsersFromGraphUseCase,
+    const queue = getContainer().get<IJobQueueService>(
+      DI_TOKENS.IJobQueueService,
     );
-    const logger = container
-      .get<ILoggerService>(DI_TOKENS.ILoggerService)
-      .child({ controller: "microsoft-graph" });
-
-    void useCase
-      .execute({
+    if (!(await queue.hasActiveWorkers(QUEUE_NAMES.USER_SYNC))) {
+      return {
+        success: false,
+        error: "No user sync worker is available. Check the worker dashboard.",
+      };
+    }
+    if (await queue.isQueuePaused(QUEUE_NAMES.USER_SYNC)) {
+      return {
+        success: false,
+        error: "The user sync queue is paused. Check the worker dashboard.",
+      };
+    }
+    const jobId = await queue.addJob(
+      QUEUE_NAMES.USER_SYNC,
+      MAINTENANCE_JOBS.USER_SYNC_FROM_GRAPH,
+      {
         includeDisabled: validated.includeDisabled,
         includeGuests: validated.includeGuests,
         defaultOrgUnitId: validated.defaultOrgUnitId,
         deactivateMissing: validated.deactivateMissing,
-      })
-      .then((result) => {
-        logger.info("Background Microsoft Graph sync completed", {
-          triggeredBy: currentUserId,
-          created: result.created,
-          updated: result.updated,
-          deactivated: result.deactivated,
-          excluded: result.excluded,
-          errorCount: result.errors.length,
-        });
-        revalidatePath("/persons");
-      })
-      .catch((error) => {
-        logger.error(
-          "Background Microsoft Graph sync failed",
-          error instanceof Error ? error : new Error(String(error)),
-          { triggeredBy: currentUserId },
-        );
-      });
+        triggeredBy: currentUserId ?? undefined,
+        createdAt: Date.now(),
+      },
+    );
 
-    return { success: true, data: { jobId: `background-${Date.now()}` } };
+    return { success: true, data: { jobId } };
   } catch (error) {
     return handleControllerError(
       error,
       { function: "enqueueUsersFromGraphSyncAction" },
       "Failed to queue Microsoft Graph user sync",
+    );
+  }
+}
+
+export async function getUserSyncJobStatusAction(
+  jobId: string,
+): Promise<
+  ActionResponse<{ state: string; progress: number; error?: string }>
+> {
+  try {
+    await requirePermission(PERMISSIONS.PERSONS_SYNC);
+    const id = z.string().min(1).parse(jobId);
+    const queue = getContainer().get<IJobQueueService>(
+      DI_TOKENS.IJobQueueService,
+    );
+    const job = await queue.getJobStatus(QUEUE_NAMES.USER_SYNC, id);
+    if (!job || job.name !== MAINTENANCE_JOBS.USER_SYNC_FROM_GRAPH) {
+      return { success: false, error: "Sync job not found" };
+    }
+    return {
+      success: true,
+      data: {
+        state: job.state,
+        progress: job.progress,
+        error: job.failedReason,
+      },
+    };
+  } catch (error) {
+    return handleControllerError(
+      error,
+      { function: "getUserSyncJobStatusAction" },
+      "Failed to get sync status",
     );
   }
 }
@@ -273,16 +299,10 @@ export async function syncPersonFromGraphAction(
       deactivateMissing: false,
     });
 
-    if (
-      result.errors.length > 0 &&
-      result.created === 0 &&
-      result.updated === 0
-    ) {
+    if (result.errors.length > 0) {
       return {
         success: false,
-        error:
-          result.errors[0]?.error ||
-          "Failed to sync person from Microsoft Graph",
+        error: `Person sync incomplete: ${result.errors[0]?.error ?? "unknown error"}`,
       };
     }
 
@@ -328,14 +348,14 @@ export async function getGraphSyncStatusAction(): Promise<
 
     const configErrors: string[] = [];
 
-    // Check required environment variables
-    if (!process.env.AZURE_TENANT_ID) {
+    const config = getContainer().get<IConfigService>(DI_TOKENS.IConfigService);
+    if (!(await config.get("AZURE_TENANT_ID"))) {
       configErrors.push("AZURE_TENANT_ID is not configured");
     }
-    if (!process.env.AZURE_CLIENT_ID) {
+    if (!(await config.get("AZURE_CLIENT_ID"))) {
       configErrors.push("AZURE_CLIENT_ID is not configured");
     }
-    if (!process.env.AZURE_CLIENT_SECRET) {
+    if (!(await config.get("AZURE_CLIENT_SECRET"))) {
       configErrors.push("AZURE_CLIENT_SECRET is not configured");
     }
 

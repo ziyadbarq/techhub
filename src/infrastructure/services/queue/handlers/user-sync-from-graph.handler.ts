@@ -12,6 +12,8 @@ import type { SyncUsersFromGraphUseCase } from "@/core/use-cases/foundation/pers
 import type { ILoggerService } from "@/core/services";
 import type { UserSyncFromGraphJobData } from "@/core/domain/jobs/job-data.types";
 import type { GraphSyncProgress } from "@/lib/schemas/graph-sync-progress.types";
+import type { SyncResult } from "@/lib/schemas/graph-user.schema";
+import type { IOrganizationUnitRepository } from "@/core/repositories/organization-unit.repository.interface";
 
 /**
  * Phase weights for calculating overall job progress (0-100)
@@ -20,8 +22,8 @@ const PHASE_WEIGHTS = {
   initializing: { start: 0, end: 5 },
   "fetching-users": { start: 5, end: 15 },
   "syncing-users": { start: 15, end: 70 },
-  "linking-managers": { start: 70, end: 90 },
-  "deactivating-removed": { start: 90, end: 98 },
+  "deactivating-removed": { start: 70, end: 80 },
+  "linking-managers": { start: 80, end: 98 },
   complete: { start: 100, end: 100 },
 } as const;
 
@@ -39,7 +41,7 @@ const PHASE_WEIGHTS = {
  */
 export async function handleUserSyncFromGraph(
   job: Job<UserSyncFromGraphJobData>,
-): Promise<void> {
+): Promise<SyncResult> {
   // Get services from DI container
   const container = getContainer();
   const syncUsersUseCase = container.get<SyncUsersFromGraphUseCase>(
@@ -58,8 +60,14 @@ export async function handleUserSyncFromGraph(
   await job.updateProgress(5);
 
   try {
+    const orgUnits = container.get<IOrganizationUnitRepository>(
+      DI_TOKENS.IOrganizationUnitRepository,
+    );
+    const defaultOrgUnitId =
+      job.data.defaultOrgUnitId ?? (await orgUnits.findByCode("BARQ"))?.id;
     // Progress callback that updates BullMQ job progress
-    const onProgress = async (progress: GraphSyncProgress): Promise<void> => {
+    let progressUpdates = Promise.resolve();
+    const onProgress = (progress: GraphSyncProgress): void => {
       const phaseWeight = PHASE_WEIGHTS[progress.phase];
       const phaseRange = phaseWeight.end - phaseWeight.start;
 
@@ -76,18 +84,26 @@ export async function handleUserSyncFromGraph(
         phaseWeight.start + phaseRange * phaseProgress,
       );
 
-      await job.updateProgress(overallProgress);
+      progressUpdates = progressUpdates
+        .then(() => job.updateProgress(overallProgress))
+        .catch((error: unknown) => {
+          logger.warn("Could not update user sync job progress", {
+            jobId: job.id,
+            error: error instanceof Error ? error.message : String(error),
+          });
+        });
     };
 
     // Execute user sync with progress callback
     const result = await syncUsersUseCase.execute({
       includeDisabled: job.data.includeDisabled ?? false,
       includeGuests: job.data.includeGuests ?? false,
-      defaultOrgUnitId: job.data.defaultOrgUnitId,
+      defaultOrgUnitId,
       deactivateMissing: job.data.deactivateMissing ?? true,
       onProgress,
     });
 
+    await progressUpdates;
     await job.updateProgress(98);
 
     // Log summary
@@ -114,6 +130,9 @@ export async function handleUserSyncFromGraph(
           error: e.error,
         })),
       });
+      throw new Error(
+        `User sync completed with ${result.errors.length} errors; see worker logs`,
+      );
     }
 
     await job.updateProgress(100);
@@ -124,6 +143,7 @@ export async function handleUserSyncFromGraph(
       updated: result.updated,
       deactivated: result.deactivated,
     });
+    return result;
   } catch (error) {
     logger.error(
       "Microsoft Graph user sync failed",

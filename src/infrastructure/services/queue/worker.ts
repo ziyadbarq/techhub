@@ -76,6 +76,8 @@ async function initializeDependencies(): Promise<void> {
   // Load Intune module for device sync jobs
   await loadHeavyModule("intune");
   log.info("initializeDependencies", "Intune module loaded");
+  await loadHeavyModule("microsoft-graph");
+  log.info("initializeDependencies", "Microsoft Graph module loaded");
 
   // Load OCI Sync module for cloud resource sync jobs
   await loadHeavyModule("oci-sync");
@@ -168,12 +170,6 @@ function createMaintenanceWorker(): BaseWorker {
   worker.registerHandler(
     RESERVATION_JOBS.SEND_REMINDERS,
     handleSendReservationReminders,
-  );
-
-  // Register Microsoft Graph user sync handler
-  worker.registerHandler(
-    MAINTENANCE_JOBS.USER_SYNC_FROM_GRAPH,
-    handleUserSyncFromGraph,
   );
 
   // Register Microsoft Intune device sync handler
@@ -272,6 +268,18 @@ function createWorkflowWorker(): BaseWorker {
   return worker;
 }
 
+function createUserSyncWorker(): BaseWorker {
+  const worker = new BaseWorker({
+    queueName: QUEUE_NAMES.USER_SYNC,
+    concurrency: 1,
+  });
+  worker.registerHandler(
+    MAINTENANCE_JOBS.USER_SYNC_FROM_GRAPH,
+    handleUserSyncFromGraph,
+  );
+  return worker;
+}
+
 /**
  * Start all workers
  */
@@ -283,8 +291,15 @@ async function startWorkers(): Promise<void> {
   const emailWorker = createEmailWorker();
   const maintenanceWorker = createMaintenanceWorker();
   const workflowWorker = createWorkflowWorker();
+  const userSyncWorker = createUserSyncWorker();
 
-  workers.push(taskWorker, emailWorker, maintenanceWorker, workflowWorker);
+  workers.push(
+    taskWorker,
+    emailWorker,
+    maintenanceWorker,
+    workflowWorker,
+    userSyncWorker,
+  );
 
   // Start all workers
   await Promise.all(workers.map((worker) => worker.start()));
@@ -318,14 +333,14 @@ async function main(): Promise<void> {
     // Initialize dependencies
     await initializeDependencies();
 
-    // Start workers
-    await startWorkers();
-
-    // Setup scheduled (recurring) jobs
     const container = getContainer();
     const jobQueueService = container.get<IJobQueueService>(
       DI_TOKENS.IJobQueueService,
     );
+    await jobQueueService.setGlobalConcurrency(QUEUE_NAMES.USER_SYNC, 1);
+    await startWorkers();
+
+    // Setup scheduled (recurring) jobs
     await setupScheduledJobs(jobQueueService);
     const isHealthy = await jobQueueService.isHealthy();
     const activeQueues = jobQueueService.getActiveQueues();

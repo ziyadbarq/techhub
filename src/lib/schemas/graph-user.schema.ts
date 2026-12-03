@@ -33,20 +33,20 @@ export const GraphUserSchema = z.object({
   displayName: z.string(),
   userPrincipalName: z.string(), // Login UPN (always present)
   accountEnabled: z.boolean(),
-  businessPhones: z.array(z.string()).default([]),
+  businessPhones: z.array(z.string()),
 
   // Usually present for internal users (~60-100%)
-  givenName: z.string().nullable().default(null),
-  surname: z.string().nullable().default(null),
-  mail: z.string().email().nullable().default(null),
-  jobTitle: z.string().nullable().default(null),
-  department: z.string().nullable().default(null),
-  mobilePhone: z.string().nullable().default(null),
-  officeLocation: z.string().nullable().default(null),
+  givenName: z.string().nullable(),
+  surname: z.string().nullable(),
+  mail: z.string().email().nullable(),
+  jobTitle: z.string().nullable(),
+  department: z.string().nullable(),
+  mobilePhone: z.string().nullable(),
+  officeLocation: z.string().nullable(),
 
   // Requires AD admin to populate (0% by default)
-  employeeId: z.string().nullable().default(null),
-  employeeHireDate: z.string().datetime().nullable().default(null),
+  employeeId: z.string().nullable(),
+  employeeHireDate: z.string().datetime().nullable(),
 });
 
 /**

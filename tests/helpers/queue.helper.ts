@@ -21,6 +21,7 @@ import type { JobType } from "bullmq";
  * Useful for unit tests that don't need actual queue processing.
  */
 export class MockJobQueueService implements IJobQueueService {
+  async setGlobalConcurrency(): Promise<void> {}
   private jobs: Map<string, JobStatus> = new Map();
   private jobStates: Map<string, JobType> = new Map();
   private jobQueues: Map<string, string> = new Map();
@@ -50,6 +51,7 @@ export class MockJobQueueService implements IJobQueueService {
     const job: JobStatus = {
       id: jobId,
       name: jobName,
+      state,
       data,
       progress: 0,
       attemptsMade: 0,
@@ -96,7 +98,10 @@ export class MockJobQueueService implements IJobQueueService {
     _queueName: string,
     jobId: string,
   ): Promise<JobStatus | null> {
-    return this.jobs.get(jobId) || null;
+    const job = this.jobs.get(jobId);
+    return job
+      ? { ...job, state: this.jobStates.get(jobId) ?? job.state }
+      : null;
   }
 
   async getQueueMetrics(_queueName: string): Promise<{

@@ -332,33 +332,39 @@ export class PrismaPersonRepository implements IPersonRepository {
     const timer = this.logger.startTimer();
 
     try {
-      const updated = await this.prisma.person.update({
-        where: { id: person.id },
-        data: {
-          azureAdId: person.azureAdId,
-          firstName: person.firstName,
-          lastName: person.lastName,
-          middleName: person.middleName,
-          email: person.email,
-          employeeId: person.employeeId,
-          orgUnitId: person.orgUnitId,
+      const updated = await this.prisma.$transaction(async (tx) => {
+        const saved = await tx.person.update({
+          where: { id: person.id },
+          data: {
+            azureAdId: person.azureAdId,
+            firstName: person.firstName,
+            lastName: person.lastName,
+            middleName: person.middleName,
+            email: person.email,
+            employeeId: person.employeeId,
+            orgUnitId: person.orgUnitId,
 
-          managerId: person.managerId,
-          title: person.title,
-          office: person.office,
-          phone: person.phone,
-          mobile: person.mobile,
-          locationId: person.locationId,
-          department: person.department,
-          hireDate: person.hireDate,
-          terminationDate: person.terminationDate,
-          isActive: person.isActive,
-          isExcluded: person.isExcluded,
-          userId: person.userId,
-          metadata:
-            (person.metadata as Prisma.InputJsonValue) ?? Prisma.JsonNull,
-          updatedAt: person.updatedAt,
-        },
+            managerId: person.managerId,
+            title: person.title,
+            office: person.office,
+            phone: person.phone,
+            mobile: person.mobile,
+            locationId: person.locationId,
+            department: person.department,
+            hireDate: person.hireDate,
+            terminationDate: person.terminationDate,
+            isActive: person.isActive,
+            isExcluded: person.isExcluded,
+            userId: person.userId,
+            metadata:
+              (person.metadata as Prisma.InputJsonValue) ?? Prisma.JsonNull,
+            updatedAt: person.updatedAt,
+          },
+        });
+        if ((!person.isActive || person.isExcluded) && person.userId) {
+          await tx.session.deleteMany({ where: { userId: person.userId } });
+        }
+        return saved;
       });
 
       this.logger.timed("update", "Person updated", timer(), {

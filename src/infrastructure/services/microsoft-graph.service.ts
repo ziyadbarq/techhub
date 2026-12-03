@@ -223,10 +223,13 @@ export class MicrosoftGraphService implements IMicrosoftGraphService {
         if (result.success) {
           allUsers.push(result.data);
         } else {
-          this.logger.warn("Invalid user data skipped", {
+          this.logger.warn("Invalid Graph user data", {
             userId: user?.id,
             errors: result.error.issues,
           });
+          throw new Error(
+            `Invalid Graph user data for ${user?.id ?? "unknown user"}`,
+          );
         }
       }
 
@@ -245,6 +248,14 @@ export class MicrosoftGraphService implements IMicrosoftGraphService {
           const result = GraphUserSchema.safeParse(user);
           if (result.success) {
             allUsers.push(result.data);
+          } else {
+            this.logger.warn("Invalid Graph user data", {
+              userId: user?.id,
+              errors: result.error.issues,
+            });
+            throw new Error(
+              `Invalid Graph user data for ${user?.id ?? "unknown user"}`,
+            );
           }
         }
 
@@ -293,7 +304,7 @@ export class MicrosoftGraphService implements IMicrosoftGraphService {
         userId,
         errors: result.error.issues,
       });
-      return null;
+      throw new Error(`Invalid Graph user data for ${userId}`);
     } catch (error: unknown) {
       // 404 = user not found
       if (
@@ -302,7 +313,7 @@ export class MicrosoftGraphService implements IMicrosoftGraphService {
         "statusCode" in error &&
         error.statusCode === 404
       ) {
-        return null;
+        throw new Error(`Invalid Graph manager data for ${userId}`);
       }
       throw error;
     }
@@ -347,8 +358,13 @@ export class MicrosoftGraphService implements IMicrosoftGraphService {
   /**
    * Fetches managers for multiple users in batches
    */
-  async fetchAllManagers(userIds: string[]): Promise<Map<string, string>> {
-    const managerMap = new Map<string, string>();
+  async fetchAllManagers(
+    userIds: string[],
+  ): Promise<Map<string, { managerId: string | null; error?: string }>> {
+    const managerMap = new Map<
+      string,
+      { managerId: string | null; error?: string }
+    >();
 
     this.logger.info("Starting manager fetch", {
       userCount: userIds.length,
@@ -362,13 +378,15 @@ export class MicrosoftGraphService implements IMicrosoftGraphService {
         batch.map(async (userId) => {
           try {
             const manager = await this.fetchUserManager(userId);
-            if (manager) {
-              managerMap.set(userId, manager.id);
-            }
+            managerMap.set(userId, { managerId: manager?.id ?? null });
           } catch (error) {
             // Log but don't fail entire batch for one user
             this.logger.warn("Failed to fetch manager for user", {
               userId,
+              error: error instanceof Error ? error.message : String(error),
+            });
+            managerMap.set(userId, {
+              managerId: null,
               error: error instanceof Error ? error.message : String(error),
             });
           }

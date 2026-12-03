@@ -46,6 +46,9 @@ export class TogglePersonExclusionUseCase {
     } else {
       person.include();
     }
+    const metadata = { ...person.metadata };
+    delete metadata.graphAutoExcluded;
+    person.update({ metadata });
 
     return await this.personRepository.update(person);
   }

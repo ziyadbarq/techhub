@@ -12,7 +12,7 @@ type FakePerson = {
   azureAdId: string | null;
   managerId: string | null;
   orgUnitId: string;
-  update: (p: { managerId: string }) => void;
+  update: (p: { managerId: string | null }) => void;
 };
 
 function person(overrides: Partial<FakePerson>): FakePerson {
@@ -35,12 +35,18 @@ function setup(opts: {
   unitManagerId?: string | null;
   graph?: boolean;
 }) {
-  const byAzure: Record<string, { id: string }> = {
-    "aad-boss": { id: "boss" },
+  const byAzure: Record<
+    string,
+    { id: string; isActive: boolean; isExcluded: boolean }
+  > = {
+    "aad-boss": { id: "boss", isActive: true, isExcluded: false },
   };
   const people = {
     findByUserId: vi.fn().mockResolvedValue(opts.me),
     findByAzureAdId: vi.fn(async (id: string) => byAzure[id] ?? null),
+    findById: vi.fn(async (id: string) =>
+      id === "boss" ? byAzure["aad-boss"] : null,
+    ),
     update: vi.fn().mockResolvedValue(undefined),
   } as unknown as IPersonRepository;
   const orgUnits = {
@@ -87,11 +93,24 @@ describe("PrepareLineManagerUseCase", () => {
     });
   });
 
-  it("keeps a stored manager without calling the directory", async () => {
-    const { useCase, graph } = setup({ me: person({ managerId: "boss" }) });
+  it("clears a removed directory manager and falls back to the unit manager", async () => {
+    const me = person({ managerId: "boss" });
+    const { useCase, graph } = setup({ me, unitManagerId: "head" });
     const result = await useCase.execute({ userId: "u", ensureAccount: false });
-    expect(result.managerPersonId).toBe("boss");
-    expect(graph.fetchUserManager).not.toHaveBeenCalled();
+    expect(result.managerPersonId).toBe("head");
+    expect(me.managerId).toBeNull();
+    expect(graph.fetchUserManager).toHaveBeenCalled();
+  });
+
+  it("keeps the stored manager if the directory lookup fails", async () => {
+    const { useCase } = setup({
+      me: person({ managerId: "boss" }),
+      graphError: true,
+    });
+    expect(
+      (await useCase.execute({ userId: "u", ensureAccount: false }))
+        .managerPersonId,
+    ).toBe("boss");
   });
 
   it("falls back to the unit manager when the directory fails", async () => {
