@@ -604,20 +604,6 @@ export class WorkflowEngine implements IWorkflowEngine {
         });
       }
 
-      // Whoever acts on a step follows the request from then on: they hear
-      // when it is closed, held, resumed or cancelled, like the requester.
-      if (ctx.userId) {
-        await tx.watcher.createMany({
-          data: [
-            {
-              requestId: request.id,
-              userId: ctx.userId,
-              reason: "participant",
-            },
-          ],
-          skipDuplicates: true,
-        });
-      }
 
       switch (result.kind) {
         case "RECORDED":
@@ -773,14 +759,6 @@ export class WorkflowEngine implements IWorkflowEngine {
         values: { ...changed, ...computed },
         computedValues: computed,
         auditEntryId: audit.id,
-      });
-
-      // They follow the request from now on, like anyone who acts on it.
-      await tx.watcher.createMany({
-        data: [
-          { requestId: request.id, userId: ctx.userId, reason: "participant" },
-        ],
-        skipDuplicates: true,
       });
     });
   }
@@ -1943,8 +1921,11 @@ export class WorkflowEngine implements IWorkflowEngine {
       templateKey?: string;
     },
   ): Promise<void> {
+    // The requester and the form's subscribed roles. People who only
+    // approved or worked on a step aren't told how the request ends (older
+    // requests may still list them as "participant").
     const watchers = await tx.watcher.findMany({
-      where: { requestId },
+      where: { requestId, reason: { not: "participant" } },
       select: { userId: true },
     });
     if (watchers.length === 0) return;
