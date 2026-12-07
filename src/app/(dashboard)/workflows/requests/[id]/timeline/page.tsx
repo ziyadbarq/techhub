@@ -29,6 +29,9 @@ import { PERMISSIONS } from "@/core/domain/value-objects/permission-key";
 import { buildRequestTimeline } from "@/lib/workflows/timeline-context";
 import {
   formatDuration,
+  riyadhDay,
+  riyadhShortDay,
+  riyadhTime,
   type TimelineIcon,
   type TimelineItem,
   type TimelineTone,
@@ -218,7 +221,7 @@ export default async function TimelinePage({
   // One heading per day; entries keep their order inside it.
   const days: Array<{ label: string; items: TimelineItem[] }> = [];
   for (const item of items) {
-    const label = format(item.at, "EEEE, d MMMM yyyy");
+    const label = riyadhDay(item.at);
     const last = days[days.length - 1];
     if (last?.label === label) last.items.push(item);
     else days.push({ label, items: [item] });
@@ -388,9 +391,9 @@ function TimelineRow({
           <time
             dateTime={item.at.toISOString()}
             className="text-caption text-stone shrink-0 tabular-nums"
-            title={format(item.at, "d MMM yyyy, HH:mm:ss")}
+            title={`${riyadhShortDay(item.at)}, ${riyadhTime(item.at, true)} (Riyadh time)`}
           >
-            {format(item.at, "HH:mm")}
+            {riyadhTime(item.at)}
           </time>
         </div>
         {who || item.waitedMs != null ? (
@@ -553,7 +556,7 @@ function renderValue(
     const d = new Date(v);
     return Number.isNaN(d.getTime())
       ? v.replace("T", " ")
-      : format(d, "EEE, d MMM yyyy 'at' HH:mm");
+      : `${riyadhShortDay(d)} at ${riyadhTime(d)}`;
   }
   if (typeof v === "boolean") return v ? "Yes" : "No";
   if (Array.isArray(v))

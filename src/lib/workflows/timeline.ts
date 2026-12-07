@@ -5,6 +5,66 @@
  */
 import { workflowLabel } from "@/components/workflows/status-label";
 
+/** Timeline times are shown in Riyadh time, whatever the server's zone. */
+export const TIMELINE_TIME_ZONE = "Asia/Riyadh";
+
+function zoned(date: Date, options: Intl.DateTimeFormatOptions) {
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: TIMELINE_TIME_ZONE,
+    hourCycle: "h23",
+    ...options,
+  }).formatToParts(date);
+  const get = (type: Intl.DateTimeFormatPartTypes) =>
+    parts.find((p) => p.type === type)?.value ?? "";
+  return get;
+}
+
+/** "Tuesday, 17 November 2026" in Riyadh. */
+export function riyadhDay(date: Date): string {
+  const get = zoned(date, {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  });
+  return `${get("weekday")}, ${get("day")} ${get("month")} ${get("year")}`;
+}
+
+/** "Tue, 17 Nov 2026" in Riyadh. */
+export function riyadhShortDay(date: Date): string {
+  const get = zoned(date, {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+  return `${get("weekday")}, ${get("day")} ${get("month")} ${get("year")}`;
+}
+
+/** "2026-11-17" in Riyadh. */
+export function riyadhDate(date: Date): string {
+  const get = zoned(date, {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+  });
+  return `${get("year")}-${get("month")}-${get("day")}`;
+}
+
+/** "15:45" (or "15:45:18" with seconds) in Riyadh. */
+export function riyadhTime(date: Date, withSeconds = false): string {
+  const get = zoned(date, {
+    hour: "2-digit",
+    minute: "2-digit",
+    ...(withSeconds ? { second: "2-digit" } : {}),
+  });
+  return [
+    get("hour"),
+    get("minute"),
+    ...(withSeconds ? [get("second")] : []),
+  ].join(":");
+}
+
 export interface TimelineAuditEntry {
   id: string;
   action: string;

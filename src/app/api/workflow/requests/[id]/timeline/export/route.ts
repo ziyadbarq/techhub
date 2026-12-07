@@ -1,13 +1,15 @@
 import { type NextRequest } from "next/server";
 
-import { format } from "date-fns";
-
 import { prisma } from "@/infrastructure/database/prisma/client";
 import { FEATURE_FLAGS } from "@/lib/features/feature-flag-keys";
 import { requireFeature } from "@/lib/features/server";
 import { PERMISSIONS } from "@/core/domain/value-objects/permission-key";
 import { requirePermission } from "@/lib/permissions/server";
-import { formatDuration } from "@/lib/workflows/timeline";
+import {
+  formatDuration,
+  riyadhDate,
+  riyadhTime,
+} from "@/lib/workflows/timeline";
 import { buildRequestTimeline } from "@/lib/workflows/timeline-context";
 
 export const dynamic = "force-dynamic";
@@ -57,8 +59,8 @@ export async function GET(
 
   // Readable columns first; the raw audit record last, for auditors.
   const header = [
-    "Date",
-    "Time",
+    "Date (Riyadh)",
+    "Time (Riyadh)",
     "What happened",
     "Step",
     "By",
@@ -79,8 +81,8 @@ export async function GET(
       .filter(Boolean)
       .join(" ");
     return [
-      format(item.at, "yyyy-MM-dd"),
-      format(item.at, "HH:mm:ss"),
+      riyadhDate(item.at),
+      riyadhTime(item.at, true),
       item.title,
       item.step ?? "",
       [item.by, item.via].filter(Boolean).join(" "),

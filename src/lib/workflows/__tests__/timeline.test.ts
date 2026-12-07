@@ -3,6 +3,10 @@ import { describe, expect, it } from "vitest";
 import {
   describeTimeline,
   formatDuration,
+  riyadhDate,
+  riyadhDay,
+  riyadhShortDay,
+  riyadhTime,
   type TimelineAuditEntry,
   type TimelineContext,
 } from "../timeline";
@@ -148,5 +152,22 @@ describe("formatDuration", () => {
     expect(formatDuration(120)).toBe("2 hours");
     expect(formatDuration(60 * 24 * 2)).toBe("2 days");
     expect(formatDuration(60 * 27)).toBe("1 day 3 hours");
+  });
+});
+
+describe("Riyadh time", () => {
+  it("shows Riyadh time whatever the server's zone", () => {
+    const at = new Date("2026-11-29T08:05:09Z");
+    expect(riyadhTime(at)).toBe("11:05");
+    expect(riyadhTime(at, true)).toBe("11:05:09");
+    expect(riyadhDay(at)).toBe("Sunday, 29 November 2026");
+  });
+
+  it("moves to the next day after 21:00 UTC", () => {
+    const late = new Date("2026-11-29T22:30:00Z");
+    expect(riyadhDay(late)).toBe("Monday, 30 November 2026");
+    expect(riyadhShortDay(late)).toBe("Mon, 30 Nov 2026");
+    expect(riyadhDate(late)).toBe("2026-11-30");
+    expect(riyadhTime(late)).toBe("01:30");
   });
 });
