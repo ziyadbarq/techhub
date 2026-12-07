@@ -1099,7 +1099,8 @@ export async function getMyRecentActivityAction(): Promise<
       DI_TOKENS.IAuditLogRepository,
     );
 
-    const entries = await auditRepository.findByUserId(userId, 10);
+    // Enough rows that runs of the same action fold into a few lines.
+    const entries = await auditRepository.findByUserId(userId, 40);
 
     const activity: RecentActivityDTO[] = entries.map((entry) => ({
       id: entry.id,
