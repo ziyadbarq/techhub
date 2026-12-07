@@ -1,6 +1,6 @@
 /**
- * The dashboard's request widgets: the numbers, what is waiting for your
- * decision, your own requests, and the forms you can start from.
+ * The dashboard's request widgets: what is waiting for your decision, your
+ * own pending requests, and the forms you can start from.
  *
  * The data comes from the server (see `app/(dashboard)/dashboard/dashboard-data.ts`),
  * so these render at once, without a loading state.
@@ -12,9 +12,7 @@ import {
   CheckCircle2,
   ChevronRight,
   ClipboardList,
-  CornerUpLeft,
   FilePlus2,
-  Hourglass,
   Inbox,
 } from "lucide-react";
 
@@ -68,99 +66,6 @@ const STATUS: Record<string, { label: string; tone: string }> = {
 function joinNames(names: string[]): string {
   if (names.length <= 2) return names.join(" or ");
   return `${names.slice(0, 2).join(", ")} or ${names.length - 2} more`;
-}
-
-/* -------------------------------------------------------------------------- */
-/* Numbers                                                                    */
-/* -------------------------------------------------------------------------- */
-
-function StatCard({
-  href,
-  title,
-  value,
-  hint,
-  icon: Icon,
-  highlight,
-}: {
-  href: string;
-  title: string;
-  value: number;
-  hint: string;
-  icon: typeof Inbox;
-  /** Draws the eye when the number asks for action. */
-  highlight?: "blue" | "orange";
-}) {
-  const on = highlight && value > 0;
-  return (
-    <Link
-      href={href}
-      className={cn(
-        "group bg-card rounded-xl border p-4 transition-colors hover:border-[var(--color-hairline-strong)] hover:shadow-sm",
-        on &&
-          highlight === "blue" &&
-          "border-blue-600/40 ring-1 ring-blue-600/20",
-        on &&
-          highlight === "orange" &&
-          "border-orange-500/40 ring-1 ring-orange-500/20",
-      )}
-    >
-      <div className="flex items-center justify-between gap-2">
-        <p className="text-muted-foreground text-sm font-medium">{title}</p>
-        <Icon
-          className={cn(
-            "h-4 w-4",
-            on && highlight === "blue"
-              ? "text-blue-600 dark:text-blue-400"
-              : on && highlight === "orange"
-                ? "text-orange-600 dark:text-orange-400"
-                : "text-muted-foreground",
-          )}
-        />
-      </div>
-      <p className="mt-2 text-3xl font-bold tabular-nums">{value}</p>
-      <p className="text-muted-foreground mt-1 flex items-center gap-1 text-xs">
-        {hint}
-        <ChevronRight className="h-3 w-3 opacity-0 transition-opacity group-hover:opacity-100" />
-      </p>
-    </Link>
-  );
-}
-
-export function WorkflowStatsWidget({ summary }: { summary: WorkflowSummary }) {
-  return (
-    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-      <StatCard
-        href={`${REQUESTS}?scope=assigned&status=waiting`}
-        title="Waiting for you"
-        value={summary.waitingCount}
-        hint="Need your decision"
-        icon={Inbox}
-        highlight="blue"
-      />
-      <StatCard
-        href={`${REQUESTS}?scope=mine&status=returned`}
-        title="Returned to you"
-        value={summary.myReturnedCount}
-        hint="Edit and send again"
-        icon={CornerUpLeft}
-        highlight="orange"
-      />
-      <StatCard
-        href={`${REQUESTS}?scope=mine&status=open`}
-        title="My open requests"
-        value={summary.myOpenCount}
-        hint="Still moving"
-        icon={Hourglass}
-      />
-      <StatCard
-        href={`${REQUESTS}?scope=mine&status=completed`}
-        title="My completed requests"
-        value={summary.myCompletedCount}
-        hint="Done"
-        icon={CheckCircle2}
-      />
-    </div>
-  );
 }
 
 /* -------------------------------------------------------------------------- */

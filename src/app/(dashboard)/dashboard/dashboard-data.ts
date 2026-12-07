@@ -199,9 +199,6 @@ export async function loadWorkflowSummary(
         since: step?.activatedAt?.toISOString() ?? null,
       };
     }),
-    myOpenCount: count(OPEN_STATUSES),
-    myReturnedCount: count(["DRAFT"]),
-    myCompletedCount: count(["CLOSED"]),
     mine: mineRows.map(toMine),
     myPendingCount: count(PENDING_STATUSES),
     forms,

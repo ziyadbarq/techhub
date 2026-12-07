@@ -29,7 +29,6 @@ import {
   MyRequestsWidget,
   StartRequestWidget,
   WaitingForYouWidget,
-  WorkflowStatsWidget,
 } from "@/components/dashboard/widgets/workflow-widgets";
 import type {
   DashboardAccess,
@@ -101,7 +100,6 @@ export function DashboardPageClient({
         {/* Requests: what needs you, then your own */}
         {workflow ? (
           <>
-            <WorkflowStatsWidget summary={workflow} />
             <div className="grid gap-6 lg:grid-cols-2">
               <WaitingForYouWidget
                 summary={workflow}

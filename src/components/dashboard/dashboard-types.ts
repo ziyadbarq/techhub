@@ -41,9 +41,6 @@ export interface MyRequest {
 export interface WorkflowSummary {
   waitingCount: number;
   waiting: WaitingRequest[];
-  myOpenCount: number;
-  myReturnedCount: number;
-  myCompletedCount: number;
   /** The person's latest pending (still moving) requests. */
   mine: MyRequest[];
   /** How many of the person's requests are pending. */
