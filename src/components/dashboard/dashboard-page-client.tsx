@@ -27,7 +27,6 @@ import { ExpiringWarrantiesWidget } from "@/components/warranties/expiring-warra
 import { CurrentPersonProvider } from "@/contexts/current-person-context";
 import {
   MyRequestsWidget,
-  StartRequestWidget,
   WaitingForYouWidget,
 } from "@/components/dashboard/widgets/workflow-widgets";
 import type {
@@ -110,7 +109,6 @@ export function DashboardPageClient({
                 canSubmit={access.canSubmitRequests}
               />
             </div>
-            <StartRequestWidget summary={workflow} />
           </>
         ) : null}
 

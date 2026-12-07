@@ -68,7 +68,8 @@ export async function loadDashboardAccess(
 
 const WAITING_SHOWN = 6;
 const MINE_SHOWN = 5;
-const FORMS_SHOWN = 8;
+/** Forms in the "New request" picker (it has a search box). */
+const FORMS_LISTED = 200;
 const OPEN_STATUSES: RequestStatus[] = [
   "SUBMITTED",
   "IN_REVIEW",
@@ -141,7 +142,7 @@ export async function loadWorkflowSummary(
             where: { isActive: true, publishedVersionId: { not: null } },
             select: { id: true, name: true, description: true },
             orderBy: [{ name: "asc" }, { id: "asc" }],
-            take: FORMS_SHOWN,
+            take: FORMS_LISTED,
           })
         : Promise.resolve([]),
     ]);

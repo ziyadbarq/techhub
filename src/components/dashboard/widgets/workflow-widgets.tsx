@@ -1,6 +1,6 @@
 /**
- * The dashboard's request widgets: what is waiting for your decision, your
- * own pending requests, and the forms you can start from.
+ * The dashboard's request widgets: what is waiting for your decision and
+ * your own pending requests (its "New request" button lists the forms).
  *
  * The data comes from the server (see `app/(dashboard)/dashboard/dashboard-data.ts`),
  * so these render at once, without a loading state.
@@ -28,6 +28,7 @@ import { cn } from "@/lib/utils";
 import { relativeTime } from "@/lib/workflows/request-list-filters";
 
 import type { MyRequest, WorkflowSummary } from "../dashboard-types";
+import { NewRequestPicker } from "./new-request-picker";
 
 const REQUESTS = "/workflows/requests";
 
@@ -217,13 +218,8 @@ export function MyRequestsWidget({
             Your requests that are still in progress
           </CardDescription>
         </div>
-        {canSubmit ? (
-          <Button asChild size="sm">
-            <Link href="/workflows/forms">
-              <FilePlus2 className="mr-1.5 h-3.5 w-3.5" />
-              New request
-            </Link>
-          </Button>
+        {canSubmit && summary.forms.length > 0 ? (
+          <NewRequestPicker forms={summary.forms} />
         ) : null}
       </CardHeader>
       <CardContent className="flex flex-1 flex-col">
@@ -283,54 +279,6 @@ export function MyRequestsWidget({
             <ArrowRight className="ml-2 h-3 w-3" />
           </Link>
         </Button>
-      </CardContent>
-    </Card>
-  );
-}
-
-/* -------------------------------------------------------------------------- */
-/* Start a request                                                            */
-/* -------------------------------------------------------------------------- */
-
-export function StartRequestWidget({ summary }: { summary: WorkflowSummary }) {
-  if (summary.forms.length === 0) return null;
-  return (
-    <Card>
-      <CardHeader className="flex flex-row items-start justify-between gap-3 space-y-0">
-        <div>
-          <CardTitle>Start a request</CardTitle>
-          <CardDescription className="mt-1">
-            Pick a form to fill in
-          </CardDescription>
-        </div>
-        <Link
-          href="/workflows/forms"
-          className="text-muted-foreground hover:text-foreground text-xs font-medium"
-        >
-          All forms →
-        </Link>
-      </CardHeader>
-      <CardContent>
-        <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-          {summary.forms.map((form) => (
-            <li key={form.id}>
-              <Link
-                href={`${REQUESTS}/new/${form.id}`}
-                className="hover:bg-accent/60 flex h-full items-start gap-3 rounded-lg border p-3 transition-colors"
-              >
-                <FilePlus2 className="text-muted-foreground mt-0.5 h-4 w-4 shrink-0" />
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-medium">{form.name}</p>
-                  {form.description ? (
-                    <p className="text-muted-foreground line-clamp-2 text-xs">
-                      {form.description}
-                    </p>
-                  ) : null}
-                </div>
-              </Link>
-            </li>
-          ))}
-        </ul>
       </CardContent>
     </Card>
   );
