@@ -41,7 +41,14 @@ export function AdminOverridePanel({
     return user ? user.name?.replace(/\s+/g, " ").trim() || user.email : id;
   };
   const withNow = currentAssigneeIds.map(nameOf);
-  const alreadyOnStep = !!reassignTo && currentAssigneeIds.includes(reassignTo);
+  // Who loses the step if it goes to the chosen person.
+  const removed = currentAssigneeIds
+    .filter((id) => id !== reassignTo)
+    .map(nameOf);
+  const alreadyOnStep =
+    !!reassignTo &&
+    currentAssigneeIds.length === 1 &&
+    currentAssigneeIds[0] === reassignTo;
   const stepLabel = activeStepName ? `“${activeStepName}”` : "the active step";
   const [overrideOutcome, setOverrideOutcome] =
     useState<(typeof OUTCOMES)[number]>("SUCCESSFUL");
@@ -120,7 +127,7 @@ export function AdminOverridePanel({
           <p className="text-micro-uppercase text-stone">Reassign step</p>
           <p className="text-caption text-slate mt-1">
             {withNow.length > 0
-              ? `With ${withNow.join(", ")} now.`
+              ? `With ${withNow.join(", ")} now. The person you pick takes over and is emailed; the others are taken off it.`
               : activeStepInstanceId
                 ? "No one is assigned now."
                 : "No step is waiting."}
@@ -136,7 +143,7 @@ export function AdminOverridePanel({
           />
           {alreadyOnStep ? (
             <p className="text-caption text-stone mt-1.5">
-              Already assigned to this step.
+              Already the only person on this step.
             </p>
           ) : null}
           <div className="mt-4">
@@ -152,9 +159,9 @@ export function AdminOverridePanel({
                 if (!reassignTo) return;
                 if (
                   !(await confirm({
-                    title: `Assign to ${nameOf(reassignTo)}?`,
-                    message: `${nameOf(reassignTo)} can act on ${stepLabel}${withNow.length ? `, as can ${withNow.join(", ")}` : ""}.`,
-                    confirmLabel: "Assign",
+                    title: `Reassign to ${nameOf(reassignTo)}?`,
+                    message: `${nameOf(reassignTo)} takes over ${stepLabel} and gets an email to act on it.${removed.length ? ` ${removed.join(", ")} can no longer act on it, and the links in their emails stop working.` : ""}`,
+                    confirmLabel: "Reassign",
                   }))
                 )
                   return;
@@ -171,7 +178,7 @@ export function AdminOverridePanel({
               variant="blue"
               size="sm"
             >
-              {busy === "reassign" ? "…" : "Assign"}
+              {busy === "reassign" ? "…" : "Reassign"}
             </Button>
           </div>
         </div>

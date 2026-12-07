@@ -1124,6 +1124,11 @@ export class WorkflowEngine implements IWorkflowEngine {
   // --------------------------------------------------------------------------
   // reassign / forceAdvance / overrideOutcome
   // --------------------------------------------------------------------------
+  /**
+   * Hand a step over to one person. The people on it now lose it: their
+   * assignee rows go and their emailed approve/reject links stop working.
+   * The new person is told in-app and by email, with action links.
+   */
   @LogExecution("workflow.reassign")
   async reassign(
     stepInstanceId: string,
@@ -1133,17 +1138,92 @@ export class WorkflowEngine implements IWorkflowEngine {
     await this.prisma.$transaction(async (tx) => {
       const step = await this.steps.findById(tx, stepInstanceId);
       if (!step) throw new NotFoundError("StepInstance", stepInstanceId);
+      if (step.status !== "ACTIVE") {
+        throw new InvalidStateError(
+          `Only an active step can be reassigned (this one is ${step.status})`,
+        );
+      }
+      const target = await tx.user.findUnique({
+        where: { id: toUserId },
+        select: { id: true },
+      });
+      if (!target) throw new NotFoundError("User", toUserId);
+
+      const current = await tx.assigneeSnapshot.findMany({
+        where: { stepInstanceId },
+        select: { userId: true },
+      });
+      const alreadyOn = current.some((c) => c.userId === toUserId);
+      const fromUserIds = current
+        .map((c) => c.userId)
+        .filter((id) => id !== toUserId);
+      if (alreadyOn && fromUserIds.length === 0) return;
+
+      if (fromUserIds.length > 0) {
+        await tx.assigneeSnapshot.deleteMany({
+          where: { stepInstanceId, userId: { in: fromUserIds } },
+        });
+        await tx.emailActionToken.updateMany({
+          where: {
+            stepInstanceId,
+            userId: { in: fromUserIds },
+            status: "ACTIVE",
+          },
+          data: { status: "REVOKED" },
+        });
+      }
+      if (!alreadyOn) {
+        await this.audit.appendAssigneeSnapshot(tx, {
+          stepInstanceId,
+          userIds: [toUserId],
+        });
+      }
       await this.audit.append(tx, {
         ctx,
         requestId: step.requestId,
         stepInstanceId,
         action: "step.reassign",
-        payload: { toUserId },
+        payload: { fromUserIds, toUserId },
       });
-      await this.audit.appendAssigneeSnapshot(tx, {
-        stepInstanceId,
-        userIds: [toUserId],
+
+      const wfv = await this.workflows.findVersion(tx, step.workflowVersionId);
+      const request = await tx.request.findUnique({
+        where: { id: step.requestId },
+        select: { formId: true, referenceNumber: true },
       });
+      if (!wfv || !request) return;
+      const def = findStep(
+        wfv.graphJson as unknown as WorkflowGraph,
+        step.stepKey,
+      );
+      const name = stepDisplayName(def);
+
+      if (!alreadyOn) {
+        const actionLinks = actionLinksFor(def);
+        await this.notifications.sendToUsers(tx, {
+          userIds: [toUserId],
+          formId: request.formId,
+          requestId: step.requestId,
+          stepInstanceId,
+          subject: `Action needed on ${request.referenceNumber}`,
+          body: `“${name}” was handed to you and is waiting for your decision.`,
+          templateKey: "step.action_needed",
+          payload: { stepKey: def.key, stepType: def.config.type },
+          actionLinks: actionLinks ? [...actionLinks] : undefined,
+        });
+      }
+      if (fromUserIds.length > 0) {
+        await this.notifications.sendToUsers(tx, {
+          userIds: fromUserIds,
+          formId: request.formId,
+          requestId: step.requestId,
+          stepInstanceId,
+          subject: `${request.referenceNumber} was reassigned`,
+          body: `“${name}” was handed to someone else. You no longer need to act on it.`,
+          templateKey: "step.reassigned",
+          payload: { stepKey: def.key, toUserId },
+        });
+      }
     });
   }
 
@@ -1509,14 +1589,7 @@ export class WorkflowEngine implements IWorkflowEngine {
         select: { formId: true, referenceNumber: true },
       });
       if (formData) {
-        const actionLinks =
-          def.config.type === "APPROVAL"
-            ? (["APPROVE", "REJECT"] as const)
-            : def.config.type === "EXECUTION"
-              ? (["COMPLETE"] as const)
-              : def.config.type === "INFO_ACK"
-                ? (["ACKNOWLEDGE"] as const)
-                : undefined;
+        const actionLinks = actionLinksFor(def);
 
         await this.notifications.sendToUsers(tx, {
           userIds,
@@ -2097,6 +2170,17 @@ export class WorkflowEngine implements IWorkflowEngine {
       );
     }
   }
+}
+
+/** The emailed one-click actions for a step a person must act on. */
+function actionLinksFor(def: StepDefinition) {
+  return def.config.type === "APPROVAL"
+    ? (["APPROVE", "REJECT"] as const)
+    : def.config.type === "EXECUTION"
+      ? (["COMPLETE"] as const)
+      : def.config.type === "INFO_ACK"
+        ? (["ACKNOWLEDGE"] as const)
+        : undefined;
 }
 
 function findStep(graph: WorkflowGraph, key: string): StepDefinition {
