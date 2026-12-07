@@ -57,6 +57,7 @@ import { UpdateAssetUseCase } from "@/core/use-cases/asset/asset/update-asset.us
 import { DeleteAssetWithConfirmationUseCase } from "@/core/use-cases/asset/asset/delete-asset-with-confirmation.use-case";
 import { GetAssetStatisticsUseCase } from "@/core/use-cases/asset/asset/get-asset-statistics.use-case";
 import { BulkDeleteAssetsUseCase } from "@/core/use-cases/asset/asset/bulk-delete-assets.use-case";
+import { PurgeAllAssetsUseCase } from "@/core/use-cases/asset/asset/purge-all-assets.use-case";
 import { BulkUpdateAssetStatusUseCase } from "@/core/use-cases/asset/asset/bulk-update-asset-status.use-case";
 import { GetAssetsNearingEolReportUseCase } from "@/core/use-cases/asset/asset/get-assets-nearing-eol-report.use-case";
 import { GetAssetValueByCategoryReportUseCase } from "@/core/use-cases/asset/asset/get-asset-value-by-category-report.use-case";
@@ -340,6 +341,11 @@ export function bindAssetDependencies(container: Container): void {
   container
     .bind<BulkDeleteAssetsUseCase>(DI_TOKENS.BulkDeleteAssetsUseCase)
     .to(BulkDeleteAssetsUseCase)
+    .inTransientScope();
+
+  container
+    .bind<PurgeAllAssetsUseCase>(DI_TOKENS.PurgeAllAssetsUseCase)
+    .to(PurgeAllAssetsUseCase)
     .inTransientScope();
 
   container

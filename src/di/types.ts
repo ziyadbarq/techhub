@@ -828,6 +828,7 @@ export const DI_TOKENS = {
   ListAssetsPaginatedUseCase: Symbol.for("ListAssetsPaginatedUseCase"),
   GetAssetStatisticsUseCase: Symbol.for("GetAssetStatisticsUseCase"),
   BulkDeleteAssetsUseCase: Symbol.for("BulkDeleteAssetsUseCase"),
+  PurgeAllAssetsUseCase: Symbol.for("PurgeAllAssetsUseCase"),
   BulkUpdateAssetStatusUseCase: Symbol.for("BulkUpdateAssetStatusUseCase"),
 
   // Assets: Asset Assignment Repository

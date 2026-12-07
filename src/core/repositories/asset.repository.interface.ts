@@ -62,6 +62,14 @@ export interface UnassignedAssetSnapshot {
   purchaseDate: Date | null;
 }
 
+/** Rows removed by {@link IAssetRepository.purgeAll}. */
+export interface PurgeAllAssetsResult {
+  assets: number;
+  assignments: number;
+  /** Warranties, maintenance, reservations, disposals, kit items, stock moves, links. */
+  relatedRecords: number;
+}
+
 export interface IAssetRepository {
   /**
    * Create a new asset
@@ -230,4 +238,18 @@ export interface IAssetRepository {
    * Soft delete an asset (set deletedAt)
    */
   updateSoftDelete(id: string): Promise<void>;
+
+  /**
+   * Bring back an asset that was soft-deleted. Returns true when it was
+   * deleted (and is now restored), false when it was already live.
+   */
+  restoreIfDeleted(id: string): Promise<boolean>;
+
+  /**
+   * Permanently delete every asset (soft-deleted ones too) and the records
+   * that hang off them, in one transaction. CIs, Intune devices and services
+   * are kept and only unlinked. Used to wipe the inventory before a fresh
+   * import; there is no undo.
+   */
+  purgeAll(): Promise<PurgeAllAssetsResult>;
 }

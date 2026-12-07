@@ -510,6 +510,18 @@ export function Step6ImportProgress({
         <CardContent className="space-y-4">
           <Progress value={progressPercentage} className="h-2" />
 
+          {/* The import stopped before any row: say why */}
+          {progress.status === "failed" &&
+            progress.failureCount === 0 &&
+            progress.errors[0] && (
+              <div
+                role="alert"
+                className="border-destructive/30 bg-destructive/5 text-destructive rounded-md border px-3 py-2 text-sm break-words"
+              >
+                {progress.errors[0].message}
+              </div>
+            )}
+
           {/* Time Info */}
           <div className="flex items-center justify-between text-sm">
             <div className="text-muted-foreground flex items-center gap-2">

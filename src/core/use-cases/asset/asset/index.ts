@@ -21,6 +21,7 @@ export {
   BulkDeleteAssetsUseCase,
   type BulkDeleteResult,
 } from "./bulk-delete-assets.use-case";
+export { PurgeAllAssetsUseCase } from "./purge-all-assets.use-case";
 export {
   BulkUpdateAssetStatusUseCase,
   type BulkUpdateStatusResult,

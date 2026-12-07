@@ -531,13 +531,21 @@ export async function processUniversalAssetsImport(
           String(serialNumber),
         );
 
+        // An asset deleted in the app is only hidden, so its serial number
+        // still matches. Re-importing it brings it back with the file's data
+        // instead of skipping a row the person can't see anywhere.
+        const wasDeleted = existingAsset
+          ? await assetRepo.restoreIfDeleted(existingAsset.id)
+          : false;
+        const strategy = wasDeleted
+          ? "overwrite"
+          : settings.duplicateStrategy || "overwrite";
+
         let assetId: string;
         let effectiveSerialNumber = String(serialNumber);
 
         // Handle duplicate strategy for existing assets
         if (existingAsset) {
-          const strategy = settings.duplicateStrategy || "overwrite";
-
           if (strategy === "skip") {
             result.skipCount++;
             result.skipped.push({
@@ -594,10 +602,7 @@ export async function processUniversalAssetsImport(
           // strategy === "overwrite" - continue with update logic below
         }
 
-        if (
-          existingAsset &&
-          (settings.duplicateStrategy || "overwrite") === "overwrite"
-        ) {
+        if (existingAsset && strategy === "overwrite") {
           // Update existing asset (use case handles validation)
           const updateUseCase = container.get<UpdateAssetUseCase>(
             DI_TOKENS.UpdateAssetUseCase,
@@ -727,10 +732,7 @@ export async function processUniversalAssetsImport(
               assetCreateData.purchaseCostSar = purchaseCostSar;
             if (assetData.condition)
               assetCreateData.condition = assetData.condition as
-                | "NEW"
-                | "GOOD"
-                | "FAIR"
-                | "POOR";
+                "NEW" | "GOOD" | "FAIR" | "POOR";
             if (assetData.note) assetCreateData.note = String(assetData.note);
             if (Object.keys(transformedCustomFields).length > 0) {
               assetCreateData.attributes = transformedCustomFields as object;
@@ -768,10 +770,7 @@ export async function processUniversalAssetsImport(
 
             // Handle assignment within same transaction (if personId exists)
             let assignmentAction:
-              | "created"
-              | "reassigned"
-              | "unchanged"
-              | "failed" = "unchanged";
+              "created" | "reassigned" | "unchanged" | "failed" = "unchanged";
             if (row.personId) {
               const assignmentResult =
                 await assignmentHandler.handleAssignmentWithTransaction(

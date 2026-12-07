@@ -38,6 +38,11 @@ import type { AssetEolStatus } from "@/core/use-cases/asset/asset/get-assets-nea
 import type { AssetCategoryValueReportItem } from "@/core/use-cases/asset/asset/get-asset-value-by-category-report.use-case";
 import type { AssetsByDepartmentReportItem } from "@/core/use-cases/asset/asset/get-assets-by-department-report.use-case";
 import type { ILoggerService } from "@/core/services";
+import type { PurgeAllAssetsUseCase } from "@/core/use-cases/asset/asset/purge-all-assets.use-case";
+import type { PurgeAllAssetsResult } from "@/core/repositories/asset.repository.interface";
+import { isFeatureEnabled } from "@/lib/features/server";
+import { FEATURE_FLAGS } from "@/lib/features/feature-flag-keys";
+import { getCurrentUserId } from "@/lib/auth/session";
 import type { IAssetRepository } from "@/core/repositories/asset.repository.interface";
 import type { IAssetAssignmentRepository } from "@/core/repositories/asset-assignment.repository.interface";
 import type { IIntuneDeviceRepository } from "@/core/repositories/intune-device.repository.interface";
@@ -1586,6 +1591,56 @@ export async function bulkUpdateAssetStatusAction(
       error,
       { function: "bulkUpdateAssetStatusAction" },
       "Failed to bulk update asset status",
+    );
+  }
+}
+
+/** The exact phrase {@link purgeAllAssetsAction} needs before it deletes anything. */
+const PURGE_CONFIRM_PHRASE = "DELETE ALL ASSETS";
+
+/**
+ * Permanently delete every asset and the records that hang off it, to start
+ * a fresh import from an empty inventory. System administrators only (asset
+ * delete + database restore), and only with the confirmation phrase.
+ */
+export async function purgeAllAssetsAction(
+  confirm: string,
+): Promise<ActionResponse<PurgeAllAssetsResult & { message: string }>> {
+  try {
+    if (!(await isFeatureEnabled(FEATURE_FLAGS.ASSETS))) {
+      return { success: false, error: "The Assets module is turned off." };
+    }
+    await requirePermission(PERMISSIONS.ASSETS_DELETE);
+    await requirePermission(PERMISSIONS.DATABASE_RESTORE);
+
+    if (confirm !== PURGE_CONFIRM_PHRASE) {
+      return {
+        success: false,
+        error: `Send the phrase "${PURGE_CONFIRM_PHRASE}" to confirm. Nothing was deleted.`,
+      };
+    }
+
+    const userId = (await getCurrentUserId()) ?? "unknown";
+    const useCase = getContainer().get<PurgeAllAssetsUseCase>(
+      DI_TOKENS.PurgeAllAssetsUseCase,
+    );
+    const result = await useCase.execute({ requestedBy: userId });
+
+    revalidatePath("/assets");
+    revalidatePath("/asset-categories");
+
+    return {
+      success: true,
+      data: {
+        ...result,
+        message: `Deleted ${result.assets} assets, ${result.assignments} assignments and ${result.relatedRecords} related records.`,
+      },
+    };
+  } catch (error) {
+    return handleControllerError(
+      error,
+      { function: "purgeAllAssetsAction" },
+      "Deleting the assets failed. Nothing was deleted.",
     );
   }
 }

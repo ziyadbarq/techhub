@@ -388,6 +388,8 @@ export function createMockAssetRepository() {
       }
       return null;
     }),
+    // Assets in the store are live; nothing to bring back.
+    restoreIfDeleted: vi.fn(async (_id: string) => false),
     create: vi.fn(async (asset: Omit<MockAsset, "id"> & { id?: string }) => {
       const created = {
         ...asset,

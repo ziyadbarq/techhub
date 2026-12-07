@@ -15,6 +15,7 @@ import type {
   AssetSearchOptions,
   PaginatedResult,
   AssetStatistics,
+  PurgeAllAssetsResult,
 } from "@/core/repositories/asset.repository.interface";
 import { Asset } from "@/core/domain/entities/asset.entity";
 import { createRepositoryLogger } from "./repository-logger";
@@ -432,6 +433,66 @@ export class PrismaAssetRepository implements IAssetRepository {
       where: { id },
       data: { deletedAt: new Date() },
     });
+  }
+
+  async restoreIfDeleted(id: string): Promise<boolean> {
+    const { count } = await this.prisma.asset.updateMany({
+      where: { id, deletedAt: { not: null } },
+      data: { deletedAt: null },
+    });
+    return count > 0;
+  }
+
+  async purgeAll(): Promise<PurgeAllAssetsResult> {
+    const timer = this.logger.startTimer();
+    const linksToAssets = { targetType: "ASSET" } as const;
+
+    // Children first: most of these block deleting an asset.
+    const results = await this.prisma.$transaction([
+      this.prisma.assetReservationConflict.deleteMany({}),
+      this.prisma.assetReservation.deleteMany({}),
+      this.prisma.assetKitCheckoutItem.deleteMany({}),
+      this.prisma.maintenanceRecord.deleteMany({}),
+      this.prisma.maintenanceSchedule.deleteMany({}),
+      this.prisma.disposalApproval.deleteMany({}),
+      this.prisma.disposalDocument.deleteMany({}),
+      this.prisma.assetDisposal.deleteMany({}),
+      this.prisma.warranty.deleteMany({}),
+      this.prisma.stockMovement.deleteMany({
+        where: { assetId: { not: null } },
+      }),
+      this.prisma.attachment.deleteMany({ where: linksToAssets }),
+      this.prisma.contractLinkedObject.deleteMany({ where: linksToAssets }),
+      this.prisma.licenseAllocation.deleteMany({ where: linksToAssets }),
+      this.prisma.verificationItem.deleteMany({ where: linksToAssets }),
+      this.prisma.serviceAsset.deleteMany({
+        where: { assetId: { not: null } },
+      }),
+      this.prisma.configurationItem.updateMany({
+        where: { linkedAssetId: { not: null } },
+        data: { linkedAssetId: null },
+      }),
+      this.prisma.intuneDevice.updateMany({
+        where: { linkedAssetId: { not: null } },
+        data: { linkedAssetId: null },
+      }),
+      this.prisma.assetAssignment.deleteMany({}),
+      this.prisma.asset.deleteMany({}),
+    ]);
+
+    const assets = results[results.length - 1]!.count;
+    const assignments = results[results.length - 2]!.count;
+    const relatedRecords = results
+      .slice(0, -4)
+      .reduce((sum, r) => sum + r.count, 0);
+
+    this.logger.timed("purgeAll", "All assets deleted", timer(), {
+      assets,
+      assignments,
+      relatedRecords,
+    });
+
+    return { assets, assignments, relatedRecords };
   }
 
   /**
