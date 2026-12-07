@@ -44,7 +44,10 @@ export interface WorkflowSummary {
   myOpenCount: number;
   myReturnedCount: number;
   myCompletedCount: number;
+  /** The person's latest pending (still moving) requests. */
   mine: MyRequest[];
+  /** How many of the person's requests are pending. */
+  myPendingCount: number;
   /** Published forms the person can submit (empty without the permission). */
   forms: RequestFormLink[];
 }

@@ -8,6 +8,7 @@
 
 import "server-only";
 
+import type { RequestStatus } from "@/generated/prisma";
 import { prisma } from "@/infrastructure/database/prisma/client";
 import { PERMISSIONS } from "@/core/domain/value-objects/permission-key";
 import { FEATURE_FLAGS } from "@/lib/features/feature-flag-keys";
@@ -68,7 +69,15 @@ export async function loadDashboardAccess(
 const WAITING_SHOWN = 6;
 const MINE_SHOWN = 5;
 const FORMS_SHOWN = 8;
-const OPEN_STATUSES = ["SUBMITTED", "IN_REVIEW", "IN_PROGRESS", "ON_HOLD"];
+const OPEN_STATUSES: RequestStatus[] = [
+  "SUBMITTED",
+  "IN_REVIEW",
+  "IN_PROGRESS",
+  "ON_HOLD",
+];
+
+/** "Pending": the person's requests that are still moving. */
+const PENDING_STATUSES: RequestStatus[] = [...OPEN_STATUSES, "PENDING_REVIEW"];
 
 export async function loadWorkflowSummary(
   userId: string,
@@ -102,7 +111,10 @@ export async function loadWorkflowSummary(
         _count: true,
       }),
       prisma.request.findMany({
-        where: { requesterId: userId },
+        where: {
+          requesterId: userId,
+          status: { in: PENDING_STATUSES },
+        },
         select: {
           id: true,
           referenceNumber: true,
@@ -159,6 +171,21 @@ export async function loadWorkflowSummary(
       .filter((row) => statuses.includes(row.status))
       .reduce((sum, row) => sum + row._count, 0);
 
+  const toMine = (r: (typeof mineRows)[number]) => {
+    const step = r.stepInstances[0];
+    return {
+      id: r.id,
+      reference: r.referenceNumber,
+      formName: r.form.name,
+      status: r.status,
+      stepName: step ? stepNameOf(r.workflowVersionId, step.stepKey) : null,
+      waitingFor: step
+        ? step.snapshots.map((s) => s.user.name?.trim() || s.user.email)
+        : [],
+      updatedAt: r.updatedAt.toISOString(),
+    };
+  };
+
   return {
     waitingCount,
     waiting: waitingRows.map((r) => {
@@ -175,20 +202,8 @@ export async function loadWorkflowSummary(
     myOpenCount: count(OPEN_STATUSES),
     myReturnedCount: count(["DRAFT"]),
     myCompletedCount: count(["CLOSED"]),
-    mine: mineRows.map((r) => {
-      const step = r.stepInstances[0];
-      return {
-        id: r.id,
-        reference: r.referenceNumber,
-        formName: r.form.name,
-        status: r.status,
-        stepName: step ? stepNameOf(r.workflowVersionId, step.stepKey) : null,
-        waitingFor: step
-          ? step.snapshots.map((s) => s.user.name?.trim() || s.user.email)
-          : [],
-        updatedAt: r.updatedAt.toISOString(),
-      };
-    }),
+    mine: mineRows.map(toMine),
+    myPendingCount: count(PENDING_STATUSES),
     forms,
   };
 }

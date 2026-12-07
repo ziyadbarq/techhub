@@ -294,13 +294,22 @@ export function MyRequestsWidget({
   summary: WorkflowSummary;
   canSubmit: boolean;
 }) {
+  // Only what is still moving; finished ones live in the full list.
+  const more = summary.myPendingCount - summary.mine.length;
   return (
     <Card className="flex flex-col">
       <CardHeader className="flex flex-row items-start justify-between gap-3 space-y-0">
         <div>
-          <CardTitle>My requests</CardTitle>
+          <CardTitle className="flex items-center gap-2">
+            My pending requests
+            {summary.myPendingCount > 0 ? (
+              <span className="bg-muted text-foreground rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums">
+                {summary.myPendingCount}
+              </span>
+            ) : null}
+          </CardTitle>
           <CardDescription className="mt-1">
-            Where your latest requests are
+            Your requests that are still in progress
           </CardDescription>
         </div>
         {canSubmit ? (
@@ -316,59 +325,59 @@ export function MyRequestsWidget({
         {summary.mine.length === 0 ? (
           <div className="flex flex-1 flex-col items-center justify-center gap-2 py-8 text-center">
             <ClipboardList className="text-muted-foreground h-8 w-8" />
-            <p className="text-sm font-medium">No requests yet</p>
+            <p className="text-sm font-medium">Nothing pending</p>
             <p className="text-muted-foreground text-xs">
-              Requests you submit show up here with where each one is.
+              Requests you submit show here until they&apos;re done.
             </p>
           </div>
         ) : (
-          <>
-            <ul className="divide-y rounded-lg border">
-              {summary.mine.map((r) => {
-                const status = STATUS[r.status] ?? {
-                  label: r.status,
-                  tone: STATUS.CANCELLED.tone,
-                };
-                return (
-                  <li key={r.id}>
-                    <Link
-                      href={`${REQUESTS}/${r.id}`}
-                      className="hover:bg-accent/60 flex items-center gap-3 px-3 py-3 transition-colors"
-                    >
-                      <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-baseline gap-x-2">
-                          <p className="truncate text-sm font-medium">
-                            {r.formName}
-                          </p>
-                          <span className="text-muted-foreground font-mono text-[11px]">
-                            {r.reference}
-                          </span>
-                        </div>
-                        <p className="text-muted-foreground truncate text-xs">
-                          {whereItIs(r)}
+          <ul className="divide-y rounded-lg border">
+            {summary.mine.map((r) => {
+              const status = STATUS[r.status] ?? {
+                label: r.status,
+                tone: STATUS.CANCELLED.tone,
+              };
+              return (
+                <li key={r.id}>
+                  <Link
+                    href={`${REQUESTS}/${r.id}`}
+                    className="hover:bg-accent/60 flex items-center gap-3 px-3 py-3 transition-colors"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-baseline gap-x-2">
+                        <p className="truncate text-sm font-medium">
+                          {r.formName}
                         </p>
+                        <span className="text-muted-foreground font-mono text-[11px]">
+                          {r.reference}
+                        </span>
                       </div>
-                      <span
-                        className={cn(
-                          "shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold",
-                          status.tone,
-                        )}
-                      >
-                        {status.label}
-                      </span>
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
-            <Button asChild variant="outline" size="sm" className="mt-4 w-full">
-              <Link href={`${REQUESTS}?scope=mine`}>
-                All my requests
-                <ArrowRight className="ml-2 h-3 w-3" />
-              </Link>
-            </Button>
-          </>
+                      <p className="text-muted-foreground truncate text-xs">
+                        {whereItIs(r)}
+                      </p>
+                    </div>
+                    <span
+                      className={cn(
+                        "shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold",
+                        status.tone,
+                      )}
+                    >
+                      {status.label}
+                    </span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
         )}
+        <Button asChild variant="outline" size="sm" className="mt-4 w-full">
+          <Link href={`${REQUESTS}?scope=mine`}>
+            {more > 0
+              ? `All my requests (${more} more pending)`
+              : "All my requests"}
+            <ArrowRight className="ml-2 h-3 w-3" />
+          </Link>
+        </Button>
       </CardContent>
     </Card>
   );
