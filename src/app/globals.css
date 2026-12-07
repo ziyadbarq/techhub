@@ -181,6 +181,8 @@
   --accent: oklch(0.95 0 0); /* Matches secondary for consistency */
   --accent-foreground: oklch(0.205 0 0);
   --destructive: oklch(0.577 0.245 27.325);
+  /* Text on red (badges, delete buttons): never left to inherit. */
+  --destructive-foreground: oklch(0.985 0 0);
   --success: oklch(0.68 0.19 145);
   --warning: oklch(0.76 0.17 65);
   --info: oklch(0.61 0.24 255);
@@ -233,6 +235,7 @@
   --accent: oklch(0.3 0 0); /* Elevated from 0.269 - lighter gray for accents */
   --accent-foreground: oklch(0.985 0 0);
   --destructive: oklch(0.704 0.191 22.216);
+  --destructive-foreground: oklch(0.985 0 0);
   --success: oklch(0.68 0.19 145);
   --warning: oklch(0.76 0.17 65);
   --info: oklch(0.61 0.24 255);

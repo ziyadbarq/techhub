@@ -21,8 +21,10 @@ export default async function NotificationsPage() {
   const userId = await getCurrentUserId();
   if (!userId) redirect("/login");
 
+  // In-app rows only; one that also went by email is tagged instead of
+  // listed twice (its EMAIL row is the record of the email).
   const notifications = await prisma.notification.findMany({
-    where: { userId },
+    where: { userId, channel: "IN_APP" },
     orderBy: { createdAt: "desc" },
     take: 100,
     include: {
@@ -37,6 +39,20 @@ export default async function NotificationsPage() {
   });
 
   const unreadCount = notifications.filter((n) => !n.readAt).length;
+
+  const oldest = notifications.at(-1)?.createdAt;
+  const emails = oldest
+    ? await prisma.notification.findMany({
+        where: { userId, channel: "EMAIL", createdAt: { gte: oldest } },
+        select: {
+          requestId: true,
+          stepInstanceId: true,
+          templateKey: true,
+          subject: true,
+        },
+      })
+    : [];
+  const emailed = new Set(emails.map(sameNotification));
 
   return (
     <div className="space-y-6">
@@ -86,9 +102,9 @@ export default async function NotificationsPage() {
                     ) : null}
                   </div>
                   <div className="flex shrink-0 flex-col items-end gap-2">
-                    <Badge tone={n.channel === "EMAIL" ? "yellow" : "purple"}>
-                      {n.channel}
-                    </Badge>
+                    {emailed.has(sameNotification(n)) ? (
+                      <Badge tone="yellow">Emailed too</Badge>
+                    ) : null}
                     <span className="text-caption text-stone">
                       {new Date(n.createdAt).toLocaleString()}
                     </span>
@@ -100,5 +116,17 @@ export default async function NotificationsPage() {
         </ul>
       )}
     </div>
+  );
+}
+
+/** The same notification on another channel: same request, step and text. */
+function sameNotification(n: {
+  requestId: string | null;
+  stepInstanceId: string | null;
+  templateKey: string | null;
+  subject: string;
+}): string {
+  return [n.requestId, n.stepInstanceId, n.templateKey, n.subject].join(
+    "\u0001",
   );
 }

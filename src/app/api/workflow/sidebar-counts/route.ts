@@ -26,7 +26,8 @@ export async function GET() {
       },
     }),
     prisma.notification.count({
-      where: { userId, readAt: null },
+      // In-app only: an emailed notification's EMAIL row is not a second one.
+      where: { userId, channel: "IN_APP", readAt: null },
     }),
   ]);
 

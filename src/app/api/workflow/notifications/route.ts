@@ -22,10 +22,14 @@ export async function GET(request: NextRequest) {
   const onlyUnread = url.searchParams.get("unread") === "1";
   const limit = Math.min(Number(url.searchParams.get("limit") ?? "50"), 200);
 
+  // In-app rows only. A notification that also went by email has a second
+  // row (channel EMAIL) as the record of the email; showing it here listed
+  // every emailed notification twice.
   const [notifications, unreadCount] = await Promise.all([
     prisma.notification.findMany({
       where: {
         userId,
+        channel: "IN_APP",
         ...(onlyUnread ? { readAt: null } : {}),
       },
       orderBy: { createdAt: "desc" },
@@ -34,6 +38,7 @@ export async function GET(request: NextRequest) {
     prisma.notification.count({
       where: {
         userId,
+        channel: "IN_APP",
         readAt: null,
       },
     }),
