@@ -1183,7 +1183,7 @@ export class WorkflowEngine implements IWorkflowEngine {
         requestId: step.requestId,
         stepInstanceId,
         action: "step.reassign",
-        payload: { fromUserIds, toUserId },
+        payload: { fromUserIds, toUserId, toWasAssigned: alreadyOn },
       });
 
       const wfv = await this.workflows.findVersion(tx, step.workflowVersionId);

@@ -1,3 +1,22 @@
+import { format } from "date-fns";
+import {
+  Ban,
+  Bell,
+  Check,
+  Circle,
+  Clock,
+  Flag,
+  Link2,
+  Pause,
+  PencilLine,
+  Play,
+  Send,
+  SkipForward,
+  UserRound,
+  X,
+  type LucideIcon,
+} from "lucide-react";
+import type { ReactNode } from "react";
 import { notFound, redirect } from "next/navigation";
 
 import { Badge, Card, LinkButton } from "@/components/design";
@@ -7,6 +26,13 @@ import { FEATURE_FLAGS } from "@/lib/features/feature-flag-keys";
 import { requireFeature } from "@/lib/features/server";
 import { canSeeRequest } from "@/lib/workflows/request-access";
 import { PERMISSIONS } from "@/core/domain/value-objects/permission-key";
+import { buildRequestTimeline } from "@/lib/workflows/timeline-context";
+import {
+  formatDuration,
+  type TimelineIcon,
+  type TimelineItem,
+  type TimelineTone,
+} from "@/lib/workflows/timeline";
 
 export const dynamic = "force-dynamic";
 
@@ -37,6 +63,7 @@ export default async function TimelinePage({
       requesterId: true,
       form: { select: { name: true } },
       formVersion: { select: { schemaJson: true } },
+      workflowVersion: { select: { graphJson: true } },
     },
   });
   if (!req) notFound();
@@ -160,6 +187,43 @@ export default async function TimelinePage({
     historyByAudit.set(h.auditEntryId, arr);
   }
 
+  // People named in person fields, before and after a correction.
+  const pickerUserIds = new Set<string>();
+  for (const h of fieldHistory)
+    if (fieldByKey.get(h.fieldKey)?.type === "USER_PICKER")
+      for (const u of asIds((h.valueJson as { value?: unknown })?.value))
+        pickerUserIds.add(u);
+  for (const e of auditEntries) {
+    const previous = (e.payloadJson as { previous?: Record<string, unknown> })
+      ?.previous;
+    for (const [key, value] of Object.entries(previous ?? {}))
+      if (fieldByKey.get(key)?.type === "USER_PICKER")
+        for (const u of asIds(value)) pickerUserIds.add(u);
+  }
+
+  const { items, userName } = await buildRequestTimeline({
+    requestId: req.id,
+    graphJson: req.workflowVersion.graphJson,
+    entries: auditEntries,
+    extraUserIds: pickerUserIds,
+  });
+  const payloadById = new Map(auditEntries.map((e) => [e.id, e.payloadJson]));
+  const valueCtx: ValueCtx = {
+    linkRefs: linkRefById,
+    serviceNameByFieldKey,
+    serviceNameById,
+    userName,
+  };
+
+  // One heading per day; entries keep their order inside it.
+  const days: Array<{ label: string; items: TimelineItem[] }> = [];
+  for (const item of items) {
+    const label = format(item.at, "EEEE, d MMMM yyyy");
+    const last = days[days.length - 1];
+    if (last?.label === label) last.items.push(item);
+    else days.push({ label, items: [item] });
+  }
+
   return (
     <div className="space-y-6">
       <LinkButton
@@ -187,229 +251,225 @@ export default async function TimelinePage({
         </a>
       </header>
 
-      <Card>
-        <ol className="relative space-y-5 border-l-2 border-[var(--color-hairline)] pl-6">
-          {auditEntries.map((e) => {
-            const fh = historyByAudit.get(e.id) ?? [];
-            const action = formatAction(e.action);
-            const tone = toneFor(e.action);
-            const summary = summarisePayload(
-              e.action,
-              e.payloadJson,
-              fh.length,
-            );
-            return (
-              <li key={e.id} className="relative">
-                <span
-                  aria-hidden
-                  className={`absolute -left-8.25 mt-1 block h-3 w-3 rounded-full ring-4 ring-[var(--color-canvas)] ${tone.dot}`}
-                />
-                <div className="flex flex-wrap items-center gap-2">
-                  <p className="text-body-md-medium text-ink">{action}</p>
-                  {summary ? (
-                    <Badge tone={tone.badge as never}>{summary}</Badge>
-                  ) : null}
-                </div>
-                <p className="text-caption text-stone mt-0.5">
-                  {e.actor
-                    ? e.actor.name || e.actor.email
-                    : e.actorSystem || "system"}
-                  {actingAsLabel(e.payloadJson) ? (
-                    <>
-                      {" "}
-                      <Badge tone="yellow">
-                        {actingAsLabel(e.payloadJson)}
-                      </Badge>
-                    </>
-                  ) : null}{" "}
-                  · {new Date(e.createdAt).toLocaleString()}
-                </p>
-
-                {fh.length > 0 ? (
-                  <ul className="text-body-sm text-slate mt-2 space-y-1">
-                    {fh.map((h) => {
-                      const def = fieldByKey.get(h.fieldKey);
-                      const rawValue = (h.valueJson as { value?: unknown })
-                        ?.value;
-                      const display = renderValue(rawValue, def, {
-                        linkRefs: linkRefById,
-                        serviceNameByFieldKey,
-                        serviceNameById,
-                        fieldKey: h.fieldKey,
-                      });
-                      return (
-                        <li key={h.id} className="flex flex-wrap gap-x-2">
-                          <span className="text-charcoal font-medium">
-                            {def?.label ?? h.fieldKey}
-                          </span>
-                          <span className="text-stone">·</span>
-                          <span className="text-ink wrap-break-word">
-                            {display}
-                          </span>
-                          {previousOf(e.payloadJson, h.fieldKey) ? (
-                            <span className="text-stone wrap-break-word">
-                              (was{" "}
-                              {renderValue(
-                                previousOf(e.payloadJson, h.fieldKey)!.value,
-                                def,
-                                {
-                                  linkRefs: linkRefById,
-                                  serviceNameByFieldKey,
-                                  serviceNameById,
-                                  fieldKey: h.fieldKey,
-                                },
-                              )}
-                              )
-                            </span>
-                          ) : null}
-                        </li>
-                      );
-                    })}
-                  </ul>
-                ) : null}
-              </li>
-            );
-          })}
-          {auditEntries.length === 0 ? (
-            <li className="text-body-sm text-stone">
-              No timeline entries yet.
-            </li>
-          ) : null}
-        </ol>
+      <Card className="p-5 sm:p-6">
+        {items.length === 0 ? (
+          <p className="text-body-sm text-stone">Nothing has happened yet.</p>
+        ) : (
+          <div className="space-y-8">
+            {days.map((day) => (
+              <section key={day.label}>
+                <h2 className="text-caption text-stone mb-4 font-medium">
+                  {day.label}
+                </h2>
+                <ol>
+                  {day.items.map((item, index) => (
+                    <TimelineRow
+                      key={item.id}
+                      item={item}
+                      last={index === day.items.length - 1}
+                    >
+                      {item.showsAnswers ? (
+                        <Answers
+                          history={historyByAudit.get(item.id) ?? []}
+                          payload={payloadById.get(item.id)}
+                          fieldByKey={fieldByKey}
+                          ctx={valueCtx}
+                        />
+                      ) : null}
+                    </TimelineRow>
+                  ))}
+                </ol>
+              </section>
+            ))}
+          </div>
+        )}
       </Card>
     </div>
   );
 }
 
-function formatAction(action: string): string {
-  const map: Record<string, string> = {
-    "request.submit": "Request submitted",
-    "request.resubmit": "Request resubmitted",
-    "request.cancel": "Request cancelled",
-    "request.close": "Request closed",
-    "request.hold": "Placed on hold",
-    "request.resume": "Resumed from hold",
-    "request.return_to_draft_after_reject": "Returned for correction",
-    "request.override_outcome": "Outcome overridden by admin",
-    "request.fields_corrected": "Fields corrected",
-    "step.activate": "Step activated",
-    "step.unassigned":
-      "No one assigned — waits for the form's owner or an admin",
-    "step.advance": "Step completed",
-    "step.reject": "Step rejected",
-    "step.reassign": "Step reassigned",
-    "step.force_advance": "Force-advanced by admin",
-    "step.action": "Action taken",
-    "step.sla_escalation": "SLA escalation fired",
-  };
+const ICONS: Record<TimelineIcon, LucideIcon> = {
+  send: Send,
+  clock: Clock,
+  check: Check,
+  x: X,
+  user: UserRound,
+  skip: SkipForward,
+  pause: Pause,
+  play: Play,
+  ban: Ban,
+  flag: Flag,
+  pencil: PencilLine,
+  bell: Bell,
+  link: Link2,
+  dot: Circle,
+};
+
+const TONES: Record<
+  TimelineTone,
+  {
+    icon: string;
+    badge: "yellow" | "purple" | "success" | "danger" | "teal" | "neutral";
+  }
+> = {
+  submit: {
+    icon: "bg-amber-100 text-amber-700 dark:bg-amber-900/50 dark:text-amber-200",
+    badge: "yellow",
+  },
+  waiting: {
+    icon: "bg-sky-100 text-sky-700 dark:bg-sky-900/50 dark:text-sky-200",
+    badge: "teal",
+  },
+  approved: {
+    icon: "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-200",
+    badge: "success",
+  },
+  done: {
+    icon: "bg-emerald-600 text-white dark:bg-emerald-500",
+    badge: "success",
+  },
+  rejected: {
+    icon: "bg-red-100 text-red-700 dark:bg-red-900/50 dark:text-red-200",
+    badge: "danger",
+  },
+  warning: {
+    icon: "bg-orange-100 text-orange-700 dark:bg-orange-900/50 dark:text-orange-200",
+    badge: "yellow",
+  },
+  admin: {
+    icon: "bg-violet-100 text-violet-700 dark:bg-violet-900/50 dark:text-violet-200",
+    badge: "purple",
+  },
+  neutral: {
+    icon: "bg-[var(--color-surface-soft)] text-[var(--color-slate)]",
+    badge: "neutral",
+  },
+};
+
+function TimelineRow({
+  item,
+  last,
+  children,
+}: {
+  item: TimelineItem;
+  last: boolean;
+  children?: ReactNode;
+}) {
+  const Icon = ICONS[item.icon];
+  const tone = TONES[item.tone];
+  const who = [item.by, item.via].filter(Boolean).join(" · ");
   return (
-    map[action] ??
-    action
-      .split(".")
-      .map((s) => s.replace(/_/g, " "))
-      .map((s) => s.charAt(0).toUpperCase() + s.slice(1))
-      .join(" — ")
+    <li className="relative flex gap-4 pb-6 last:pb-0">
+      {!last ? (
+        <span
+          aria-hidden
+          className="absolute top-9 bottom-1 left-[15px] w-px bg-[var(--color-hairline)]"
+        />
+      ) : null}
+      <span
+        aria-hidden
+        className={`relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${tone.icon}`}
+      >
+        <Icon className="h-4 w-4" strokeWidth={2.25} />
+      </span>
+      <div className="min-w-0 flex-1 pt-1">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+          <p className="text-body-md text-ink">
+            <span className="font-medium">{item.title}</span>
+            {item.step ? (
+              <span className="text-slate"> · {item.step}</span>
+            ) : null}
+            {item.badge ? (
+              <Badge tone={tone.badge} className="ml-2 align-middle">
+                {item.badge}
+              </Badge>
+            ) : null}
+          </p>
+          <time
+            dateTime={item.at.toISOString()}
+            className="text-caption text-stone shrink-0 tabular-nums"
+            title={format(item.at, "d MMM yyyy, HH:mm:ss")}
+          >
+            {format(item.at, "HH:mm")}
+          </time>
+        </div>
+        {who || item.waitedMs != null ? (
+          <p className="text-caption text-stone mt-0.5">
+            {who}
+            {who && item.waitedMs != null ? " · " : ""}
+            {item.waitedMs != null
+              ? `after ${formatDuration(item.waitedMs / 60000)} waiting`
+              : ""}
+          </p>
+        ) : null}
+        {item.lines.map((line) => (
+          <p key={line} className="text-body-sm text-slate mt-1.5">
+            {line}
+          </p>
+        ))}
+        {item.quote ? (
+          <blockquote className="text-body-sm text-charcoal mt-2 rounded-md border-l-2 border-[var(--color-hairline-strong)] bg-[var(--color-surface-soft)] px-3 py-2">
+            <span className="text-caption text-stone block">
+              {item.quote.label}
+            </span>
+            <span className="wrap-break-word whitespace-pre-line">
+              {item.quote.text}
+            </span>
+          </blockquote>
+        ) : null}
+        {children}
+      </div>
+    </li>
   );
 }
 
-function toneFor(action: string): {
-  dot: string;
-  badge: "success" | "neutral" | "yellow" | "danger" | "purple";
-} {
-  if (action === "request.submit")
-    return { dot: "bg-[var(--color-brand-yellow)]", badge: "yellow" };
-  if (action === "step.unassigned")
-    return { dot: "bg-[var(--color-brand-yellow-deep)]", badge: "yellow" };
-  if (action === "request.close")
-    return { dot: "bg-[var(--color-success-accent)]", badge: "success" };
-  if (action === "request.cancel")
-    return { dot: "bg-[var(--color-brand-coral)]", badge: "danger" };
-  if (action.startsWith("step.reject"))
-    return { dot: "bg-[var(--color-brand-coral)]", badge: "danger" };
-  if (action === "step.advance")
-    return { dot: "bg-[var(--color-success-accent)]", badge: "success" };
-  if (action === "request.hold")
-    return { dot: "bg-[var(--color-brand-yellow-deep)]", badge: "yellow" };
-  if (action === "request.resume")
-    return { dot: "bg-[var(--color-brand-teal)]", badge: "neutral" };
-  if (action === "step.activate")
-    return { dot: "bg-[var(--color-brand-blue)]", badge: "purple" };
-  return { dot: "bg-[var(--color-stone)]", badge: "neutral" };
+interface ValueCtx {
+  linkRefs: Map<string, string>;
+  serviceNameByFieldKey: Map<string, string>;
+  serviceNameById: Map<string, string>;
+  userName: Map<string, string>;
 }
 
-function summarisePayload(
-  action: string,
-  payload: unknown,
-  fieldCount: number,
-): string {
-  if (!payload || typeof payload !== "object") return "";
-  const p = payload as Record<string, unknown>;
-  if (
-    (action === "step.activate" || action === "step.unassigned") &&
-    typeof p.stepKey === "string"
-  ) {
-    return `${humanizeIdentifier(p.stepKey)}${p.stepType ? ` · ${humanizeIdentifier(String(p.stepType))}` : ""}`;
-  }
-  if (
-    (action === "request.close" || action === "request.cancel") &&
-    typeof p.outcome === "string"
-  ) {
-    return p.outcome;
-  }
-  if (action === "step.sla_escalation") {
-    return summariseSlaEscalation(p);
-  }
-  if (action === "request.submit" && fieldCount > 0) {
-    return `${fieldCount} field${fieldCount === 1 ? "" : "s"}`;
-  }
-  return "";
-}
-
-function summariseSlaEscalation(payload: Record<string, unknown>): string {
-  const kind =
-    typeof payload.actionKind === "string"
-      ? payload.actionKind.toUpperCase()
-      : "";
-  const thresholdMinutes =
-    typeof payload.thresholdMinutes === "number"
-      ? payload.thresholdMinutes
-      : null;
-  const after =
-    thresholdMinutes != null ? ` after ${formatDuration(thresholdMinutes)}` : "";
-
-  if (kind === "REMINDER") return `Reminder${after}`;
-  if (kind === "ESCALATE" || kind === "ESCALATION") return `Escalation${after}`;
-  if (kind) return `${humanizeIdentifier(kind)}${after}`;
-  return after ? `Notice${after}` : "";
-}
-
-function formatDuration(minutes: number): string {
-  if (minutes % (60 * 24) === 0) {
-    const days = minutes / (60 * 24);
-    return `${days} day${days === 1 ? "" : "s"}`;
-  }
-  if (minutes % 60 === 0) {
-    const hours = minutes / 60;
-    return `${hours} hour${hours === 1 ? "" : "s"}`;
-  }
-  return `${minutes} minute${minutes === 1 ? "" : "s"}`;
-}
-
-function humanizeIdentifier(value: string): string {
-  return value
-    .replace(/[_-]+/g, " ")
-    .replace(/\b\w/g, (character) => character.toUpperCase());
-}
-
-/** "as form owner" / "as form manager" when the entry was made in that role. */
-function actingAsLabel(payload: unknown): string | null {
-  const actingAs =
-    payload && typeof payload === "object"
-      ? (payload as { actingAs?: unknown }).actingAs
-      : null;
-  if (actingAs === "FORM_OWNER") return "as form owner";
-  if (actingAs === "FORM_MANAGER") return "as form manager";
-  return null;
+/** The answers saved with an entry, as label → value (old value struck). */
+function Answers({
+  history,
+  payload,
+  fieldByKey,
+  ctx,
+}: {
+  history: Array<{ id: string; fieldKey: string; valueJson: unknown }>;
+  payload: unknown;
+  fieldByKey: Map<string, FieldDef>;
+  ctx: ValueCtx;
+}) {
+  if (history.length === 0) return null;
+  return (
+    <dl className="mt-3 grid gap-x-6 gap-y-2 rounded-lg border border-[var(--color-hairline-soft)] px-4 py-3 sm:grid-cols-[minmax(8rem,14rem)_1fr]">
+      {history.map((h) => {
+        const def = fieldByKey.get(h.fieldKey);
+        const value = (h.valueJson as { value?: unknown } | null)?.value;
+        const before = previousOf(payload, h.fieldKey);
+        return (
+          <div key={h.id} className="contents">
+            <dt className="text-caption text-stone sm:pt-0.5">
+              {def?.label ?? "Answer"}
+            </dt>
+            <dd className="text-body-sm text-ink wrap-break-word">
+              {before ? (
+                <>
+                  <span className="text-stone line-through">
+                    {renderValue(before.value, def, h.fieldKey, ctx)}
+                  </span>{" "}
+                  <span className="text-stone">→</span>{" "}
+                </>
+              ) : null}
+              {renderValue(value, def, h.fieldKey, ctx)}
+            </dd>
+          </div>
+        );
+      })}
+    </dl>
+  );
 }
 
 /** A corrected field's value before the correction, if the entry has one. */
@@ -426,42 +486,78 @@ function previousOf(
 }
 
 function isAccessServicesLookup(def: FieldDef | undefined): boolean {
-  return (
-    def?.type === "LOOKUP" && def.config?.dataSource === "ACCESS_SERVICES"
-  );
+  return def?.type === "LOOKUP" && def.config?.dataSource === "ACCESS_SERVICES";
+}
+
+function asIds(value: unknown): string[] {
+  if (Array.isArray(value))
+    return value.filter((v): v is string => typeof v === "string" && !!v);
+  return typeof value === "string" && value ? [value] : [];
 }
 
 function renderValue(
   v: unknown,
   def: FieldDef | undefined,
-  ctx: {
-    linkRefs: Map<string, string>;
-    serviceNameByFieldKey: Map<string, string>;
-    serviceNameById: Map<string, string>;
-    fieldKey: string;
-  },
-): string {
-  if (v === null || v === undefined) return "—";
+  fieldKey: string,
+  ctx: ValueCtx,
+): ReactNode {
+  if (
+    v === null ||
+    v === undefined ||
+    v === "" ||
+    (Array.isArray(v) && v.length === 0)
+  )
+    return <span className="text-stone">Empty</span>;
   if (def?.type === "REQUEST_LINK" && typeof v === "string") {
-    const ref = ctx.linkRefs.get(v);
-    return ref ?? v;
+    return ctx.linkRefs.get(v) ?? "A linked request";
   }
   if (isAccessServicesLookup(def) && typeof v === "string") {
     // Prefer id → name so corrected "previous" values stay accurate.
     return (
       ctx.serviceNameById.get(v) ??
-      ctx.serviceNameByFieldKey.get(ctx.fieldKey) ??
-      v
+      ctx.serviceNameByFieldKey.get(fieldKey) ??
+      "A removed service"
     );
   }
-  if (def?.type === "USER_PICKER" && typeof v === "string") {
-    return v.slice(0, 12);
+  if (def?.type === "USER_PICKER") {
+    return asIds(v)
+      .map((id) => ctx.userName.get(id) ?? "A removed user")
+      .join(", ");
   }
-  if (def?.type === "DATE" && typeof v === "string") return v;
-  if (def?.type === "DATETIME" && typeof v === "string")
-    return v.replace("T", " ");
-  if (def?.type === "CHECKBOX") return v === true ? "Yes" : "No";
-  if (Array.isArray(v)) return v.join(", ");
-  if (typeof v === "object") return JSON.stringify(v);
+  if (def?.type === "FILE" && Array.isArray(v)) {
+    const files = v.filter(
+      (f): f is { id: string; name?: string } =>
+        !!f && typeof f === "object" && typeof f.id === "string",
+    );
+    return (
+      <span className="flex flex-wrap gap-x-3 gap-y-1">
+        {files.map((f) => (
+          <a
+            key={f.id}
+            href={`/api/workflow/attachments/${f.id}`}
+            target="_blank"
+            rel="noreferrer"
+            className="text-[var(--color-brand-blue)] hover:underline"
+          >
+            {f.name || "Attachment"}
+          </a>
+        ))}
+      </span>
+    );
+  }
+  if (def?.type === "DATE" && typeof v === "string") {
+    const d = new Date(`${v.slice(0, 10)}T00:00:00`);
+    return Number.isNaN(d.getTime()) ? v : format(d, "EEE, d MMM yyyy");
+  }
+  if (def?.type === "DATETIME" && typeof v === "string") {
+    const d = new Date(v);
+    return Number.isNaN(d.getTime())
+      ? v.replace("T", " ")
+      : format(d, "EEE, d MMM yyyy 'at' HH:mm");
+  }
+  if (typeof v === "boolean") return v ? "Yes" : "No";
+  if (Array.isArray(v))
+    return v.map((x) => (typeof x === "string" ? x : String(x))).join(", ");
+  if (typeof v === "object") return "Saved";
   return String(v);
 }

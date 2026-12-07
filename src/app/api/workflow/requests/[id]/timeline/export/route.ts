@@ -1,10 +1,14 @@
 import { type NextRequest } from "next/server";
 
+import { format } from "date-fns";
+
 import { prisma } from "@/infrastructure/database/prisma/client";
 import { FEATURE_FLAGS } from "@/lib/features/feature-flag-keys";
 import { requireFeature } from "@/lib/features/server";
 import { PERMISSIONS } from "@/core/domain/value-objects/permission-key";
 import { requirePermission } from "@/lib/permissions/server";
+import { formatDuration } from "@/lib/workflows/timeline";
+import { buildRequestTimeline } from "@/lib/workflows/timeline-context";
 
 export const dynamic = "force-dynamic";
 
@@ -28,7 +32,11 @@ export async function GET(
 
   const req = await prisma.request.findUnique({
     where: { id },
-    select: { id: true, referenceNumber: true },
+    select: {
+      id: true,
+      referenceNumber: true,
+      workflowVersion: { select: { graphJson: true } },
+    },
   });
   if (!req) {
     return new Response("Not found", { status: 404 });
@@ -40,23 +48,47 @@ export async function GET(
     include: { actor: { select: { name: true, email: true } } },
   });
 
-  const header = [
-    "timestamp",
-    "action",
-    "actor",
-    "actor_system",
-    "step_instance",
-    "payload",
-  ];
-  const rows = auditEntries.map((e) => [
-    e.createdAt.toISOString(),
-    e.action,
-    e.actor ? (e.actor.name ?? e.actor.email) : "",
-    e.actorSystem ?? "",
-    e.stepInstanceId ?? "",
-    e.payloadJson ? JSON.stringify(e.payloadJson) : "",
-  ]);
+  const { items } = await buildRequestTimeline({
+    requestId: req.id,
+    graphJson: req.workflowVersion.graphJson,
+    entries: auditEntries,
+  });
+  const entryById = new Map(auditEntries.map((e) => [e.id, e]));
 
+  // Readable columns first; the raw audit record last, for auditors.
+  const header = [
+    "Date",
+    "Time",
+    "What happened",
+    "Step",
+    "By",
+    "Details",
+    "Audit action",
+    "Audit data",
+  ];
+  const rows = items.map((item) => {
+    const raw = entryById.get(item.id);
+    const details = [
+      item.badge,
+      ...item.lines,
+      item.quote ? `${item.quote.label}: ${item.quote.text}` : null,
+      item.waitedMs != null
+        ? `After ${formatDuration(item.waitedMs / 60000)} waiting.`
+        : null,
+    ]
+      .filter(Boolean)
+      .join(" ");
+    return [
+      format(item.at, "yyyy-MM-dd"),
+      format(item.at, "HH:mm:ss"),
+      item.title,
+      item.step ?? "",
+      [item.by, item.via].filter(Boolean).join(" "),
+      details,
+      raw?.action ?? "",
+      raw?.payloadJson ? JSON.stringify(raw.payloadJson) : "",
+    ];
+  });
   const csv = [header, ...rows]
     .map((row) => row.map(csvEscape).join(","))
     .join("\n");
