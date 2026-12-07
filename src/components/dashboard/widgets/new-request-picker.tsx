@@ -1,30 +1,15 @@
 "use client";
 
 /**
- * "New request" button that opens into a searchable list of the forms the
+ * "New request" button that opens into a simple list of the forms the
  * person can submit; picking one opens that form.
  */
 
 import { useState, useTransition } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
-import {
-  ArrowRight,
-  ChevronDown,
-  FilePlus2,
-  FileText,
-  LoaderCircle,
-} from "lucide-react";
+import { ChevronDown, FilePlus2, FileText, LoaderCircle } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import {
-  Command,
-  CommandEmpty,
-  CommandGroup,
-  CommandInput,
-  CommandItem,
-  CommandList,
-} from "@/components/ui/command";
 import {
   Popover,
   PopoverContent,
@@ -65,58 +50,37 @@ export function NewRequestPicker({ forms }: { forms: RequestFormLink[] }) {
       <PopoverContent
         align="end"
         sideOffset={8}
-        className="w-[min(26rem,calc(100vw-2rem))] origin-[var(--radix-popover-content-transform-origin)] overflow-hidden rounded-xl p-0 shadow-xl data-[state=closed]:duration-150 data-[state=open]:duration-200"
+        className="w-[min(24rem,calc(100vw-2rem))] origin-[var(--radix-popover-content-transform-origin)] rounded-xl p-1.5 shadow-xl data-[state=closed]:duration-150 data-[state=open]:duration-200"
       >
-        <Command>
-          <div className="px-4 pt-3 pb-1">
-            <p className="text-sm font-semibold">What do you need?</p>
-            <p className="text-muted-foreground text-xs">
-              Pick a form to fill in
-            </p>
-          </div>
-          <CommandInput placeholder="Search forms…" autoFocus />
-          <CommandList className="max-h-[min(22rem,60vh)]">
-            <CommandEmpty>No form matches.</CommandEmpty>
-            <CommandGroup>
-              {forms.map((form, index) => (
-                <CommandItem
-                  key={form.id}
-                  value={`${form.name} ${form.description ?? ""} ${form.id}`}
-                  onSelect={() => pick(form.id)}
-                  style={{ animationDelay: `${Math.min(index, 10) * 25}ms` }}
-                  className="animate-in fade-in-0 slide-in-from-top-1 fill-mode-both group items-start gap-3 rounded-lg px-2.5 py-2 duration-300"
-                >
-                  <span className="bg-muted text-muted-foreground group-data-[selected=true]:bg-primary group-data-[selected=true]:text-primary-foreground mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-md transition-colors">
-                    <FileText />
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate font-medium">
-                      {form.name}
-                    </span>
-                    {form.description ? (
-                      <span className="text-muted-foreground line-clamp-2 text-xs">
-                        {form.description}
-                      </span>
-                    ) : null}
-                  </span>
-                  <ArrowRight className="text-muted-foreground mt-2 opacity-0 transition-opacity group-data-[selected=true]:opacity-100" />
-                </CommandItem>
-              ))}
-            </CommandGroup>
-          </CommandList>
-          <div className="flex items-center justify-between border-t px-4 py-2">
-            <span className="text-muted-foreground text-xs">
-              {forms.length} form{forms.length === 1 ? "" : "s"}
-            </span>
-            <Link
-              href="/workflows/forms"
-              onClick={() => setOpen(false)}
-              className="text-muted-foreground hover:text-foreground text-xs font-medium"
+        <ul className="max-h-[min(24rem,60vh)] overflow-y-auto">
+          {forms.map((form, index) => (
+            <li
+              key={form.id}
+              style={{ animationDelay: `${Math.min(index, 10) * 25}ms` }}
+              className="animate-in fade-in-0 slide-in-from-top-1 fill-mode-both duration-300"
             >
-              All forms →
-            </Link>
-          </div>
-        </Command>
+              <button
+                type="button"
+                onClick={() => pick(form.id)}
+                className="group hover:bg-accent focus-visible:bg-accent flex w-full items-start gap-3 rounded-lg px-2.5 py-2 text-left transition-colors outline-none"
+              >
+                <span className="bg-muted text-muted-foreground group-hover:bg-primary group-hover:text-primary-foreground group-focus-visible:bg-primary group-focus-visible:text-primary-foreground mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-md transition-colors">
+                  <FileText className="h-4 w-4" />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-medium">
+                    {form.name}
+                  </span>
+                  {form.description ? (
+                    <span className="text-muted-foreground line-clamp-2 text-xs">
+                      {form.description}
+                    </span>
+                  ) : null}
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
       </PopoverContent>
     </Popover>
   );
