@@ -1,13 +1,13 @@
 "use client";
 
 /**
- * "New request" button that opens into a simple list of the forms the
- * person can submit; picking one opens that form.
+ * "New request" button that opens into a plain list of the forms' names;
+ * picking one opens that form.
  */
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { ChevronDown, FilePlus2, FileText, LoaderCircle } from "lucide-react";
+import { ChevronDown, FilePlus2, LoaderCircle } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -50,7 +50,7 @@ export function NewRequestPicker({ forms }: { forms: RequestFormLink[] }) {
       <PopoverContent
         align="end"
         sideOffset={8}
-        className="w-[min(24rem,calc(100vw-2rem))] origin-[var(--radix-popover-content-transform-origin)] rounded-xl p-1.5 shadow-xl data-[state=closed]:duration-150 data-[state=open]:duration-200"
+        className="w-[min(16rem,calc(100vw-2rem))] origin-[var(--radix-popover-content-transform-origin)] rounded-lg p-1 shadow-lg data-[state=closed]:duration-150 data-[state=open]:duration-200"
       >
         <ul className="max-h-[min(24rem,60vh)] overflow-y-auto">
           {forms.map((form, index) => (
@@ -62,21 +62,9 @@ export function NewRequestPicker({ forms }: { forms: RequestFormLink[] }) {
               <button
                 type="button"
                 onClick={() => pick(form.id)}
-                className="group hover:bg-accent focus-visible:bg-accent flex w-full items-start gap-3 rounded-lg px-2.5 py-2 text-left transition-colors outline-none"
+                className="hover:bg-accent focus-visible:bg-accent w-full truncate rounded-md px-3 py-2 text-left text-sm transition-colors outline-none"
               >
-                <span className="bg-muted text-muted-foreground group-hover:bg-primary group-hover:text-primary-foreground group-focus-visible:bg-primary group-focus-visible:text-primary-foreground mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-md transition-colors">
-                  <FileText className="h-4 w-4" />
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-medium">
-                    {form.name}
-                  </span>
-                  {form.description ? (
-                    <span className="text-muted-foreground line-clamp-2 text-xs">
-                      {form.description}
-                    </span>
-                  ) : null}
-                </span>
+                {form.name}
               </button>
             </li>
           ))}
