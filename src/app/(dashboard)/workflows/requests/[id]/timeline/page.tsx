@@ -14,7 +14,7 @@ interface FieldDef {
   key: string;
   label: string;
   type: string;
-  config?: { targetFormName?: string };
+  config?: { targetFormName?: string; dataSource?: string };
 }
 
 export default async function TimelinePage({
@@ -71,12 +71,57 @@ export default async function TimelinePage({
   const fieldByKey = new Map<string, FieldDef>();
   for (const f of schema?.fields ?? []) fieldByKey.set(f.key, f);
 
+  // LOOKUP[ACCESS_SERVICES] stores the catalog id; show the snapshotted name
+  // (same source as the request detail page) instead of the raw cuid.
+  const serviceSnapshots = await prisma.accessServiceRequestSnapshot.findMany({
+    where: { requestId: req.id },
+    select: {
+      sourceFieldKey: true,
+      accessServiceId: true,
+      serviceName: true,
+    },
+  });
+  const serviceNameByFieldKey = new Map(
+    serviceSnapshots.map((s) => [s.sourceFieldKey, s.serviceName]),
+  );
+  const serviceNameById = new Map(
+    serviceSnapshots.map((s) => [s.accessServiceId, s.serviceName]),
+  );
+
   const linkIds = new Set<string>();
+  const unresolvedServiceIds = new Set<string>();
+  const noteServiceId = (value: unknown) => {
+    if (typeof value === "string" && value && !serviceNameById.has(value)) {
+      unresolvedServiceIds.add(value);
+    }
+  };
   for (const h of fieldHistory) {
     const def = fieldByKey.get(h.fieldKey);
-    if (def?.type !== "REQUEST_LINK") continue;
     const value = (h.valueJson as { value?: unknown } | null)?.value;
-    if (typeof value === "string" && value.length > 0) linkIds.add(value);
+    if (def?.type === "REQUEST_LINK") {
+      if (typeof value === "string" && value.length > 0) linkIds.add(value);
+      continue;
+    }
+    if (isAccessServicesLookup(def)) noteServiceId(value);
+  }
+  for (const entry of auditEntries) {
+    const previous =
+      entry.payloadJson && typeof entry.payloadJson === "object"
+        ? (entry.payloadJson as { previous?: Record<string, unknown> }).previous
+        : undefined;
+    if (!previous) continue;
+    for (const [fieldKey, previousValue] of Object.entries(previous)) {
+      if (isAccessServicesLookup(fieldByKey.get(fieldKey))) {
+        noteServiceId(previousValue);
+      }
+    }
+  }
+  if (unresolvedServiceIds.size > 0) {
+    const rows = await prisma.accessService.findMany({
+      where: { id: { in: Array.from(unresolvedServiceIds) } },
+      select: { id: true, name: true },
+    });
+    for (const row of rows) serviceNameById.set(row.id, row.name);
   }
   const linkedRequests =
     linkIds.size > 0
@@ -186,7 +231,12 @@ export default async function TimelinePage({
                       const def = fieldByKey.get(h.fieldKey);
                       const rawValue = (h.valueJson as { value?: unknown })
                         ?.value;
-                      const display = renderValue(rawValue, def, linkRefById);
+                      const display = renderValue(rawValue, def, {
+                        linkRefs: linkRefById,
+                        serviceNameByFieldKey,
+                        serviceNameById,
+                        fieldKey: h.fieldKey,
+                      });
                       return (
                         <li key={h.id} className="flex flex-wrap gap-x-2">
                           <span className="text-charcoal font-medium">
@@ -202,7 +252,12 @@ export default async function TimelinePage({
                               {renderValue(
                                 previousOf(e.payloadJson, h.fieldKey)!.value,
                                 def,
-                                linkRefById,
+                                {
+                                  linkRefs: linkRefById,
+                                  serviceNameByFieldKey,
+                                  serviceNameById,
+                                  fieldKey: h.fieldKey,
+                                },
                               )}
                               )
                             </span>
@@ -211,17 +266,6 @@ export default async function TimelinePage({
                       );
                     })}
                   </ul>
-                ) : null}
-
-                {e.payloadJson && shouldShowDetails(e.action, e.payloadJson) ? (
-                  <details className="mt-2">
-                    <summary className="text-caption text-stone hover:text-ink cursor-pointer select-none">
-                      Show technical details
-                    </summary>
-                    <pre className="text-caption text-slate mt-2 rounded-md border border-[var(--color-hairline-soft)] bg-[var(--color-surface-soft)] px-3 py-2">
-                      {JSON.stringify(e.payloadJson, null, 2)}
-                    </pre>
-                  </details>
                 ) : null}
               </li>
             );
@@ -312,13 +356,43 @@ function summarisePayload(
   ) {
     return p.outcome;
   }
-  if (action === "step.sla_escalation" && typeof p.actionKind === "string") {
-    return String(p.actionKind);
+  if (action === "step.sla_escalation") {
+    return summariseSlaEscalation(p);
   }
   if (action === "request.submit" && fieldCount > 0) {
     return `${fieldCount} field${fieldCount === 1 ? "" : "s"}`;
   }
   return "";
+}
+
+function summariseSlaEscalation(payload: Record<string, unknown>): string {
+  const kind =
+    typeof payload.actionKind === "string"
+      ? payload.actionKind.toUpperCase()
+      : "";
+  const thresholdMinutes =
+    typeof payload.thresholdMinutes === "number"
+      ? payload.thresholdMinutes
+      : null;
+  const after =
+    thresholdMinutes != null ? ` after ${formatDuration(thresholdMinutes)}` : "";
+
+  if (kind === "REMINDER") return `Reminder${after}`;
+  if (kind === "ESCALATE" || kind === "ESCALATION") return `Escalation${after}`;
+  if (kind) return `${humanizeIdentifier(kind)}${after}`;
+  return after ? `Notice${after}` : "";
+}
+
+function formatDuration(minutes: number): string {
+  if (minutes % (60 * 24) === 0) {
+    const days = minutes / (60 * 24);
+    return `${days} day${days === 1 ? "" : "s"}`;
+  }
+  if (minutes % 60 === 0) {
+    const hours = minutes / 60;
+    return `${hours} hour${hours === 1 ? "" : "s"}`;
+  }
+  return `${minutes} minute${minutes === 1 ? "" : "s"}`;
 }
 
 function humanizeIdentifier(value: string): string {
@@ -351,32 +425,34 @@ function previousOf(
   return { value: previous[fieldKey] };
 }
 
-function shouldShowDetails(action: string, payload: unknown): boolean {
-  if (!payload || typeof payload !== "object") return false;
-  const keys = Object.keys(payload as object);
-  if (keys.length === 0) return false;
-  if (
-    action === "request.submit" ||
-    action === "step.activate" ||
-    action === "step.unassigned" ||
-    action === "request.close" ||
-    action === "request.cancel" ||
-    action === "request.fields_corrected"
-  ) {
-    return false;
-  }
-  return true;
+function isAccessServicesLookup(def: FieldDef | undefined): boolean {
+  return (
+    def?.type === "LOOKUP" && def.config?.dataSource === "ACCESS_SERVICES"
+  );
 }
 
 function renderValue(
   v: unknown,
   def: FieldDef | undefined,
-  linkRefs: Map<string, string>,
+  ctx: {
+    linkRefs: Map<string, string>;
+    serviceNameByFieldKey: Map<string, string>;
+    serviceNameById: Map<string, string>;
+    fieldKey: string;
+  },
 ): string {
   if (v === null || v === undefined) return "—";
   if (def?.type === "REQUEST_LINK" && typeof v === "string") {
-    const ref = linkRefs.get(v);
+    const ref = ctx.linkRefs.get(v);
     return ref ?? v;
+  }
+  if (isAccessServicesLookup(def) && typeof v === "string") {
+    // Prefer id → name so corrected "previous" values stay accurate.
+    return (
+      ctx.serviceNameById.get(v) ??
+      ctx.serviceNameByFieldKey.get(ctx.fieldKey) ??
+      v
+    );
   }
   if (def?.type === "USER_PICKER" && typeof v === "string") {
     return v.slice(0, 12);
