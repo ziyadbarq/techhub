@@ -33,6 +33,9 @@ export type NotificationMinAggregateOutputType = {
   templateKey: string | null
   subject: string | null
   body: string | null
+  emailTo: string | null
+  emailStatus: $Enums.NotificationEmailStatus | null
+  emailError: string | null
   readAt: Date | null
   createdAt: Date | null
 }
@@ -46,6 +49,9 @@ export type NotificationMaxAggregateOutputType = {
   templateKey: string | null
   subject: string | null
   body: string | null
+  emailTo: string | null
+  emailStatus: $Enums.NotificationEmailStatus | null
+  emailError: string | null
   readAt: Date | null
   createdAt: Date | null
 }
@@ -60,6 +66,9 @@ export type NotificationCountAggregateOutputType = {
   subject: number
   body: number
   payloadJson: number
+  emailTo: number
+  emailStatus: number
+  emailError: number
   readAt: number
   createdAt: number
   _all: number
@@ -75,6 +84,9 @@ export type NotificationMinAggregateInputType = {
   templateKey?: true
   subject?: true
   body?: true
+  emailTo?: true
+  emailStatus?: true
+  emailError?: true
   readAt?: true
   createdAt?: true
 }
@@ -88,6 +100,9 @@ export type NotificationMaxAggregateInputType = {
   templateKey?: true
   subject?: true
   body?: true
+  emailTo?: true
+  emailStatus?: true
+  emailError?: true
   readAt?: true
   createdAt?: true
 }
@@ -102,6 +117,9 @@ export type NotificationCountAggregateInputType = {
   subject?: true
   body?: true
   payloadJson?: true
+  emailTo?: true
+  emailStatus?: true
+  emailError?: true
   readAt?: true
   createdAt?: true
   _all?: true
@@ -189,6 +207,9 @@ export type NotificationGroupByOutputType = {
   subject: string
   body: string
   payloadJson: runtime.JsonValue | null
+  emailTo: string | null
+  emailStatus: $Enums.NotificationEmailStatus | null
+  emailError: string | null
   readAt: Date | null
   createdAt: Date
   _count: NotificationCountAggregateOutputType | null
@@ -224,6 +245,9 @@ export type NotificationWhereInput = {
   subject?: Prisma.StringFilter<"Notification"> | string
   body?: Prisma.StringFilter<"Notification"> | string
   payloadJson?: Prisma.JsonNullableFilter<"Notification">
+  emailTo?: Prisma.StringNullableFilter<"Notification"> | string | null
+  emailStatus?: Prisma.EnumNotificationEmailStatusNullableFilter<"Notification"> | $Enums.NotificationEmailStatus | null
+  emailError?: Prisma.StringNullableFilter<"Notification"> | string | null
   readAt?: Prisma.DateTimeNullableFilter<"Notification"> | Date | string | null
   createdAt?: Prisma.DateTimeFilter<"Notification"> | Date | string
   user?: Prisma.XOR<Prisma.UserScalarRelationFilter, Prisma.UserWhereInput>
@@ -241,6 +265,9 @@ export type NotificationOrderByWithRelationInput = {
   subject?: Prisma.SortOrder
   body?: Prisma.SortOrder
   payloadJson?: Prisma.SortOrderInput | Prisma.SortOrder
+  emailTo?: Prisma.SortOrderInput | Prisma.SortOrder
+  emailStatus?: Prisma.SortOrderInput | Prisma.SortOrder
+  emailError?: Prisma.SortOrderInput | Prisma.SortOrder
   readAt?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   user?: Prisma.UserOrderByWithRelationInput
@@ -261,6 +288,9 @@ export type NotificationWhereUniqueInput = Prisma.AtLeast<{
   subject?: Prisma.StringFilter<"Notification"> | string
   body?: Prisma.StringFilter<"Notification"> | string
   payloadJson?: Prisma.JsonNullableFilter<"Notification">
+  emailTo?: Prisma.StringNullableFilter<"Notification"> | string | null
+  emailStatus?: Prisma.EnumNotificationEmailStatusNullableFilter<"Notification"> | $Enums.NotificationEmailStatus | null
+  emailError?: Prisma.StringNullableFilter<"Notification"> | string | null
   readAt?: Prisma.DateTimeNullableFilter<"Notification"> | Date | string | null
   createdAt?: Prisma.DateTimeFilter<"Notification"> | Date | string
   user?: Prisma.XOR<Prisma.UserScalarRelationFilter, Prisma.UserWhereInput>
@@ -278,6 +308,9 @@ export type NotificationOrderByWithAggregationInput = {
   subject?: Prisma.SortOrder
   body?: Prisma.SortOrder
   payloadJson?: Prisma.SortOrderInput | Prisma.SortOrder
+  emailTo?: Prisma.SortOrderInput | Prisma.SortOrder
+  emailStatus?: Prisma.SortOrderInput | Prisma.SortOrder
+  emailError?: Prisma.SortOrderInput | Prisma.SortOrder
   readAt?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   _count?: Prisma.NotificationCountOrderByAggregateInput
@@ -298,6 +331,9 @@ export type NotificationScalarWhereWithAggregatesInput = {
   subject?: Prisma.StringWithAggregatesFilter<"Notification"> | string
   body?: Prisma.StringWithAggregatesFilter<"Notification"> | string
   payloadJson?: Prisma.JsonNullableWithAggregatesFilter<"Notification">
+  emailTo?: Prisma.StringNullableWithAggregatesFilter<"Notification"> | string | null
+  emailStatus?: Prisma.EnumNotificationEmailStatusNullableWithAggregatesFilter<"Notification"> | $Enums.NotificationEmailStatus | null
+  emailError?: Prisma.StringNullableWithAggregatesFilter<"Notification"> | string | null
   readAt?: Prisma.DateTimeNullableWithAggregatesFilter<"Notification"> | Date | string | null
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"Notification"> | Date | string
 }
@@ -309,6 +345,9 @@ export type NotificationCreateInput = {
   subject: string
   body: string
   payloadJson?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  emailTo?: string | null
+  emailStatus?: $Enums.NotificationEmailStatus | null
+  emailError?: string | null
   readAt?: Date | string | null
   createdAt?: Date | string
   user: Prisma.UserCreateNestedOneWithoutWorkflowNotificationsInput
@@ -326,6 +365,9 @@ export type NotificationUncheckedCreateInput = {
   subject: string
   body: string
   payloadJson?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  emailTo?: string | null
+  emailStatus?: $Enums.NotificationEmailStatus | null
+  emailError?: string | null
   readAt?: Date | string | null
   createdAt?: Date | string
 }
@@ -337,6 +379,9 @@ export type NotificationUpdateInput = {
   subject?: Prisma.StringFieldUpdateOperationsInput | string
   body?: Prisma.StringFieldUpdateOperationsInput | string
   payloadJson?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  emailTo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  emailStatus?: Prisma.NullableEnumNotificationEmailStatusFieldUpdateOperationsInput | $Enums.NotificationEmailStatus | null
+  emailError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   readAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   user?: Prisma.UserUpdateOneRequiredWithoutWorkflowNotificationsNestedInput
@@ -354,6 +399,9 @@ export type NotificationUncheckedUpdateInput = {
   subject?: Prisma.StringFieldUpdateOperationsInput | string
   body?: Prisma.StringFieldUpdateOperationsInput | string
   payloadJson?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  emailTo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  emailStatus?: Prisma.NullableEnumNotificationEmailStatusFieldUpdateOperationsInput | $Enums.NotificationEmailStatus | null
+  emailError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   readAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -368,6 +416,9 @@ export type NotificationCreateManyInput = {
   subject: string
   body: string
   payloadJson?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  emailTo?: string | null
+  emailStatus?: $Enums.NotificationEmailStatus | null
+  emailError?: string | null
   readAt?: Date | string | null
   createdAt?: Date | string
 }
@@ -379,6 +430,9 @@ export type NotificationUpdateManyMutationInput = {
   subject?: Prisma.StringFieldUpdateOperationsInput | string
   body?: Prisma.StringFieldUpdateOperationsInput | string
   payloadJson?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  emailTo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  emailStatus?: Prisma.NullableEnumNotificationEmailStatusFieldUpdateOperationsInput | $Enums.NotificationEmailStatus | null
+  emailError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   readAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -393,6 +447,9 @@ export type NotificationUncheckedUpdateManyInput = {
   subject?: Prisma.StringFieldUpdateOperationsInput | string
   body?: Prisma.StringFieldUpdateOperationsInput | string
   payloadJson?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  emailTo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  emailStatus?: Prisma.NullableEnumNotificationEmailStatusFieldUpdateOperationsInput | $Enums.NotificationEmailStatus | null
+  emailError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   readAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -417,6 +474,9 @@ export type NotificationCountOrderByAggregateInput = {
   subject?: Prisma.SortOrder
   body?: Prisma.SortOrder
   payloadJson?: Prisma.SortOrder
+  emailTo?: Prisma.SortOrder
+  emailStatus?: Prisma.SortOrder
+  emailError?: Prisma.SortOrder
   readAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
 }
@@ -430,6 +490,9 @@ export type NotificationMaxOrderByAggregateInput = {
   templateKey?: Prisma.SortOrder
   subject?: Prisma.SortOrder
   body?: Prisma.SortOrder
+  emailTo?: Prisma.SortOrder
+  emailStatus?: Prisma.SortOrder
+  emailError?: Prisma.SortOrder
   readAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
 }
@@ -443,6 +506,9 @@ export type NotificationMinOrderByAggregateInput = {
   templateKey?: Prisma.SortOrder
   subject?: Prisma.SortOrder
   body?: Prisma.SortOrder
+  emailTo?: Prisma.SortOrder
+  emailStatus?: Prisma.SortOrder
+  emailError?: Prisma.SortOrder
   readAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
 }
@@ -577,6 +643,10 @@ export type EnumNotificationChannelFieldUpdateOperationsInput = {
   set?: $Enums.NotificationChannel
 }
 
+export type NullableEnumNotificationEmailStatusFieldUpdateOperationsInput = {
+  set?: $Enums.NotificationEmailStatus | null
+}
+
 export type NotificationCreateWithoutUserInput = {
   id?: string
   channel?: $Enums.NotificationChannel
@@ -584,6 +654,9 @@ export type NotificationCreateWithoutUserInput = {
   subject: string
   body: string
   payloadJson?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  emailTo?: string | null
+  emailStatus?: $Enums.NotificationEmailStatus | null
+  emailError?: string | null
   readAt?: Date | string | null
   createdAt?: Date | string
   request?: Prisma.RequestCreateNestedOneWithoutNotificationsInput
@@ -599,6 +672,9 @@ export type NotificationUncheckedCreateWithoutUserInput = {
   subject: string
   body: string
   payloadJson?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  emailTo?: string | null
+  emailStatus?: $Enums.NotificationEmailStatus | null
+  emailError?: string | null
   readAt?: Date | string | null
   createdAt?: Date | string
 }
@@ -642,6 +718,9 @@ export type NotificationScalarWhereInput = {
   subject?: Prisma.StringFilter<"Notification"> | string
   body?: Prisma.StringFilter<"Notification"> | string
   payloadJson?: Prisma.JsonNullableFilter<"Notification">
+  emailTo?: Prisma.StringNullableFilter<"Notification"> | string | null
+  emailStatus?: Prisma.EnumNotificationEmailStatusNullableFilter<"Notification"> | $Enums.NotificationEmailStatus | null
+  emailError?: Prisma.StringNullableFilter<"Notification"> | string | null
   readAt?: Prisma.DateTimeNullableFilter<"Notification"> | Date | string | null
   createdAt?: Prisma.DateTimeFilter<"Notification"> | Date | string
 }
@@ -653,6 +732,9 @@ export type NotificationCreateWithoutRequestInput = {
   subject: string
   body: string
   payloadJson?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  emailTo?: string | null
+  emailStatus?: $Enums.NotificationEmailStatus | null
+  emailError?: string | null
   readAt?: Date | string | null
   createdAt?: Date | string
   user: Prisma.UserCreateNestedOneWithoutWorkflowNotificationsInput
@@ -668,6 +750,9 @@ export type NotificationUncheckedCreateWithoutRequestInput = {
   subject: string
   body: string
   payloadJson?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  emailTo?: string | null
+  emailStatus?: $Enums.NotificationEmailStatus | null
+  emailError?: string | null
   readAt?: Date | string | null
   createdAt?: Date | string
 }
@@ -705,6 +790,9 @@ export type NotificationCreateWithoutStepInstanceInput = {
   subject: string
   body: string
   payloadJson?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  emailTo?: string | null
+  emailStatus?: $Enums.NotificationEmailStatus | null
+  emailError?: string | null
   readAt?: Date | string | null
   createdAt?: Date | string
   user: Prisma.UserCreateNestedOneWithoutWorkflowNotificationsInput
@@ -720,6 +808,9 @@ export type NotificationUncheckedCreateWithoutStepInstanceInput = {
   subject: string
   body: string
   payloadJson?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  emailTo?: string | null
+  emailStatus?: $Enums.NotificationEmailStatus | null
+  emailError?: string | null
   readAt?: Date | string | null
   createdAt?: Date | string
 }
@@ -759,6 +850,9 @@ export type NotificationCreateManyUserInput = {
   subject: string
   body: string
   payloadJson?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  emailTo?: string | null
+  emailStatus?: $Enums.NotificationEmailStatus | null
+  emailError?: string | null
   readAt?: Date | string | null
   createdAt?: Date | string
 }
@@ -770,6 +864,9 @@ export type NotificationUpdateWithoutUserInput = {
   subject?: Prisma.StringFieldUpdateOperationsInput | string
   body?: Prisma.StringFieldUpdateOperationsInput | string
   payloadJson?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  emailTo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  emailStatus?: Prisma.NullableEnumNotificationEmailStatusFieldUpdateOperationsInput | $Enums.NotificationEmailStatus | null
+  emailError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   readAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   request?: Prisma.RequestUpdateOneWithoutNotificationsNestedInput
@@ -785,6 +882,9 @@ export type NotificationUncheckedUpdateWithoutUserInput = {
   subject?: Prisma.StringFieldUpdateOperationsInput | string
   body?: Prisma.StringFieldUpdateOperationsInput | string
   payloadJson?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  emailTo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  emailStatus?: Prisma.NullableEnumNotificationEmailStatusFieldUpdateOperationsInput | $Enums.NotificationEmailStatus | null
+  emailError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   readAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -798,6 +898,9 @@ export type NotificationUncheckedUpdateManyWithoutUserInput = {
   subject?: Prisma.StringFieldUpdateOperationsInput | string
   body?: Prisma.StringFieldUpdateOperationsInput | string
   payloadJson?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  emailTo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  emailStatus?: Prisma.NullableEnumNotificationEmailStatusFieldUpdateOperationsInput | $Enums.NotificationEmailStatus | null
+  emailError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   readAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -811,6 +914,9 @@ export type NotificationCreateManyRequestInput = {
   subject: string
   body: string
   payloadJson?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  emailTo?: string | null
+  emailStatus?: $Enums.NotificationEmailStatus | null
+  emailError?: string | null
   readAt?: Date | string | null
   createdAt?: Date | string
 }
@@ -822,6 +928,9 @@ export type NotificationUpdateWithoutRequestInput = {
   subject?: Prisma.StringFieldUpdateOperationsInput | string
   body?: Prisma.StringFieldUpdateOperationsInput | string
   payloadJson?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  emailTo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  emailStatus?: Prisma.NullableEnumNotificationEmailStatusFieldUpdateOperationsInput | $Enums.NotificationEmailStatus | null
+  emailError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   readAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   user?: Prisma.UserUpdateOneRequiredWithoutWorkflowNotificationsNestedInput
@@ -837,6 +946,9 @@ export type NotificationUncheckedUpdateWithoutRequestInput = {
   subject?: Prisma.StringFieldUpdateOperationsInput | string
   body?: Prisma.StringFieldUpdateOperationsInput | string
   payloadJson?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  emailTo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  emailStatus?: Prisma.NullableEnumNotificationEmailStatusFieldUpdateOperationsInput | $Enums.NotificationEmailStatus | null
+  emailError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   readAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -850,6 +962,9 @@ export type NotificationUncheckedUpdateManyWithoutRequestInput = {
   subject?: Prisma.StringFieldUpdateOperationsInput | string
   body?: Prisma.StringFieldUpdateOperationsInput | string
   payloadJson?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  emailTo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  emailStatus?: Prisma.NullableEnumNotificationEmailStatusFieldUpdateOperationsInput | $Enums.NotificationEmailStatus | null
+  emailError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   readAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -863,6 +978,9 @@ export type NotificationCreateManyStepInstanceInput = {
   subject: string
   body: string
   payloadJson?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  emailTo?: string | null
+  emailStatus?: $Enums.NotificationEmailStatus | null
+  emailError?: string | null
   readAt?: Date | string | null
   createdAt?: Date | string
 }
@@ -874,6 +992,9 @@ export type NotificationUpdateWithoutStepInstanceInput = {
   subject?: Prisma.StringFieldUpdateOperationsInput | string
   body?: Prisma.StringFieldUpdateOperationsInput | string
   payloadJson?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  emailTo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  emailStatus?: Prisma.NullableEnumNotificationEmailStatusFieldUpdateOperationsInput | $Enums.NotificationEmailStatus | null
+  emailError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   readAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   user?: Prisma.UserUpdateOneRequiredWithoutWorkflowNotificationsNestedInput
@@ -889,6 +1010,9 @@ export type NotificationUncheckedUpdateWithoutStepInstanceInput = {
   subject?: Prisma.StringFieldUpdateOperationsInput | string
   body?: Prisma.StringFieldUpdateOperationsInput | string
   payloadJson?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  emailTo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  emailStatus?: Prisma.NullableEnumNotificationEmailStatusFieldUpdateOperationsInput | $Enums.NotificationEmailStatus | null
+  emailError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   readAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -902,6 +1026,9 @@ export type NotificationUncheckedUpdateManyWithoutStepInstanceInput = {
   subject?: Prisma.StringFieldUpdateOperationsInput | string
   body?: Prisma.StringFieldUpdateOperationsInput | string
   payloadJson?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  emailTo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  emailStatus?: Prisma.NullableEnumNotificationEmailStatusFieldUpdateOperationsInput | $Enums.NotificationEmailStatus | null
+  emailError?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   readAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -918,6 +1045,9 @@ export type NotificationSelect<ExtArgs extends runtime.Types.Extensions.Internal
   subject?: boolean
   body?: boolean
   payloadJson?: boolean
+  emailTo?: boolean
+  emailStatus?: boolean
+  emailError?: boolean
   readAt?: boolean
   createdAt?: boolean
   user?: boolean | Prisma.UserDefaultArgs<ExtArgs>
@@ -935,6 +1065,9 @@ export type NotificationSelectCreateManyAndReturn<ExtArgs extends runtime.Types.
   subject?: boolean
   body?: boolean
   payloadJson?: boolean
+  emailTo?: boolean
+  emailStatus?: boolean
+  emailError?: boolean
   readAt?: boolean
   createdAt?: boolean
   user?: boolean | Prisma.UserDefaultArgs<ExtArgs>
@@ -952,6 +1085,9 @@ export type NotificationSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.
   subject?: boolean
   body?: boolean
   payloadJson?: boolean
+  emailTo?: boolean
+  emailStatus?: boolean
+  emailError?: boolean
   readAt?: boolean
   createdAt?: boolean
   user?: boolean | Prisma.UserDefaultArgs<ExtArgs>
@@ -969,11 +1105,14 @@ export type NotificationSelectScalar = {
   subject?: boolean
   body?: boolean
   payloadJson?: boolean
+  emailTo?: boolean
+  emailStatus?: boolean
+  emailError?: boolean
   readAt?: boolean
   createdAt?: boolean
 }
 
-export type NotificationOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "userId" | "channel" | "requestId" | "stepInstanceId" | "templateKey" | "subject" | "body" | "payloadJson" | "readAt" | "createdAt", ExtArgs["result"]["notification"]>
+export type NotificationOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "userId" | "channel" | "requestId" | "stepInstanceId" | "templateKey" | "subject" | "body" | "payloadJson" | "emailTo" | "emailStatus" | "emailError" | "readAt" | "createdAt", ExtArgs["result"]["notification"]>
 export type NotificationInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   user?: boolean | Prisma.UserDefaultArgs<ExtArgs>
   request?: boolean | Prisma.Notification$requestArgs<ExtArgs>
@@ -1007,6 +1146,18 @@ export type $NotificationPayload<ExtArgs extends runtime.Types.Extensions.Intern
     subject: string
     body: string
     payloadJson: runtime.JsonValue | null
+    /**
+     * Recipient address when channel is EMAIL (null for in-app / older rows).
+     */
+    emailTo: string | null
+    /**
+     * Delivery result for EMAIL rows created after this field existed.
+     */
+    emailStatus: $Enums.NotificationEmailStatus | null
+    /**
+     * Transport error when emailStatus is FAILED.
+     */
+    emailError: string | null
     readAt: Date | null
     createdAt: Date
   }, ExtArgs["result"]["notification"]>
@@ -1444,6 +1595,9 @@ export interface NotificationFieldRefs {
   readonly subject: Prisma.FieldRef<"Notification", 'String'>
   readonly body: Prisma.FieldRef<"Notification", 'String'>
   readonly payloadJson: Prisma.FieldRef<"Notification", 'Json'>
+  readonly emailTo: Prisma.FieldRef<"Notification", 'String'>
+  readonly emailStatus: Prisma.FieldRef<"Notification", 'NotificationEmailStatus'>
+  readonly emailError: Prisma.FieldRef<"Notification", 'String'>
   readonly readAt: Prisma.FieldRef<"Notification", 'DateTime'>
   readonly createdAt: Prisma.FieldRef<"Notification", 'DateTime'>
 }

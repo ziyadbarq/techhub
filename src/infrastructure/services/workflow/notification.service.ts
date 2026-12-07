@@ -144,84 +144,138 @@ export class NotificationService implements INotificationService {
           where: { id: input.userId },
           select: { email: true, name: true },
         });
-        if (user) {
-          // Action buttons: single-use tokens (24h). Each opens a
-          // confirmation page — opening a link never decides anything.
-          const actions: EmailAction[] = [];
-          if (
-            input.actionLinks &&
-            input.actionLinks.length > 0 &&
-            input.stepInstanceId
-          ) {
-            for (const action of input.actionLinks) {
-              const token = randomBytes(32).toString("base64url");
-              await tx.emailActionToken.create({
-                data: {
-                  token,
-                  userId: input.userId,
-                  stepInstanceId: input.stepInstanceId,
-                  action,
-                  expiresAt: new Date(Date.now() + 24 * 3600_000),
-                },
-              });
-              actions.push({
-                label: labelFor(action),
-                url: emailActionUrl(token, baseUrl),
-                tone:
-                  action === "APPROVE"
-                    ? "approve"
-                    : action === "REJECT"
-                      ? "reject"
-                      : "primary",
-              });
-            }
-          }
+        if (!user) {
+          await tx.notification.update({
+            where: { id: row.id },
+            data: {
+              emailStatus: "FAILED",
+              emailError: "User not found",
+            },
+          });
+          return row;
+        }
 
-          // An administrator's template wins; otherwise the built-in layout.
-          let html = templateBodyHtml;
-          if (html === null) {
-            const vars = input.requestId
-              ? await this.templateRenderer.buildRequestVars(
-                  tx,
-                  input.requestId,
-                  {
-                    stepInstanceId: input.stepInstanceId ?? null,
-                    appBaseUrl: baseUrl,
-                  },
-                )
-              : {};
-            const request = (vars.request ?? {}) as {
-              referenceNumber?: string;
-              url?: string;
-            };
-            html = renderWorkflowEmail({
-              title: isWorkflowEmailKey(input.templateKey)
-                ? WORKFLOW_EMAILS[input.templateKey].heading
-                : subject,
-              message: body,
-              details: [
-                ["Reference", request.referenceNumber ?? ""],
-                ["Request", String(vars.form_name ?? "")],
-                ["Requested by", String(vars.requester_name ?? "")],
-                ["Step", String(vars.step_label ?? "")],
-                ["Waiting for", String(vars.step_assignees ?? "")],
-              ],
-              actions,
-              openUrl: request.url ?? null,
+        // Action buttons: single-use tokens (24h). Each opens a
+        // confirmation page — opening a link never decides anything.
+        const actions: EmailAction[] = [];
+        if (
+          input.actionLinks &&
+          input.actionLinks.length > 0 &&
+          input.stepInstanceId
+        ) {
+          for (const action of input.actionLinks) {
+            const token = randomBytes(32).toString("base64url");
+            await tx.emailActionToken.create({
+              data: {
+                token,
+                userId: input.userId,
+                stepInstanceId: input.stepInstanceId,
+                action,
+                expiresAt: new Date(Date.now() + 24 * 3600_000),
+              },
+            });
+            actions.push({
+              label: labelFor(action),
+              url: emailActionUrl(token, baseUrl),
+              tone:
+                action === "APPROVE"
+                  ? "approve"
+                  : action === "REJECT"
+                    ? "reject"
+                    : "primary",
             });
           }
+        }
 
-          await this.emailService.sendEmail({
-            to: user.email,
-            subject,
-            body: html,
-            html: true,
+        // An administrator's template wins; otherwise the built-in layout.
+        let html = templateBodyHtml;
+        if (html === null) {
+          const vars = input.requestId
+            ? await this.templateRenderer.buildRequestVars(
+                tx,
+                input.requestId,
+                {
+                  stepInstanceId: input.stepInstanceId ?? null,
+                  appBaseUrl: baseUrl,
+                },
+              )
+            : {};
+          const request = (vars.request ?? {}) as {
+            referenceNumber?: string;
+            url?: string;
+          };
+          html = renderWorkflowEmail({
+            title: isWorkflowEmailKey(input.templateKey)
+              ? WORKFLOW_EMAILS[input.templateKey].heading
+              : subject,
+            message: body,
+            details: [
+              ["Reference", request.referenceNumber ?? ""],
+              ["Request", String(vars.form_name ?? "")],
+              ["Requested by", String(vars.requester_name ?? "")],
+              ["Step", String(vars.step_label ?? "")],
+              ["Waiting for", String(vars.step_assignees ?? "")],
+            ],
+            actions,
+            openUrl: request.url ?? null,
           });
         }
-      } catch (error) {
-        this.logger.warn("email transport failed", {
-          error: error instanceof Error ? error.message : String(error),
+
+        await this.emailService.sendEmail({
+          to: user.email,
+          subject,
+          body: html,
+          html: true,
         });
+        await tx.notification.update({
+          where: { id: row.id },
+          data: {
+            emailTo: user.email,
+            emailStatus: "SENT",
+            emailError: null,
+          },
+        });
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        this.logger.warn("email transport failed", { error: message });
+        try {
+          const user = await tx.user.findUnique({
+            where: { id: input.userId },
+            select: { email: true },
+          });
+          await tx.notification.update({
+            where: { id: row.id },
+            data: {
+              emailTo: user?.email ?? null,
+              emailStatus: "FAILED",
+              emailError: message.slice(0, 1000),
+            },
+          });
+        } catch (updateError) {
+          this.logger.warn("failed to record email delivery status", {
+            error:
+              updateError instanceof Error
+                ? updateError.message
+                : String(updateError),
+          });
+        }
+      }
+    } else if (channel === "EMAIL" && baseUrl === undefined) {
+      try {
+        const user = await tx.user.findUnique({
+          where: { id: input.userId },
+          select: { email: true },
+        });
+        await tx.notification.update({
+          where: { id: row.id },
+          data: {
+            emailTo: user?.email ?? null,
+            emailStatus: "FAILED",
+            emailError: "Cannot resolve notification URL",
+          },
+        });
+      } catch {
+        // Best-effort; the warn above already recorded the root cause.
       }
     }
     return row;
@@ -238,6 +292,13 @@ export class NotificationService implements INotificationService {
       : [];
     const prefMap = new Map(prefs.map((p) => [p.userId, p.channel]));
 
+    // Admin on/off for built-in emails. Missing row = on. Form-rule keys
+    // (not in WORKFLOW_EMAILS) stay on.
+    const emailSwitchOn = await this.isWorkflowEmailEnabled(
+      tx,
+      input.templateKey,
+    );
+
     for (const userId of input.userIds) {
       const pref = prefMap.get(userId);
       if (pref === "MUTED") continue;
@@ -247,7 +308,7 @@ export class NotificationService implements INotificationService {
         (isWorkflowEmailKey(input.templateKey)
           ? WORKFLOW_EMAILS[input.templateKey].emailByDefault
           : false);
-      const channels: NotificationChannel[] =
+      let channels: NotificationChannel[] =
         pref === "BOTH"
           ? ["IN_APP", "EMAIL"]
           : pref === "EMAIL"
@@ -258,10 +319,29 @@ export class NotificationService implements INotificationService {
                 ? ["IN_APP", "EMAIL"]
                 : ["IN_APP"];
 
+      if (!emailSwitchOn) {
+        channels = channels.filter((ch) => ch !== "EMAIL");
+        // Preference was email-only and the admin switch is off: still keep
+        // the in-app row so the person sees something in TechHub.
+        if (channels.length === 0) channels = ["IN_APP"];
+      }
+
       for (const ch of channels) {
         await this.send(tx, { ...input, userId, channel: ch });
       }
     }
+  }
+
+  private async isWorkflowEmailEnabled(
+    tx: Tx,
+    templateKey: string | undefined,
+  ): Promise<boolean> {
+    if (!templateKey || !isWorkflowEmailKey(templateKey)) return true;
+    const row = await tx.workflowEmailSetting.findUnique({
+      where: { key: templateKey },
+      select: { enabled: true },
+    });
+    return row?.enabled ?? true;
   }
 }
 

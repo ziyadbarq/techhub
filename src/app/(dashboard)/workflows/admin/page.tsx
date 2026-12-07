@@ -130,6 +130,12 @@ const GROUPS: ReadonlyArray<{ title: string; sections: Section[] }> = [
         body: "Subject and HTML body used by the notification dispatcher.",
         icon: Mail,
       },
+      {
+        href: "/workflows/admin/emails",
+        title: "Workflow emails",
+        body: "Turn each workflow email on or off, and see who was emailed.",
+        icon: Mail,
+      },
     ],
   },
 ];

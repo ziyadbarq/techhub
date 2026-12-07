@@ -404,6 +404,19 @@ export class WorkflowEngine implements IWorkflowEngine {
       const graph = wfVersion.graphJson as unknown as WorkflowGraph;
       await this.activateStep(tx, ctx, request.id, graph, graph.start);
 
+      // Built-in "we received your request" to the requester (admin can
+      // turn this email off from Workflow Admin → Emails).
+      if (request.requesterId) {
+        await this.notifications.sendToUsers(tx, {
+          userIds: [request.requesterId],
+          formId: form.id,
+          requestId: request.id,
+          subject: `We received ${referenceNumber}`,
+          body: "Thanks — your request is in and moving through the workflow.",
+          templateKey: "request.submitted",
+        });
+      }
+
       await this.dispatchEventNotifications(
         tx,
         ctx,

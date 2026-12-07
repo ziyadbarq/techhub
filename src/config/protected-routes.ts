@@ -632,6 +632,9 @@ export const PROTECTED_ROUTES: Record<string, RouteProtection> = {
   "/workflows/admin/email-templates": {
     requiredPermissions: [PERMISSIONS.WORKFLOWS_EMAIL_TEMPLATES_MANAGE],
   },
+  "/workflows/admin/emails": {
+    requiredPermissions: [PERMISSIONS.WORKFLOWS_EMAIL_TEMPLATES_MANAGE],
+  },
   "/workflows/admin/delegations": {
     requiredPermissions: [PERMISSIONS.WORKFLOWS_DELEGATIONS_MANAGE],
   },

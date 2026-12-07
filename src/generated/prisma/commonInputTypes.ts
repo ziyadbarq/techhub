@@ -1452,6 +1452,13 @@ export type EnumNotificationChannelFilter<$PrismaModel = never> = {
   not?: Prisma.NestedEnumNotificationChannelFilter<$PrismaModel> | $Enums.NotificationChannel
 }
 
+export type EnumNotificationEmailStatusNullableFilter<$PrismaModel = never> = {
+  equals?: $Enums.NotificationEmailStatus | Prisma.EnumNotificationEmailStatusFieldRefInput<$PrismaModel> | null
+  in?: $Enums.NotificationEmailStatus[] | Prisma.ListEnumNotificationEmailStatusFieldRefInput<$PrismaModel> | null
+  notIn?: $Enums.NotificationEmailStatus[] | Prisma.ListEnumNotificationEmailStatusFieldRefInput<$PrismaModel> | null
+  not?: Prisma.NestedEnumNotificationEmailStatusNullableFilter<$PrismaModel> | $Enums.NotificationEmailStatus | null
+}
+
 export type EnumNotificationChannelWithAggregatesFilter<$PrismaModel = never> = {
   equals?: $Enums.NotificationChannel | Prisma.EnumNotificationChannelFieldRefInput<$PrismaModel>
   in?: $Enums.NotificationChannel[] | Prisma.ListEnumNotificationChannelFieldRefInput<$PrismaModel>
@@ -1460,6 +1467,16 @@ export type EnumNotificationChannelWithAggregatesFilter<$PrismaModel = never> = 
   _count?: Prisma.NestedIntFilter<$PrismaModel>
   _min?: Prisma.NestedEnumNotificationChannelFilter<$PrismaModel>
   _max?: Prisma.NestedEnumNotificationChannelFilter<$PrismaModel>
+}
+
+export type EnumNotificationEmailStatusNullableWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.NotificationEmailStatus | Prisma.EnumNotificationEmailStatusFieldRefInput<$PrismaModel> | null
+  in?: $Enums.NotificationEmailStatus[] | Prisma.ListEnumNotificationEmailStatusFieldRefInput<$PrismaModel> | null
+  notIn?: $Enums.NotificationEmailStatus[] | Prisma.ListEnumNotificationEmailStatusFieldRefInput<$PrismaModel> | null
+  not?: Prisma.NestedEnumNotificationEmailStatusNullableWithAggregatesFilter<$PrismaModel> | $Enums.NotificationEmailStatus | null
+  _count?: Prisma.NestedIntNullableFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumNotificationEmailStatusNullableFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumNotificationEmailStatusNullableFilter<$PrismaModel>
 }
 
 export type EnumEmailActionTokenStatusFilter<$PrismaModel = never> = {
@@ -3029,6 +3046,13 @@ export type NestedEnumNotificationChannelFilter<$PrismaModel = never> = {
   not?: Prisma.NestedEnumNotificationChannelFilter<$PrismaModel> | $Enums.NotificationChannel
 }
 
+export type NestedEnumNotificationEmailStatusNullableFilter<$PrismaModel = never> = {
+  equals?: $Enums.NotificationEmailStatus | Prisma.EnumNotificationEmailStatusFieldRefInput<$PrismaModel> | null
+  in?: $Enums.NotificationEmailStatus[] | Prisma.ListEnumNotificationEmailStatusFieldRefInput<$PrismaModel> | null
+  notIn?: $Enums.NotificationEmailStatus[] | Prisma.ListEnumNotificationEmailStatusFieldRefInput<$PrismaModel> | null
+  not?: Prisma.NestedEnumNotificationEmailStatusNullableFilter<$PrismaModel> | $Enums.NotificationEmailStatus | null
+}
+
 export type NestedEnumNotificationChannelWithAggregatesFilter<$PrismaModel = never> = {
   equals?: $Enums.NotificationChannel | Prisma.EnumNotificationChannelFieldRefInput<$PrismaModel>
   in?: $Enums.NotificationChannel[] | Prisma.ListEnumNotificationChannelFieldRefInput<$PrismaModel>
@@ -3037,6 +3061,16 @@ export type NestedEnumNotificationChannelWithAggregatesFilter<$PrismaModel = nev
   _count?: Prisma.NestedIntFilter<$PrismaModel>
   _min?: Prisma.NestedEnumNotificationChannelFilter<$PrismaModel>
   _max?: Prisma.NestedEnumNotificationChannelFilter<$PrismaModel>
+}
+
+export type NestedEnumNotificationEmailStatusNullableWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.NotificationEmailStatus | Prisma.EnumNotificationEmailStatusFieldRefInput<$PrismaModel> | null
+  in?: $Enums.NotificationEmailStatus[] | Prisma.ListEnumNotificationEmailStatusFieldRefInput<$PrismaModel> | null
+  notIn?: $Enums.NotificationEmailStatus[] | Prisma.ListEnumNotificationEmailStatusFieldRefInput<$PrismaModel> | null
+  not?: Prisma.NestedEnumNotificationEmailStatusNullableWithAggregatesFilter<$PrismaModel> | $Enums.NotificationEmailStatus | null
+  _count?: Prisma.NestedIntNullableFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumNotificationEmailStatusNullableFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumNotificationEmailStatusNullableFilter<$PrismaModel>
 }
 
 export type NestedEnumEmailActionTokenStatusFilter<$PrismaModel = never> = {

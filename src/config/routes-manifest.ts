@@ -52,6 +52,7 @@ import {
   Inbox,
   Bell,
   CalendarDays,
+  Mail,
 } from "lucide-react";
 import type { PermissionKey } from "@/core/domain/value-objects/permission-key";
 import { PERMISSIONS } from "@/core/domain/value-objects/permission-key";
@@ -1601,6 +1602,16 @@ export const ROUTES_MANIFEST: RouteDefinition[] = [
     path: "/workflows/admin/email-templates",
     label: "Email Templates",
     icon: FileText,
+    requiredPermissions: ["WORKFLOWS_EMAIL_TEMPLATES_MANAGE"],
+    featureFlag: "WORKFLOW_ENGINE",
+    visibleInNav: false,
+    isChildRoute: true,
+    parentRoute: "/workflows/admin",
+  },
+  {
+    path: "/workflows/admin/emails",
+    label: "Workflow Emails",
+    icon: Mail,
     requiredPermissions: ["WORKFLOWS_EMAIL_TEMPLATES_MANAGE"],
     featureFlag: "WORKFLOW_ENGINE",
     visibleInNav: false,

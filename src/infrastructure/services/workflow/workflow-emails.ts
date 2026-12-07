@@ -15,6 +15,7 @@
 import { getRuntimeAppUrl } from "@/lib/runtime-app-url";
 
 export type WorkflowEmailKey =
+  | "request.submitted"
   | "step.action_needed"
   | "step.unassigned"
   | "request.rejected"
@@ -34,6 +35,12 @@ export interface WorkflowEmailInfo {
 }
 
 export const WORKFLOW_EMAILS: Record<WorkflowEmailKey, WorkflowEmailInfo> = {
+  "request.submitted": {
+    label: "Request received",
+    heading: "We've received your request",
+    when: "To the requester when they submit a request.",
+    emailByDefault: true,
+  },
   "step.action_needed": {
     label: "Waiting for you",
     heading: "A request is waiting for you",
@@ -203,6 +210,16 @@ export function workflowEmailSamples(
     WorkflowEmailKey,
     { subject: string; content: WorkflowEmailContent }
   > = {
+    "request.submitted": {
+      subject: "We received AM-2026-0042",
+      content: {
+        title: "We've received your request",
+        message: "Thanks — your request is in and moving through the workflow.",
+        details,
+        actions: [],
+        openUrl: open,
+      },
+    },
     "step.action_needed": {
       subject: "Action needed on AM-2026-0042",
       content: {

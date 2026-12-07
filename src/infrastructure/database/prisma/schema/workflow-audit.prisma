@@ -40,6 +40,13 @@ enum EmailActionTokenStatus {
   @@map("email_action_token_status")
 }
 
+enum NotificationEmailStatus {
+  SENT
+  FAILED
+
+  @@map("notification_email_status")
+}
+
 model AuditEntry {
   id                     String   @id @default(cuid())
   requestId              String?
@@ -124,17 +131,23 @@ model SLAEscalationLog {
 }
 
 model Notification {
-  id             String              @id @default(cuid())
+  id             String                   @id @default(cuid())
   userId         String
-  channel        NotificationChannel @default(IN_APP)
+  channel        NotificationChannel      @default(IN_APP)
   requestId      String?
   stepInstanceId String?
   templateKey    String?
   subject        String
-  body           String              @db.Text
+  body           String                   @db.Text
   payloadJson    Json?
+  /// Recipient address when channel is EMAIL (null for in-app / older rows).
+  emailTo        String?
+  /// Delivery result for EMAIL rows created after this field existed.
+  emailStatus    NotificationEmailStatus?
+  /// Transport error when emailStatus is FAILED.
+  emailError     String?
   readAt         DateTime?
-  createdAt      DateTime            @default(now())
+  createdAt      DateTime                 @default(now())
 
   user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
   request      Request?      @relation(fields: [requestId], references: [id], onDelete: Cascade)
@@ -142,7 +155,18 @@ model Notification {
 
   @@index([userId, readAt, createdAt])
   @@index([createdAt])
+  @@index([channel, createdAt])
+  @@index([templateKey, createdAt])
   @@map("notifications")
+}
+
+/// Admin on/off for each built-in workflow email key. Missing row = enabled.
+model WorkflowEmailSetting {
+  key       String   @id
+  enabled   Boolean  @default(true)
+  updatedAt DateTime @updatedAt
+
+  @@map("workflow_email_settings")
 }
 
 model EmailActionToken {

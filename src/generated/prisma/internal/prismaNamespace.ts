@@ -489,6 +489,7 @@ export const ModelName = {
   SLAEvent: 'SLAEvent',
   SLAEscalationLog: 'SLAEscalationLog',
   Notification: 'Notification',
+  WorkflowEmailSetting: 'WorkflowEmailSetting',
   EmailActionToken: 'EmailActionToken',
   Calendar: 'Calendar',
   MaintenanceWindow: 'MaintenanceWindow',
@@ -524,7 +525,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "accessService" | "accessServiceAssignee" | "accessServiceRequestSnapshot" | "accessServiceSnapshotAssignee" | "requesterIdentitySnapshot" | "assetCategory" | "assetCategoryField" | "assetModel" | "stockLocation" | "stockMovement" | "asset" | "assetAssignment" | "warranty" | "attachmentType" | "attachment" | "user" | "account" | "session" | "verification" | "twoFactor" | "userPreferences" | "databaseBackup" | "cIClass" | "cIClassField" | "configurationItem" | "relationshipType" | "relationshipTypeScope" | "cIRelationship" | "ociSyncLog" | "contractType" | "contract" | "contractLinkedObject" | "assetDisposal" | "disposalApproval" | "disposalDocument" | "organizationUnit" | "person" | "location" | "vendor" | "vendorContact" | "exchangeRate" | "lifecycleModel" | "lifecycleState" | "lifecycleTransition" | "fieldDefinition" | "fieldTemplate" | "fieldTemplateItem" | "dataDomain" | "dataOwnership" | "verificationCampaign" | "verificationItem" | "auditLogEntry" | "intuneDevice" | "intuneComplianceHistory" | "intuneSyncLog" | "assetKit" | "assetKitItem" | "assetKitCheckout" | "assetKitCheckoutItem" | "knowledgeArticle" | "knowledgeRevision" | "knowledgeAcknowledgement" | "knowledgeFolder" | "licenseProduct" | "licenseProductField" | "licenseEntitlement" | "licenseAllocation" | "licenseAddon" | "licenseEntitlementAddon" | "maintenanceSchedule" | "maintenanceRecord" | "role" | "permission" | "rolePermission" | "userRole" | "auditLog" | "codeSequence" | "reportSchedule" | "request" | "requestFieldValue" | "stepInstance" | "requestLink" | "requestComment" | "requestAttachment" | "savedFilter" | "assetReservation" | "assetReservationConflict" | "businessProcess" | "service" | "serviceOwnership" | "serviceInfrastructure" | "serviceAsset" | "serviceRelationship" | "serviceHealthHistory" | "serviceSlaMetric" | "task" | "featureFlag" | "featureFlagAuditLog" | "systemSetting" | "auditEntry" | "fieldHistoryEntry" | "assigneeSnapshot" | "sLAEvent" | "sLAEscalationLog" | "notification" | "emailActionToken" | "calendar" | "maintenanceWindow" | "blackoutPeriod" | "holdReason" | "outcomeCode" | "delegation" | "watcher" | "watcherSubscription" | "watcherChannelPreference" | "form" | "formNotificationBinding" | "formVersion" | "formField" | "workflowDefinition" | "workflowVersion" | "workflowStep" | "rejectionPolicy" | "emailTemplate" | "formMember"
+    modelProps: "accessService" | "accessServiceAssignee" | "accessServiceRequestSnapshot" | "accessServiceSnapshotAssignee" | "requesterIdentitySnapshot" | "assetCategory" | "assetCategoryField" | "assetModel" | "stockLocation" | "stockMovement" | "asset" | "assetAssignment" | "warranty" | "attachmentType" | "attachment" | "user" | "account" | "session" | "verification" | "twoFactor" | "userPreferences" | "databaseBackup" | "cIClass" | "cIClassField" | "configurationItem" | "relationshipType" | "relationshipTypeScope" | "cIRelationship" | "ociSyncLog" | "contractType" | "contract" | "contractLinkedObject" | "assetDisposal" | "disposalApproval" | "disposalDocument" | "organizationUnit" | "person" | "location" | "vendor" | "vendorContact" | "exchangeRate" | "lifecycleModel" | "lifecycleState" | "lifecycleTransition" | "fieldDefinition" | "fieldTemplate" | "fieldTemplateItem" | "dataDomain" | "dataOwnership" | "verificationCampaign" | "verificationItem" | "auditLogEntry" | "intuneDevice" | "intuneComplianceHistory" | "intuneSyncLog" | "assetKit" | "assetKitItem" | "assetKitCheckout" | "assetKitCheckoutItem" | "knowledgeArticle" | "knowledgeRevision" | "knowledgeAcknowledgement" | "knowledgeFolder" | "licenseProduct" | "licenseProductField" | "licenseEntitlement" | "licenseAllocation" | "licenseAddon" | "licenseEntitlementAddon" | "maintenanceSchedule" | "maintenanceRecord" | "role" | "permission" | "rolePermission" | "userRole" | "auditLog" | "codeSequence" | "reportSchedule" | "request" | "requestFieldValue" | "stepInstance" | "requestLink" | "requestComment" | "requestAttachment" | "savedFilter" | "assetReservation" | "assetReservationConflict" | "businessProcess" | "service" | "serviceOwnership" | "serviceInfrastructure" | "serviceAsset" | "serviceRelationship" | "serviceHealthHistory" | "serviceSlaMetric" | "task" | "featureFlag" | "featureFlagAuditLog" | "systemSetting" | "auditEntry" | "fieldHistoryEntry" | "assigneeSnapshot" | "sLAEvent" | "sLAEscalationLog" | "notification" | "workflowEmailSetting" | "emailActionToken" | "calendar" | "maintenanceWindow" | "blackoutPeriod" | "holdReason" | "outcomeCode" | "delegation" | "watcher" | "watcherSubscription" | "watcherChannelPreference" | "form" | "formNotificationBinding" | "formVersion" | "formField" | "workflowDefinition" | "workflowVersion" | "workflowStep" | "rejectionPolicy" | "emailTemplate" | "formMember"
     txIsolationLevel: TransactionIsolationLevel
   }
   model: {
@@ -8298,6 +8299,80 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         }
       }
     }
+    WorkflowEmailSetting: {
+      payload: Prisma.$WorkflowEmailSettingPayload<ExtArgs>
+      fields: Prisma.WorkflowEmailSettingFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.WorkflowEmailSettingFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$WorkflowEmailSettingPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.WorkflowEmailSettingFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$WorkflowEmailSettingPayload>
+        }
+        findFirst: {
+          args: Prisma.WorkflowEmailSettingFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$WorkflowEmailSettingPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.WorkflowEmailSettingFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$WorkflowEmailSettingPayload>
+        }
+        findMany: {
+          args: Prisma.WorkflowEmailSettingFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$WorkflowEmailSettingPayload>[]
+        }
+        create: {
+          args: Prisma.WorkflowEmailSettingCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$WorkflowEmailSettingPayload>
+        }
+        createMany: {
+          args: Prisma.WorkflowEmailSettingCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.WorkflowEmailSettingCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$WorkflowEmailSettingPayload>[]
+        }
+        delete: {
+          args: Prisma.WorkflowEmailSettingDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$WorkflowEmailSettingPayload>
+        }
+        update: {
+          args: Prisma.WorkflowEmailSettingUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$WorkflowEmailSettingPayload>
+        }
+        deleteMany: {
+          args: Prisma.WorkflowEmailSettingDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.WorkflowEmailSettingUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.WorkflowEmailSettingUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$WorkflowEmailSettingPayload>[]
+        }
+        upsert: {
+          args: Prisma.WorkflowEmailSettingUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$WorkflowEmailSettingPayload>
+        }
+        aggregate: {
+          args: Prisma.WorkflowEmailSettingAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateWorkflowEmailSetting>
+        }
+        groupBy: {
+          args: Prisma.WorkflowEmailSettingGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.WorkflowEmailSettingGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.WorkflowEmailSettingCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.WorkflowEmailSettingCountAggregateOutputType> | number
+        }
+      }
+    }
     EmailActionToken: {
       payload: Prisma.$EmailActionTokenPayload<ExtArgs>
       fields: Prisma.EmailActionTokenFieldRefs
@@ -11719,11 +11794,23 @@ export const NotificationScalarFieldEnum = {
   subject: 'subject',
   body: 'body',
   payloadJson: 'payloadJson',
+  emailTo: 'emailTo',
+  emailStatus: 'emailStatus',
+  emailError: 'emailError',
   readAt: 'readAt',
   createdAt: 'createdAt'
 } as const
 
 export type NotificationScalarFieldEnum = (typeof NotificationScalarFieldEnum)[keyof typeof NotificationScalarFieldEnum]
+
+
+export const WorkflowEmailSettingScalarFieldEnum = {
+  key: 'key',
+  enabled: 'enabled',
+  updatedAt: 'updatedAt'
+} as const
+
+export type WorkflowEmailSettingScalarFieldEnum = (typeof WorkflowEmailSettingScalarFieldEnum)[keyof typeof WorkflowEmailSettingScalarFieldEnum]
 
 
 export const EmailActionTokenScalarFieldEnum = {
@@ -12992,6 +13079,20 @@ export type ListEnumNotificationChannelFieldRefInput<$PrismaModel> = FieldRefInp
 
 
 /**
+ * Reference to a field of type 'NotificationEmailStatus'
+ */
+export type EnumNotificationEmailStatusFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'NotificationEmailStatus'>
+
+
+
+/**
+ * Reference to a field of type 'NotificationEmailStatus[]'
+ */
+export type ListEnumNotificationEmailStatusFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'NotificationEmailStatus[]'>
+
+
+
+/**
  * Reference to a field of type 'EmailActionTokenStatus'
  */
 export type EnumEmailActionTokenStatusFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'EmailActionTokenStatus'>
@@ -13345,6 +13446,7 @@ export type GlobalOmitConfig = {
   sLAEvent?: Prisma.SLAEventOmit
   sLAEscalationLog?: Prisma.SLAEscalationLogOmit
   notification?: Prisma.NotificationOmit
+  workflowEmailSetting?: Prisma.WorkflowEmailSettingOmit
   emailActionToken?: Prisma.EmailActionTokenOmit
   calendar?: Prisma.CalendarOmit
   maintenanceWindow?: Prisma.MaintenanceWindowOmit

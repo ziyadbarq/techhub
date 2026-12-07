@@ -57,8 +57,14 @@ describe("appBaseUrl", () => {
 });
 
 describe("NotificationService.sendToUsers channels", () => {
-  function setup(pref: string | null) {
-    const sendEmail = vi.fn(async (_message: unknown) => ({ success: true }));
+  function setup(
+    pref: string | null,
+    options: { emailEnabled?: boolean; sendFails?: boolean } = {},
+  ) {
+    const sendEmail = vi.fn(async (_message: unknown) => {
+      if (options.sendFails) throw new Error("smtp down");
+      return { success: true };
+    });
     const tx = {
       watcherChannelPreference: {
         findMany: vi.fn(async () =>
@@ -66,7 +72,15 @@ describe("NotificationService.sendToUsers channels", () => {
         ),
       },
       emailTemplate: { findUnique: vi.fn(async () => null) },
-      notification: { create: vi.fn(async () => ({ id: "n1" })) },
+      notification: {
+        create: vi.fn(async () => ({ id: "n1" })),
+        update: vi.fn(async () => ({ id: "n1" })),
+      },
+      workflowEmailSetting: {
+        findUnique: vi.fn(async () =>
+          options.emailEnabled === false ? { enabled: false } : null,
+        ),
+      },
       user: {
         findUnique: vi.fn(async () => ({ email: "u1@barq.test", name: "U" })),
       },
@@ -157,5 +171,52 @@ describe("NotificationService.sendToUsers channels", () => {
       actionLinks: undefined,
     });
     expect(sendEmail).not.toHaveBeenCalled();
+  });
+
+  it("records a successful delivery on the email notification", async () => {
+    process.env.NEXT_PUBLIC_APP_URL = "https://techhub.test";
+    const { service, tx, sendEmail } = setup(null);
+    await service.sendToUsers(tx as never, input);
+
+    expect(sendEmail).toHaveBeenCalledTimes(1);
+    expect(tx.notification.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: "n1" },
+        data: expect.objectContaining({
+          emailTo: "u1@barq.test",
+          emailStatus: "SENT",
+        }),
+      }),
+    );
+  });
+
+  it("records a failed delivery when the transport errors", async () => {
+    process.env.NEXT_PUBLIC_APP_URL = "https://techhub.test";
+    const { service, tx, sendEmail } = setup(null, { sendFails: true });
+    await service.sendToUsers(tx as never, input);
+
+    expect(sendEmail).toHaveBeenCalledTimes(1);
+    expect(tx.notification.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          emailStatus: "FAILED",
+          emailError: "smtp down",
+        }),
+      }),
+    );
+  });
+
+  it("skips email when the admin switch is off, keeps in-app", async () => {
+    process.env.NEXT_PUBLIC_APP_URL = "https://techhub.test";
+    const { service, tx, sendEmail } = setup(null, { emailEnabled: false });
+    await service.sendToUsers(tx as never, input);
+
+    expect(sendEmail).not.toHaveBeenCalled();
+    expect(tx.notification.create).toHaveBeenCalledTimes(1);
+    expect(tx.notification.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ channel: "IN_APP" }),
+      }),
+    );
   });
 });

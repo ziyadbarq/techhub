@@ -776,6 +776,14 @@ export const EmailActionTokenStatus = {
 export type EmailActionTokenStatus = (typeof EmailActionTokenStatus)[keyof typeof EmailActionTokenStatus]
 
 
+export const NotificationEmailStatus = {
+  SENT: 'SENT',
+  FAILED: 'FAILED'
+} as const
+
+export type NotificationEmailStatus = (typeof NotificationEmailStatus)[keyof typeof NotificationEmailStatus]
+
+
 export const BlackoutBehavior = {
   BLOCK: 'BLOCK',
   WARN: 'WARN',

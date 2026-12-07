@@ -156,6 +156,7 @@ export const ModelName = {
   SLAEvent: 'SLAEvent',
   SLAEscalationLog: 'SLAEscalationLog',
   Notification: 'Notification',
+  WorkflowEmailSetting: 'WorkflowEmailSetting',
   EmailActionToken: 'EmailActionToken',
   Calendar: 'Calendar',
   MaintenanceWindow: 'MaintenanceWindow',
@@ -2096,11 +2097,23 @@ export const NotificationScalarFieldEnum = {
   subject: 'subject',
   body: 'body',
   payloadJson: 'payloadJson',
+  emailTo: 'emailTo',
+  emailStatus: 'emailStatus',
+  emailError: 'emailError',
   readAt: 'readAt',
   createdAt: 'createdAt'
 } as const
 
 export type NotificationScalarFieldEnum = (typeof NotificationScalarFieldEnum)[keyof typeof NotificationScalarFieldEnum]
+
+
+export const WorkflowEmailSettingScalarFieldEnum = {
+  key: 'key',
+  enabled: 'enabled',
+  updatedAt: 'updatedAt'
+} as const
+
+export type WorkflowEmailSettingScalarFieldEnum = (typeof WorkflowEmailSettingScalarFieldEnum)[keyof typeof WorkflowEmailSettingScalarFieldEnum]
 
 
 export const EmailActionTokenScalarFieldEnum = {

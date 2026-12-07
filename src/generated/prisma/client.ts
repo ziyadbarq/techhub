@@ -587,6 +587,11 @@ export type SLAEscalationLog = Prisma.SLAEscalationLogModel
  */
 export type Notification = Prisma.NotificationModel
 /**
+ * Model WorkflowEmailSetting
+ * Admin on/off for each built-in workflow email key. Missing row = enabled.
+ */
+export type WorkflowEmailSetting = Prisma.WorkflowEmailSettingModel
+/**
  * Model EmailActionToken
  *
  */
