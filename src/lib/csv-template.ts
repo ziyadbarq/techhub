@@ -4,7 +4,8 @@
  */
 
 import { format } from "date-fns";
-import * as XLSX from "xlsx";
+import ExcelJS from "exceljs";
+import { saveAs } from "file-saver";
 
 const ASSET_IMPORT_HEADERS = [
   "assetTag*",
@@ -181,42 +182,41 @@ function buildReferenceRows(reference: AssetTemplateReferenceData): string[][] {
  * @param reference - Live codes to list on the Reference sheet. Omit to get the
  *   bare template; the sheet is then skipped rather than shown empty.
  */
-export function downloadAssetExcelTemplate(
+export async function downloadAssetExcelTemplate(
   reference: AssetTemplateReferenceData = {},
-): void {
-  const worksheet = XLSX.utils.aoa_to_sheet([
-    ASSET_IMPORT_HEADERS,
-    ASSET_IMPORT_INSTRUCTIONS,
-    ASSET_IMPORT_EXAMPLE_ROW,
-  ]);
+): Promise<void> {
+  const workbook = new ExcelJS.Workbook();
+  const worksheet = workbook.addWorksheet("Assets");
 
-  worksheet["!cols"] = ASSET_IMPORT_HEADERS.map((header) => ({
-    wch: Math.max(header.length + 4, 18),
+  worksheet.addRow(ASSET_IMPORT_HEADERS);
+  worksheet.addRow(ASSET_IMPORT_INSTRUCTIONS);
+  worksheet.addRow(ASSET_IMPORT_EXAMPLE_ROW);
+
+  worksheet.columns = ASSET_IMPORT_HEADERS.map((header) => ({
+    width: Math.max(header.length + 4, 18),
   }));
 
-  // Keep the header row visible while scrolling down a long import.
-  worksheet["!freeze"] = { xSplit: "0", ySplit: "1", topLeftCell: "A2" };
-  worksheet["!autofilter"] = {
-    ref: XLSX.utils.encode_range({
-      s: { r: 0, c: 0 },
-      e: { r: 0, c: ASSET_IMPORT_HEADERS.length - 1 },
-    }),
+  worksheet.views = [{ state: "frozen", ySplit: 1 }];
+  worksheet.autoFilter = {
+    from: { row: 1, column: 1 },
+    to: { row: 1, column: ASSET_IMPORT_HEADERS.length },
   };
 
-  const workbook = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(workbook, worksheet, "Assets");
-
   const referenceRows = buildReferenceRows(reference);
-  // Row 0 is the header and rows 1-2 are guidance, so anything longer than
-  // that means at least one code list was supplied.
   if (referenceRows.length > 3) {
-    const referenceSheet = XLSX.utils.aoa_to_sheet(referenceRows);
-    referenceSheet["!cols"] = [{ wch: 24 }, { wch: 22 }, { wch: 40 }];
-    XLSX.utils.book_append_sheet(workbook, referenceSheet, "Reference");
+    const referenceSheet = workbook.addWorksheet("Reference");
+    for (const row of referenceRows) {
+      referenceSheet.addRow(row);
+    }
+    referenceSheet.columns = [{ width: 24 }, { width: 22 }, { width: 40 }];
   }
 
-  XLSX.writeFile(
-    workbook,
+  const buffer = await workbook.xlsx.writeBuffer();
+  const blob = new Blob([buffer], {
+    type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  });
+  saveAs(
+    blob,
     `asset-import-template-${format(new Date(), "yyyy-MM-dd")}.xlsx`,
   );
 }

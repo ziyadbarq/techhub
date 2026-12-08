@@ -4,7 +4,8 @@
  */
 
 import * as Papa from "papaparse";
-import * as XLSX from "xlsx";
+import ExcelJS from "exceljs";
+import { worksheetToJson } from "./exceljs-helpers";
 
 export interface CSVImportRow {
   assetTag: string;
@@ -167,22 +168,15 @@ export async function parseCSVFile(file: File): Promise<CSVParseResult> {
 export async function parseExcelFile(file: File): Promise<CSVParseResult> {
   try {
     const buffer = await file.arrayBuffer();
-    const workbook = XLSX.read(buffer, {
-      type: "array",
-      cellDates: true,
-    });
-    const sheetName = workbook.SheetNames[0];
+    const workbook = new ExcelJS.Workbook();
+    await workbook.xlsx.load(buffer);
+    const worksheet = workbook.worksheets[0];
 
-    if (!sheetName) {
+    if (!worksheet) {
       throw new Error("Excel workbook has no sheets");
     }
 
-    const worksheet = workbook.Sheets[sheetName];
-    const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(worksheet, {
-      defval: "",
-      raw: false,
-      dateNF: "yyyy-mm-dd",
-    });
+    const rows = worksheetToJson(worksheet);
 
     const normalizedRows = rows.map((row) => {
       const normalized: Record<string, unknown> = {};

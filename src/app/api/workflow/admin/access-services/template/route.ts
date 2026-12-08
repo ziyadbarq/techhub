@@ -24,7 +24,7 @@ export async function GET() {
   const uc = getContainer().get<ExportAccessServicesUseCase>(
     DI_TOKENS.ExportAccessServicesUseCase,
   );
-  return new NextResponse(new Uint8Array(rosterWorkbook(uc.template())), {
+  return new NextResponse(new Uint8Array(await rosterWorkbook(uc.template())), {
     headers: xlsxResponseHeaders("access-services-template.xlsx"),
   });
 }

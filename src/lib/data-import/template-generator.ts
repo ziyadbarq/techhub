@@ -7,7 +7,7 @@
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
-import * as XLSX from "xlsx";
+import ExcelJS from "exceljs";
 import { saveAs } from "file-saver";
 import type {
   EntityConfig,
@@ -253,42 +253,31 @@ export class TemplateGenerator {
     data: any[][],
     fileName: string,
   ): Promise<void> {
-    // Create workbook and worksheet
-    const workbook = XLSX.utils.book_new();
-    const worksheet = XLSX.utils.aoa_to_sheet(data);
+    const workbook = new ExcelJS.Workbook();
+    const worksheet = workbook.addWorksheet("Import Template");
 
-    // Set column widths
-    const colWidths = data[0].map((_, colIndex) => {
-      const maxLength = Math.max(
-        ...data.map((row) => {
-          const cellValue = String(row[colIndex] ?? "");
-          return cellValue.length;
-        }),
-      );
-      return { wch: Math.min(maxLength + 2, 50) }; // Max width 50
-    });
-    worksheet["!cols"] = colWidths;
-
-    // Style header row (bold)
-    const range = XLSX.utils.decode_range(worksheet["!ref"]!);
-    for (let col = range.s.c; col <= range.e.c; col++) {
-      const cellAddress = XLSX.utils.encode_cell({ r: 0, c: col });
-      if (!worksheet[cellAddress]) continue;
-      worksheet[cellAddress].s = {
-        font: { bold: true },
-        fill: { fgColor: { rgb: "E2E8F0" } },
-      };
+    for (const row of data) {
+      worksheet.addRow(row);
     }
 
-    // Add worksheet to workbook
-    XLSX.utils.book_append_sheet(workbook, worksheet, "Import Template");
-
-    // Generate Excel file
-    const excelBuffer = XLSX.write(workbook, {
-      bookType: "xlsx",
-      type: "array",
+    // Set column widths
+    worksheet.columns = (data[0] ?? []).map((_, colIndex) => {
+      const maxLength = Math.max(
+        ...data.map((row) => String(row[colIndex] ?? "").length),
+      );
+      return { width: Math.min(maxLength + 2, 50) };
     });
 
+    // Style header row (bold)
+    const headerRow = worksheet.getRow(1);
+    headerRow.font = { bold: true };
+    headerRow.fill = {
+      type: "pattern",
+      pattern: "solid",
+      fgColor: { argb: "FFE2E8F0" },
+    };
+
+    const excelBuffer = await workbook.xlsx.writeBuffer();
     const blob = new Blob([excelBuffer], {
       type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     });
@@ -457,17 +446,20 @@ export class TemplateGenerator {
     }>,
     fileName: string = "validation_results",
   ): Promise<void> {
-    const workbook = XLSX.utils.book_new();
+    const workbook = new ExcelJS.Workbook();
 
     // Sheet 1: Valid rows
     if (validRows.length > 0) {
-      const validSheet = XLSX.utils.json_to_sheet(validRows);
-      XLSX.utils.book_append_sheet(workbook, validSheet, "Valid Rows");
+      const validSheet = workbook.addWorksheet("Valid Rows");
+      const keys = Object.keys(validRows[0]);
+      validSheet.columns = keys.map((key) => ({ header: key, key }));
+      for (const row of validRows) {
+        validSheet.addRow(row);
+      }
     }
 
     // Sheet 2: Invalid rows with errors
     if (invalidRows.length > 0) {
-      // Add error column to invalid rows
       const errorsByRow = new Map<number, string[]>();
       for (const error of errors) {
         if (!errorsByRow.has(error.rowNumber)) {
@@ -483,21 +475,22 @@ export class TemplateGenerator {
         ERRORS: errorsByRow.get(index + 1)?.join("; ") || "",
       }));
 
-      const invalidSheet = XLSX.utils.json_to_sheet(invalidWithErrors);
-      XLSX.utils.book_append_sheet(workbook, invalidSheet, "Invalid Rows");
+      const invalidSheet = workbook.addWorksheet("Invalid Rows");
+      const keys = Object.keys(invalidWithErrors[0]);
+      invalidSheet.columns = keys.map((key) => ({ header: key, key }));
+      for (const row of invalidWithErrors) {
+        invalidSheet.addRow(row);
+      }
     }
 
     // Sheet 3: Error summary
     const errorSummary = this.buildErrorSummary(errors);
-    const errorSheet = XLSX.utils.aoa_to_sheet(errorSummary);
-    XLSX.utils.book_append_sheet(workbook, errorSheet, "Error Summary");
+    const errorSheet = workbook.addWorksheet("Error Summary");
+    for (const row of errorSummary) {
+      errorSheet.addRow(row);
+    }
 
-    // Generate Excel file
-    const excelBuffer = XLSX.write(workbook, {
-      bookType: "xlsx",
-      type: "array",
-    });
-
+    const excelBuffer = await workbook.xlsx.writeBuffer();
     const blob = new Blob([excelBuffer], {
       type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     });
