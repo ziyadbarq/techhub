@@ -105,8 +105,9 @@ kubectl get pods -n horizontal-services -l app=techhub    # GCP development
 
 **Deployment Targets**:
 
-- OCI Cloud: `istio-dev` namespace (production, auto-deploy from main)
-- GCP Cloud: `horizontal-services` namespace (development, auto-deploy from dev)
+- Primary Branch: `dev` (`main` is archived)
+- OCI Cloud: `istio-dev` namespace
+- GCP Cloud: `horizontal-services` namespace (development, deployed from `dev`)
 
 **UI-Selectable Variables**: type (build_only/build_and_deploy), CLOUD (oci/gcp)
 
@@ -252,7 +253,7 @@ For specialized features, see dedicated guides:
 5. **Validate early** - DTOs (Zod) at boundaries, entities for business rules
 6. **Use structured logging** - Inject `ILoggerService`, never `console.log`
 7. **Before committing** - Run `npm run validate` (type-check + lint + test)
-8. **Versioning** - Use conventional commit messages. CI calculates semver from release tags plus commit history and creates the next tag on successful `main` deployments. Use `npm run version:preview` to inspect the computed version. See [VERSIONING_AND_RELEASES.md](docs/guides/VERSIONING_AND_RELEASES.md).
+8. **Versioning** - Use conventional commit messages. CI calculates semver from release tags plus commit history and creates the next tag on successful `dev` deployments. Use `npm run version:preview` to inspect the computed version. See [VERSIONING_AND_RELEASES.md](docs/guides/VERSIONING_AND_RELEASES.md).
 
 ## Adding New Features - Quick Checklist
 
@@ -328,9 +329,9 @@ Keep messages concise with relevant context.
 # Check commit status (ahead/behind remotes)
 git status
 
-# Push to both remotes
-git push github main    # Backup to GitHub
-git push gitlab main    # Trigger CI/CD pipeline on GitLab
+# Push to both remotes (dev is the primary branch; main is archived)
+git push github dev    # Backup to GitHub
+git push gitlab dev    # Push to GitLab for CI/CD pipelines
 
 # Check remote configuration
 git remote -v
