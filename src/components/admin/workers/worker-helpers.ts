@@ -1,0 +1,180 @@
+import { formatDateTime } from "@/lib/utils/date-format";
+import {
+  MAINTENANCE_JOBS,
+  REPORT_JOBS,
+  RESERVATION_JOBS,
+  TASK_JOBS,
+  WORKFLOW_JOBS,
+} from "@/core/domain/jobs/job-names";
+import type { QueueStatusDto } from "@/interface-adapters/controllers/worker-status.controller";
+
+export const AUTO_REFRESH_INTERVAL = 30_000;
+
+export const QUEUE_COPY: Record<
+  string,
+  { label: string; description: string; accent: string }
+> = {
+  email: {
+    label: "Email",
+    description: "Notifications and outbound transactional delivery.",
+    accent:
+      "from-sky-500/15 via-background to-transparent dark:from-sky-500/10",
+  },
+  tasks: {
+    label: "Tasks",
+    description: "Reminders, cleanup, and task-oriented automation.",
+    accent:
+      "from-indigo-500/15 via-background to-transparent dark:from-indigo-500/10",
+  },
+  maintenance: {
+    label: "Maintenance",
+    description: "Sync, housekeeping, backup, and platform jobs.",
+    accent:
+      "from-emerald-500/15 via-background to-transparent dark:from-emerald-500/10",
+  },
+  "user-sync": {
+    label: "User Sync",
+    description:
+      "Microsoft Entra ID (Graph) employee directory synchronization.",
+    accent:
+      "from-violet-500/15 via-background to-transparent dark:from-violet-500/10",
+  },
+  workflow: {
+    label: "Workflow",
+    description:
+      "SLA escalations, scheduled steps, and entry automation ticks.",
+    accent:
+      "from-amber-500/15 via-background to-transparent dark:from-amber-500/10",
+  },
+};
+
+export const JOB_COPY: Record<string, string> = {
+  [TASK_JOBS.CLEANUP_OLD_TASKS]:
+    "Daily retention cleanup for completed task history.",
+  [MAINTENANCE_JOBS.DETECT_STALE_CIS]:
+    "Flags configuration items that have not been refreshed on time.",
+  [MAINTENANCE_JOBS.OCI_RESOURCE_SYNC]:
+    "Full OCI resource inventory synchronization.",
+  [MAINTENANCE_JOBS.INTUNE_DEVICE_SYNC]:
+    "Imports Intune device state and reconciles asset links.",
+  [MAINTENANCE_JOBS.OCI_CRITICAL_SYNC]:
+    "High-frequency sync for critical OCI resources.",
+  [MAINTENANCE_JOBS.USER_SYNC_FROM_GRAPH]:
+    "Synchronizes people and reporting lines from Microsoft Entra ID.",
+  [MAINTENANCE_JOBS.HEALTH_CHECK]:
+    "Periodic liveness verification for PostgreSQL, Redis, and storage.",
+  [REPORT_JOBS.CHECK_DUE_SCHEDULES]:
+    "Dispatches scheduled reports whose next delivery window is due.",
+  [RESERVATION_JOBS.SEND_REMINDERS]:
+    "Sends reservation reminders before upcoming starts.",
+  [RESERVATION_JOBS.COMPLETE_EXPIRED]:
+    "Closes reservations whose active window has ended.",
+  [RESERVATION_JOBS.ACTIVATE_READY]:
+    "Promotes confirmed reservations into active use.",
+  [WORKFLOW_JOBS.SLA_TICK]:
+    "Evaluates active workflow steps and triggers SLA escalations.",
+  [WORKFLOW_JOBS.SCHEDULE_TICK]:
+    "Advances workflow steps waiting on scheduled time windows.",
+  [WORKFLOW_JOBS.ENTRY_AUTOMATION_TICK]:
+    "Runs periodic workflow entry automation rules.",
+};
+
+export function formatRelativeTime(timestamp: number): string {
+  const diff = timestamp - Date.now();
+  const absDiff = Math.abs(diff);
+  const isPast = diff < 0;
+
+  if (absDiff < 60_000) {
+    const secs = Math.round(absDiff / 1000);
+    return isPast ? `${secs}s ago` : `in ${secs}s`;
+  }
+  if (absDiff < 3_600_000) {
+    const mins = Math.round(absDiff / 60_000);
+    return isPast ? `${mins}m ago` : `in ${mins}m`;
+  }
+  if (absDiff < 86_400_000) {
+    const hours = Math.round(absDiff / 3_600_000);
+    return isPast ? `${hours}h ago` : `in ${hours}h`;
+  }
+  const days = Math.round(absDiff / 86_400_000);
+  return isPast ? `${days}d ago` : `in ${days}d`;
+}
+
+export function formatAbsoluteTime(timestamp: number): string {
+  return formatDateTime(new Date(timestamp));
+}
+
+export function describeCronPattern(pattern: string | null): string {
+  if (!pattern) return "Custom schedule";
+
+  const knownPatterns: Record<string, string> = {
+    "* * * * *": "Runs every minute",
+    "*/2 * * * *": "Runs every 2 minutes",
+    "*/5 * * * *": "Runs every 5 minutes",
+    "*/15 * * * *": "Runs every 15 minutes",
+    "*/30 * * * *": "Runs every 30 minutes",
+    "0 * * * *": "Runs every hour",
+    "0 2 * * *": "Runs every day at 2:00 AM",
+    "0 3 * * *": "Runs every day at 3:00 AM",
+    "0 4 * * *": "Runs every day at 4:00 AM",
+    "0 5 * * *": "Runs every day at 5:00 AM",
+  };
+
+  return knownPatterns[pattern] ?? "Recurring automation schedule";
+}
+
+export function getQueueMeta(queueName: string) {
+  return (
+    QUEUE_COPY[queueName] ?? {
+      label: queueName,
+      description: "Background processing queue.",
+      accent:
+        "from-slate-500/10 via-background to-transparent dark:from-slate-500/5",
+    }
+  );
+}
+
+export function getQueueState(queue: QueueStatusDto) {
+  if (queue.isPaused) {
+    return {
+      label: "Paused",
+      detail: "Queue is intentionally stopped from processing new jobs.",
+      badgeClassName:
+        "border-amber-200 bg-amber-50 text-amber-700 hover:bg-amber-50 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-400 dark:hover:bg-amber-950/60",
+      ringClassName: "bg-amber-500",
+      cardClassName: "border-amber-200/70 dark:border-amber-800/50",
+    };
+  }
+
+  if (queue.hasWorkers) {
+    return {
+      label: "Active",
+      detail: "Workers are attached and ready to process incoming work.",
+      badgeClassName:
+        "border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-50 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-400 dark:hover:bg-emerald-950/60",
+      ringClassName: "bg-emerald-500",
+      cardClassName: "border-emerald-200/70 dark:border-emerald-800/50",
+    };
+  }
+
+  return {
+    label: "No workers",
+    detail: "Queue exists, but no worker is currently attached to it.",
+    badgeClassName:
+      "border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-50 dark:border-rose-800 dark:bg-rose-950/60 dark:text-rose-400 dark:hover:bg-rose-950/60",
+    ringClassName: "bg-rose-500",
+    cardClassName: "border-rose-200/70 dark:border-rose-800/50",
+  };
+}
+
+export function summarizeError(message?: string): string {
+  if (!message) return "Unknown error";
+  return message.length > 140 ? `${message.slice(0, 140)}...` : message;
+}
+
+export function sumQueueMetric(
+  queues: QueueStatusDto[],
+  key: keyof QueueStatusDto["metrics"],
+): number {
+  return queues.reduce((sum, queue) => sum + queue.metrics[key], 0);
+}
