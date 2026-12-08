@@ -169,6 +169,12 @@ class MockJobQueue implements IJobQueueService {
   async removeJob() {
     throw new Error("Not implemented");
   }
+  async retryJob() {
+    throw new Error("Not implemented");
+  }
+  async clearFailedJobs() {
+    return 0;
+  }
   async removeRepeatableJob() {
     throw new Error("Not implemented");
   }

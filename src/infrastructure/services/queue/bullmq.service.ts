@@ -316,6 +316,50 @@ export class BullMQService implements IJobQueueService {
     }
   }
 
+  async retryJob(queueName: string, jobId: string): Promise<void> {
+    try {
+      const queue = await this.getQueue(queueName);
+      const job = await queue.getJob(jobId);
+
+      if (!job) {
+        throw new Error(`Job '${jobId}' not found in queue '${queueName}'`);
+      }
+
+      await job.retry();
+      this.logger.info("[JobQueue] Retried failed job", {
+        queueName,
+        jobId,
+        jobName: job.name,
+      });
+    } catch (error) {
+      this.logger.error(
+        `[JobQueue] Failed to retry job '${jobId}' in queue '${queueName}'`,
+        error as Error,
+        { queueName, jobId },
+      );
+      throw error;
+    }
+  }
+
+  async clearFailedJobs(queueName: string): Promise<number> {
+    try {
+      const queue = await this.getQueue(queueName);
+      const removed = await queue.clean(0, 1000, "failed");
+      this.logger.info("[JobQueue] Cleared failed jobs", {
+        queueName,
+        removedCount: removed.length,
+      });
+      return removed.length;
+    } catch (error) {
+      this.logger.error(
+        `[JobQueue] Failed to clear failed jobs in queue '${queueName}'`,
+        error as Error,
+        { queueName },
+      );
+      throw error;
+    }
+  }
+
   async removeRepeatableJob(
     queueName: string,
     repeatJobKey: string,
@@ -514,6 +558,7 @@ export class BullMQService implements IJobQueueService {
         .map((job) => ({
           id: job.id!,
           name: job.name,
+          data: job.data,
           failedReason: job.failedReason,
           stacktrace: job.stacktrace ?? undefined,
           attemptsMade: job.attemptsMade,
@@ -542,6 +587,8 @@ export class BullMQService implements IJobQueueService {
         .map((job) => ({
           id: job.id!,
           name: job.name,
+          data: job.data,
+          returnValue: job.returnvalue,
           attemptsMade: job.attemptsMade,
           timestamp: job.timestamp,
           finishedOn: job.finishedOn,

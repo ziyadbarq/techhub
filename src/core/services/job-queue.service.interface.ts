@@ -109,6 +109,8 @@ export interface RepeatableJobInfo {
 export interface QueueJobSummary {
   id: string;
   name: string;
+  data?: unknown;
+  returnValue?: unknown;
   failedReason?: string;
   stacktrace?: string[];
   attemptsMade: number;
@@ -210,6 +212,16 @@ export interface IJobQueueService {
    * ```
    */
   removeJob(queueName: string, jobId: string): Promise<void>;
+
+  /**
+   * Retry a failed job by ID.
+   */
+  retryJob(queueName: string, jobId: string): Promise<void>;
+
+  /**
+   * Clear failed jobs from a queue. Returns number of removed jobs.
+   */
+  clearFailedJobs(queueName: string): Promise<number>;
 
   /**
    * Removes a repeatable job by key.

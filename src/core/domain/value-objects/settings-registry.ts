@@ -118,6 +118,19 @@ const SETTINGS_DEFINITIONS: SettingDefinition[] = [
     requiresRestart: false,
     defaultValue: "true",
   },
+  {
+    key: SETTING_KEYS.DISABLED_SCHEDULED_JOBS,
+    label: "Disabled Scheduled Jobs",
+    description:
+      "JSON array of recurring background job names disabled by administrators from the Worker Control Plane.",
+    tab: "general",
+    valueType: "string",
+    isSecret: false,
+    isEditable: true,
+    envVarName: "DISABLED_SCHEDULED_JOBS",
+    requiresRestart: false,
+    defaultValue: "[]",
+  },
 
   // ==========================================
   // Authentication
