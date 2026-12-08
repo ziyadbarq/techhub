@@ -109,6 +109,8 @@ export interface RepeatableJobInfo {
 export interface QueueJobSummary {
   id: string;
   name: string;
+  state?: string;
+  delay?: number;
   data?: unknown;
   returnValue?: unknown;
   failedReason?: string;
@@ -311,6 +313,15 @@ export interface IJobQueueService {
    */
   getRecentCompletedJobs(
     queueName: string,
+    limit?: number,
+  ): Promise<QueueJobSummary[]>;
+
+  /**
+   * List jobs currently in active, waiting, or delayed states for backlog inspection.
+   */
+  getJobsByStates(
+    queueName: string,
+    states: ("active" | "waiting" | "delayed")[],
     limit?: number,
   ): Promise<QueueJobSummary[]>;
 

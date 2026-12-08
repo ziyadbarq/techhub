@@ -603,6 +603,38 @@ export class BullMQService implements IJobQueueService {
     }
   }
 
+  async getJobsByStates(
+    queueName: string,
+    states: ("active" | "waiting" | "delayed")[],
+    limit = 30,
+  ): Promise<QueueJobSummary[]> {
+    try {
+      const queue = await this.getQueue(queueName);
+      const jobs = await queue.getJobs(states, 0, limit - 1);
+      return await Promise.all(
+        jobs
+          .filter((job) => job.id)
+          .map(async (job) => ({
+            id: job.id!,
+            name: job.name,
+            state: await job.getState(),
+            delay: job.delay,
+            data: job.data,
+            attemptsMade: job.attemptsMade,
+            timestamp: job.timestamp,
+            finishedOn: job.finishedOn,
+            processedOn: job.processedOn,
+          })),
+      );
+    } catch (error) {
+      this.logger.error(
+        `[JobQueue] Failed to get backlog jobs for '${queueName}'`,
+        error as Error,
+      );
+      throw error;
+    }
+  }
+
   async isQueuePaused(queueName: string): Promise<boolean> {
     try {
       const queue = await this.getQueue(queueName);

@@ -95,6 +95,10 @@ export class MockJobQueueService implements IJobQueueService {
     return 0;
   }
 
+  async getJobsByStates(): Promise<QueueJobSummary[]> {
+    return [];
+  }
+
   async removeRepeatableJob(
     _queueName: string,
     _repeatJobKey: string,

@@ -18,6 +18,13 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Progress } from "@/components/ui/progress";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
@@ -33,11 +40,13 @@ import {
 import {
   Activity,
   AlertCircle,
+  AlertTriangle,
   Ban,
   CheckCircle2,
   ChevronDown,
   ChevronRight,
   Clock,
+  Eye,
   Layers,
   Loader2,
   Pause,
@@ -54,13 +63,16 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import type {
+  CompletedWarningJobDto,
   FailedJobDto,
+  QueueBacklogJobDto,
   QueueStatusDto,
   ScheduledJobDto,
   WorkerDashboardDto,
 } from "@/interface-adapters/controllers/worker-status.controller";
 import {
   clearFailedJobsAction,
+  getQueueBacklogAction,
   getWorkerDashboardAction,
   removeFailedJobAction,
   retryFailedJobAction,
@@ -398,10 +410,12 @@ function QueueCard({
   queue,
   isToggling,
   onTogglePause,
+  onInspectBacklog,
 }: {
   queue: QueueStatusDto;
   isToggling: boolean;
   onTogglePause: (name: string, pause: boolean) => void;
+  onInspectBacklog: (name: string) => void;
 }) {
   const meta = getQueueMeta(queue.name);
   const state = getQueueState(queue);
@@ -466,22 +480,35 @@ function QueueCard({
               </p>
             </div>
           </div>
-          <Button
-            variant={queue.isPaused ? "default" : "outline"}
-            size="sm"
-            className="min-w-28"
-            disabled={isToggling}
-            onClick={() => onTogglePause(queue.name, !queue.isPaused)}
-          >
-            {isToggling ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : queue.isPaused ? (
-              <Play className="h-4 w-4" />
-            ) : (
-              <Pause className="h-4 w-4" />
-            )}
-            {queue.isPaused ? "Resume queue" : "Pause queue"}
-          </Button>
+          <div className="flex flex-col gap-2">
+            <Button
+              variant={queue.isPaused ? "default" : "outline"}
+              size="sm"
+              className="min-w-28"
+              disabled={isToggling}
+              onClick={() => onTogglePause(queue.name, !queue.isPaused)}
+            >
+              {isToggling ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : queue.isPaused ? (
+                <Play className="h-4 w-4" />
+              ) : (
+                <Pause className="h-4 w-4" />
+              )}
+              {queue.isPaused ? "Resume queue" : "Pause queue"}
+            </Button>
+            {inFlight > 0 ? (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="min-w-28 text-xs"
+                onClick={() => onInspectBacklog(queue.name)}
+              >
+                <Eye className="h-3.5 w-3.5" />
+                Inspect ({inFlight})
+              </Button>
+            ) : null}
+          </div>
         </div>
 
         <div className="grid gap-3 sm:grid-cols-2">
@@ -1273,6 +1300,141 @@ function DashboardSkeleton() {
   );
 }
 
+function PartialWarningsSection({
+  warnings,
+}: {
+  warnings: CompletedWarningJobDto[];
+}) {
+  const [expandedId, setExpandedId] = useState<string | null>(
+    warnings[0] ? `${warnings[0].queueName}-${warnings[0].id}` : null,
+  );
+
+  if (warnings.length === 0) return null;
+
+  return (
+    <section className="space-y-4">
+      <div>
+        <p className="text-muted-foreground text-xs font-medium tracking-[0.18em] uppercase">
+          Partial Sync Diagnostics
+        </p>
+        <h2 className="mt-2 text-2xl font-semibold tracking-tight">
+          Completed runs with record-level warnings
+        </h2>
+        <p className="text-muted-foreground mt-2 max-w-3xl text-sm leading-relaxed">
+          Jobs that finished successfully overall but reported individual record
+          errors (such as Microsoft Graph user sync issues). Inspect the exact
+          affected records here without checking worker logs.
+        </p>
+      </div>
+
+      <div className="space-y-3">
+        {warnings.map((run) => {
+          const key = `${run.queueName}-${run.id}`;
+          const isExpanded = expandedId === key;
+
+          return (
+            <Collapsible
+              key={key}
+              open={isExpanded}
+              onOpenChange={(open) => setExpandedId(open ? key : null)}
+            >
+              <Card className="overflow-hidden border-amber-200/80 shadow-sm dark:border-amber-900/60">
+                <CollapsibleTrigger asChild>
+                  <button className="hover:bg-muted/20 w-full p-4 text-left transition-colors">
+                    <div className="flex flex-wrap items-center justify-between gap-4">
+                      <div className="space-y-1.5">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <AlertTriangle className="h-4 w-4 text-amber-500" />
+                          <span className="font-mono text-sm font-semibold">
+                            {run.name}
+                          </span>
+                          <Badge variant="outline" className="capitalize">
+                            {getQueueMeta(run.queueName).label}
+                          </Badge>
+                          <Badge
+                            variant="outline"
+                            className="border-amber-300 bg-amber-50 text-amber-700 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-400"
+                          >
+                            {run.errorCount} record warning
+                            {run.errorCount === 1 ? "" : "s"}
+                          </Badge>
+                        </div>
+                        <div className="text-muted-foreground flex flex-wrap items-center gap-3 text-xs">
+                          <span>
+                            {formatRelativeTime(run.finishedAt)} ·{" "}
+                            {formatAbsoluteTime(run.finishedAt)}
+                          </span>
+                          {run.stats.created !== undefined ? (
+                            <span>Created: {run.stats.created}</span>
+                          ) : null}
+                          {run.stats.updated !== undefined ? (
+                            <span>Updated: {run.stats.updated}</span>
+                          ) : null}
+                          {run.stats.deactivated !== undefined ? (
+                            <span>Deactivated: {run.stats.deactivated}</span>
+                          ) : null}
+                        </div>
+                      </div>
+
+                      <div className="text-muted-foreground flex items-center gap-1.5 text-sm">
+                        <span>
+                          {isExpanded ? "Hide records" : "View records"}
+                        </span>
+                        {isExpanded ? (
+                          <ChevronDown className="h-4 w-4" />
+                        ) : (
+                          <ChevronRight className="h-4 w-4" />
+                        )}
+                      </div>
+                    </div>
+                  </button>
+                </CollapsibleTrigger>
+
+                <CollapsibleContent>
+                  <div className="border-t px-4 pt-3 pb-4">
+                    <ScrollArea className="max-h-72 rounded-lg border">
+                      <table className="w-full text-left text-xs">
+                        <thead className="bg-muted/40 text-muted-foreground sticky top-0 border-b">
+                          <tr>
+                            <th className="px-3 py-2 font-medium">
+                              Record / Email
+                            </th>
+                            <th className="px-3 py-2 font-medium">
+                              Identifier
+                            </th>
+                            <th className="px-3 py-2 font-medium">
+                              Error Reason
+                            </th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y">
+                          {run.errors.map((err, idx) => (
+                            <tr key={`${err.identifier}-${idx}`}>
+                              <td className="px-3 py-2 font-medium">
+                                {err.label}
+                              </td>
+                              <td className="text-muted-foreground px-3 py-2 font-mono">
+                                {err.identifier}
+                              </td>
+                              <td className="px-3 py-2 text-rose-600 dark:text-rose-400">
+                                {err.error}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </ScrollArea>
+                  </div>
+                </CollapsibleContent>
+              </Card>
+            </Collapsible>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
 export function WorkerStatusDashboard() {
   const [data, setData] = useState<WorkerDashboardDto | null>(null);
   const [loading, setLoading] = useState(true);
@@ -1285,6 +1447,9 @@ export function WorkerStatusDashboard() {
   const [retryingJobId, setRetryingJobId] = useState<string | null>(null);
   const [removingJobId, setRemovingJobId] = useState<string | null>(null);
   const [clearingFailed, setClearingFailed] = useState(false);
+  const [inspectQueue, setInspectQueue] = useState<string | null>(null);
+  const [backlogJobs, setBacklogJobs] = useState<QueueBacklogJobDto[]>([]);
+  const [loadingBacklog, setLoadingBacklog] = useState(false);
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const deferredRefreshRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -1455,6 +1620,44 @@ export function WorkerStatusDashboard() {
       toast.error("Failed to clear failed jobs");
     } finally {
       setClearingFailed(false);
+    }
+  };
+
+  const handleInspectBacklog = async (queueName: string) => {
+    setInspectQueue(queueName);
+    setLoadingBacklog(true);
+    setBacklogJobs([]);
+    try {
+      const result = await getQueueBacklogAction(queueName);
+      if (result.success) {
+        setBacklogJobs(result.data);
+      } else {
+        toast.error("Failed to inspect queue backlog", {
+          description: result.error,
+        });
+      }
+    } catch {
+      toast.error("Failed to inspect queue backlog");
+    } finally {
+      setLoadingBacklog(false);
+    }
+  };
+
+  const handleCancelBacklogJob = async (queueName: string, jobId: string) => {
+    setRemovingJobId(jobId);
+    try {
+      const result = await removeFailedJobAction(queueName, jobId);
+      if (result.success) {
+        toast.success("Queued job removed");
+        setBacklogJobs((prev) => prev.filter((j) => j.id !== jobId));
+        await fetchDashboard("refresh");
+      } else {
+        toast.error("Failed to remove job", { description: result.error });
+      }
+    } catch {
+      toast.error("Failed to remove job");
+    } finally {
+      setRemovingJobId(null);
     }
   };
 
@@ -1891,6 +2094,7 @@ export function WorkerStatusDashboard() {
                       queue={queue}
                       isToggling={togglingQueue === queue.name}
                       onTogglePause={handleTogglePause}
+                      onInspectBacklog={handleInspectBacklog}
                     />
                   ))}
                 </div>
@@ -1938,8 +2142,87 @@ export function WorkerStatusDashboard() {
                 />
               </div>
             </section>
+
+            <PartialWarningsSection
+              warnings={data?.recentCompletedWarnings ?? []}
+            />
           </>
         )}
+
+        <Dialog
+          open={inspectQueue !== null}
+          onOpenChange={(open) => {
+            if (!open) setInspectQueue(null);
+          }}
+        >
+          <DialogContent className="max-w-2xl">
+            <DialogHeader>
+              <DialogTitle>
+                Queue backlog:{" "}
+                {inspectQueue ? getQueueMeta(inspectQueue).label : ""}
+              </DialogTitle>
+              <DialogDescription>
+                Active, waiting, and delayed jobs currently queued in Redis.
+              </DialogDescription>
+            </DialogHeader>
+
+            {loadingBacklog ? (
+              <div className="flex items-center justify-center py-10">
+                <Loader2 className="text-muted-foreground h-6 w-6 animate-spin" />
+              </div>
+            ) : backlogJobs.length === 0 ? (
+              <div className="text-muted-foreground rounded-xl border border-dashed py-10 text-center text-sm">
+                No active, waiting, or delayed jobs found in this queue.
+              </div>
+            ) : (
+              <ScrollArea className="max-h-96 pr-3">
+                <div className="space-y-3">
+                  {backlogJobs.map((job) => (
+                    <div
+                      key={`${job.queueName}-${job.id}`}
+                      className="bg-muted/20 rounded-xl border p-3 text-sm"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-mono font-medium">
+                            {job.name}
+                          </span>
+                          <Badge variant="outline" className="capitalize">
+                            {job.state}
+                          </Badge>
+                        </div>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          disabled={removingJobId === job.id}
+                          onClick={() =>
+                            handleCancelBacklogJob(job.queueName, job.id)
+                          }
+                        >
+                          {removingJobId === job.id ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          ) : (
+                            <Trash2 className="h-3.5 w-3.5" />
+                          )}
+                          Remove
+                        </Button>
+                      </div>
+                      <p className="text-muted-foreground mt-1 text-xs">
+                        ID: <span className="font-mono">{job.id}</span> · Queued{" "}
+                        {formatRelativeTime(job.timestamp)}
+                      </p>
+                      {job.data !== undefined ? (
+                        <pre className="bg-background/80 mt-2 max-h-24 overflow-auto rounded border p-2 text-[11px]">
+                          {JSON.stringify(job.data, null, 2)}
+                        </pre>
+                      ) : null}
+                    </div>
+                  ))}
+                </div>
+              </ScrollArea>
+            )}
+          </DialogContent>
+        </Dialog>
       </div>
     </PermissionGuard>
   );

@@ -71,11 +71,43 @@ export type FailedJobDto = {
   finishedOn?: number;
 };
 
+export type PartialErrorItemDto = {
+  identifier: string;
+  label: string;
+  error: string;
+};
+
+export type CompletedWarningJobDto = {
+  queueName: string;
+  id: string;
+  name: string;
+  finishedAt: number;
+  stats: {
+    created?: number;
+    updated?: number;
+    deactivated?: number;
+    excluded?: number;
+  };
+  errorCount: number;
+  errors: PartialErrorItemDto[];
+};
+
+export type QueueBacklogJobDto = {
+  queueName: string;
+  id: string;
+  name: string;
+  state: string;
+  delay?: number;
+  timestamp: number;
+  data?: unknown;
+};
+
 export type WorkerDashboardDto = {
   healthy: boolean;
   queues: QueueStatusDto[];
   scheduledJobs: ScheduledJobDto[];
   recentFailedJobs: FailedJobDto[];
+  recentCompletedWarnings: CompletedWarningJobDto[];
 };
 
 // ========================================
@@ -130,6 +162,52 @@ function summarizeCompletedReturnValue(returnValue: unknown): {
     }
   }
   return { status: "completed", summary: null };
+}
+
+function extractCompletedWarning(
+  queueName: string,
+  job: {
+    id: string;
+    name: string;
+    finishedOn?: number;
+    timestamp: number;
+    returnValue?: unknown;
+  },
+): CompletedWarningJobDto | null {
+  if (!job.returnValue || typeof job.returnValue !== "object") return null;
+  const obj = job.returnValue as Record<string, unknown>;
+  if (!Array.isArray(obj.errors) || obj.errors.length === 0) return null;
+
+  const errors: PartialErrorItemDto[] = obj.errors.slice(0, 100).map((item) => {
+    if (item && typeof item === "object") {
+      const rec = item as Record<string, unknown>;
+      const identifier = String(
+        rec.azureAdId ?? rec.resourceId ?? rec.stepInstanceId ?? rec.id ?? "-",
+      );
+      const label = String(
+        rec.email ?? rec.resourceName ?? rec.ruleKey ?? rec.serviceKey ?? "-",
+      );
+      const error = String(rec.error ?? rec.message ?? JSON.stringify(rec));
+      return { identifier, label, error };
+    }
+    return { identifier: "-", label: "-", error: String(item) };
+  });
+
+  return {
+    queueName,
+    id: job.id,
+    name: job.name,
+    finishedAt: job.finishedOn ?? job.timestamp,
+    stats: {
+      created: typeof obj.created === "number" ? obj.created : undefined,
+      updated: typeof obj.updated === "number" ? obj.updated : undefined,
+      deactivated:
+        typeof obj.deactivated === "number" ? obj.deactivated : undefined,
+      excluded: typeof obj.excluded === "number" ? obj.excluded : undefined,
+    },
+    errorCount: obj.errors.length,
+    errors,
+  };
 }
 
 // ========================================
@@ -293,9 +371,25 @@ export async function getWorkerDashboardAction(): Promise<
       )
       .slice(0, 50);
 
+    // Extract recent completed jobs that returned partial per-record warnings
+    const recentCompletedWarnings: CompletedWarningJobDto[] = completedByQueue
+      .flatMap(({ queueName, jobs }) =>
+        jobs
+          .map((job) => extractCompletedWarning(queueName, job))
+          .filter((item): item is CompletedWarningJobDto => item !== null),
+      )
+      .sort((a, b) => b.finishedAt - a.finishedAt)
+      .slice(0, 10);
+
     return {
       success: true,
-      data: { healthy, queues, scheduledJobs, recentFailedJobs },
+      data: {
+        healthy,
+        queues,
+        scheduledJobs,
+        recentFailedJobs,
+        recentCompletedWarnings,
+      },
     };
   } catch (error) {
     return handleControllerError(
@@ -529,6 +623,50 @@ export async function clearFailedJobsAction(
       error,
       { function: "worker-status.clearFailedJobs" },
       "Failed to clear failed jobs",
+    );
+  }
+}
+
+export async function getQueueBacklogAction(
+  queueName: string,
+): Promise<ActionResponse<QueueBacklogJobDto[]>> {
+  try {
+    await requirePermission(PERMISSIONS.SETTINGS_MANAGE);
+
+    const validQueues = Object.values(QUEUE_NAMES) as string[];
+    if (!validQueues.includes(queueName)) {
+      return { success: false, error: `Invalid queue name: ${queueName}` };
+    }
+
+    const container = getContainer();
+    const jobQueue = container.get<IJobQueueService>(
+      DI_TOKENS.IJobQueueService,
+    );
+
+    const jobs = await jobQueue.getJobsByStates(
+      queueName,
+      ["active", "waiting", "delayed"],
+      50,
+    );
+
+    const backlog: QueueBacklogJobDto[] = jobs
+      .map((job) => ({
+        queueName,
+        id: job.id,
+        name: job.name,
+        state: job.state ?? "delayed",
+        delay: job.delay,
+        timestamp: job.timestamp,
+        data: job.data,
+      }))
+      .sort((a, b) => b.timestamp - a.timestamp);
+
+    return { success: true, data: backlog };
+  } catch (error) {
+    return handleControllerError(
+      error,
+      { function: "worker-status.getQueueBacklog" },
+      "Failed to inspect queue backlog",
     );
   }
 }
