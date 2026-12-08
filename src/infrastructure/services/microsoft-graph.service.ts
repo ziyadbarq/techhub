@@ -49,6 +49,10 @@ const SELECT_FIELDS = [
   "officeLocation",
   "accountEnabled",
   "employeeHireDate",
+  "userType",
+  "employeeType",
+  "companyName",
+  "assignedLicenses",
 ].join(",");
 
 /**
@@ -200,17 +204,25 @@ export class MicrosoftGraphService implements IMicrosoftGraphService {
     this.logger.info("Starting user fetch from Graph API", { options });
 
     try {
-      // Build filter for enabled users
+      // Build filter for enabled/member users (only applied on /users endpoint;
+      // group transitiveMembers filters are evaluated client-side to avoid ConsistencyLevel requirements)
       const filters: string[] = [];
       if (!options?.includeDisabled) {
         filters.push("accountEnabled eq true");
       }
+      if (!options?.includeGuests) {
+        filters.push("userType eq 'Member'");
+      }
       const filterQuery =
         filters.length > 0 ? filters.join(" and ") : undefined;
 
+      const endpoint = options?.groupId?.trim()
+        ? `/groups/${encodeURIComponent(options.groupId.trim())}/transitiveMembers/microsoft.graph.user`
+        : "/users";
+
       // Initial request
-      let request = client.api("/users").select(SELECT_FIELDS).top(PAGE_SIZE);
-      if (filterQuery) {
+      let request = client.api(endpoint).select(SELECT_FIELDS).top(PAGE_SIZE);
+      if (filterQuery && !options?.groupId?.trim()) {
         request = request.filter(filterQuery);
       }
 

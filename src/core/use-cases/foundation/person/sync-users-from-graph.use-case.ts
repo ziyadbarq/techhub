@@ -24,6 +24,11 @@ import type { ILocationRepository } from "@/core/repositories/location.repositor
 import type { IRoleRepository } from "@/core/repositories/role-repository.interface";
 import { Person } from "@/core/domain/entities/person.entity";
 import { SETTING_KEYS } from "@/core/domain/value-objects/setting-keys";
+import {
+  evaluateEmployeeFilter,
+  parseCsvSetting,
+  type EmployeeFilterRules,
+} from "@/lib/schemas/graph-user.schema";
 import type {
   IGraphUserMapperService,
   SyncResult,
@@ -222,10 +227,50 @@ export class SyncUsersFromGraphUseCase {
 
       // Build transform options with org unit, location, and role maps
       const transformOptions = await this.buildTransformOptions(options);
-      const autoExcludeWithoutDepartment =
-        (await this.configService.getBoolean(
+      const [
+        rawAutoExcludeWithoutDepartment,
+        syncGroupId,
+        requireLicense,
+        requireMail,
+        requireFullName,
+        requireOrgSignal,
+        rawExcludedPrefixes,
+        rawAllowedDomains,
+        rawAllowedEmployeeTypes,
+      ] = await Promise.all([
+        this.configService.getBoolean(
           SETTING_KEYS.PERSON_AUTO_EXCLUDE_WITHOUT_DEPARTMENT,
-        )) ?? true;
+        ),
+        this.configService.get?.(SETTING_KEYS.GRAPH_SYNC_GROUP_ID),
+        this.configService.getBoolean(SETTING_KEYS.GRAPH_SYNC_REQUIRE_LICENSE),
+        this.configService.getBoolean(SETTING_KEYS.GRAPH_SYNC_REQUIRE_MAIL),
+        this.configService.getBoolean(
+          SETTING_KEYS.GRAPH_SYNC_REQUIRE_FULL_NAME,
+        ),
+        this.configService.getBoolean(
+          SETTING_KEYS.GRAPH_SYNC_REQUIRE_ORG_SIGNAL,
+        ),
+        this.configService.get?.(SETTING_KEYS.GRAPH_SYNC_EXCLUDED_PREFIXES),
+        this.configService.get?.(SETTING_KEYS.GRAPH_SYNC_ALLOWED_DOMAINS),
+        this.configService.get?.(
+          SETTING_KEYS.GRAPH_SYNC_ALLOWED_EMPLOYEE_TYPES,
+        ),
+      ]);
+
+      const autoExcludeWithoutDepartment =
+        rawAutoExcludeWithoutDepartment ?? true;
+
+      const employeeFilterRules: EmployeeFilterRules = {
+        includeGuests: options?.includeGuests ?? false,
+        includeDisabled: options?.includeDisabled ?? false,
+        requireLicense: requireLicense ?? false,
+        requireMail: requireMail ?? false,
+        requireFullName: requireFullName ?? false,
+        requireOrgSignal: requireOrgSignal ?? false,
+        excludedPrefixes: parseCsvSetting(rawExcludedPrefixes),
+        allowedDomains: parseCsvSetting(rawAllowedDomains),
+        allowedEmployeeTypes: parseCsvSetting(rawAllowedEmployeeTypes),
+      };
 
       this.reportProgress(
         onProgress,
@@ -293,7 +338,50 @@ export class SyncUsersFromGraphUseCase {
         graphUsers = await this.graphService.fetchAllUsers({
           includeDisabled: options?.includeDisabled,
           includeGuests: options?.includeGuests,
+          groupId: syncGroupId?.trim() || undefined,
         });
+      }
+
+      // Filter non-employee accounts on full tenant/group syncs and record exclusion breakdown
+      if (!hasTargetAzureIds && graphUsers.length > 0) {
+        const exclusionBreakdown: Record<string, number> = {};
+        const excludedSamples: NonNullable<SyncResult["excludedSamples"]> = [];
+        const samplesPerReason = new Map<string, number>();
+        const eligibleUsers: GraphUser[] = [];
+
+        for (const user of graphUsers) {
+          const decision = evaluateEmployeeFilter(user, employeeFilterRules);
+          if (decision.included) {
+            eligibleUsers.push(user);
+          } else {
+            result.excluded++;
+            exclusionBreakdown[decision.reason] =
+              (exclusionBreakdown[decision.reason] ?? 0) + 1;
+            const sampleCount = samplesPerReason.get(decision.reason) ?? 0;
+            if (sampleCount < 5) {
+              samplesPerReason.set(decision.reason, sampleCount + 1);
+              excludedSamples.push({
+                reason: decision.reason,
+                azureAdId: user.id,
+                displayName: user.displayName,
+                email: user.mail ?? user.userPrincipalName,
+              });
+            }
+          }
+        }
+
+        if (Object.keys(exclusionBreakdown).length > 0) {
+          result.exclusionBreakdown = exclusionBreakdown;
+          result.excludedSamples = excludedSamples;
+          this.logger.info("Filtered non-employee accounts from Graph sync", {
+            fetched: graphUsers.length,
+            eligible: eligibleUsers.length,
+            excluded: result.excluded,
+            exclusionBreakdown,
+          });
+        }
+
+        graphUsers = eligibleUsers;
       }
 
       if (graphUsers.length === 0) {
