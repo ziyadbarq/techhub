@@ -10,7 +10,15 @@
 
 import * as React from "react";
 import { type ColumnDef } from "@tanstack/react-table";
-import { MoreHorizontal, Shield, Mail, Users, KeyRound } from "lucide-react";
+import {
+  MoreHorizontal,
+  Shield,
+  ShieldOff,
+  Mail,
+  Users,
+  KeyRound,
+} from "lucide-react";
+import { toast } from "sonner";
 import { format } from "date-fns";
 import Link from "next/link";
 
@@ -31,7 +39,10 @@ import { InlineRoleEditor } from "@/components/users/InlineRoleEditor";
 import { UserRoleHistory } from "@/components/users/UserRoleHistory";
 import { PasswordResetDialog } from "@/components/user-provisioning/PasswordResetDialog";
 
-import type { UserWithRolesDTO } from "@/interface-adapters/controllers/user-role.controller";
+import {
+  adminResetUserTwoFactorAction,
+  type UserWithRolesDTO,
+} from "@/interface-adapters/controllers/user-role.controller";
 
 interface UserTableProps {
   data: UserWithRolesDTO[];
@@ -186,6 +197,21 @@ export function UserTable({
               >
                 <KeyRound className="mr-2 h-4 w-4" />
                 Reset Password
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                onSelect={async () => {
+                  const res = await adminResetUserTwoFactorAction(user.id);
+                  if (res.success) {
+                    toast.success(`2FA reset for ${user.email}`);
+                  } else {
+                    toast.error("Failed to reset 2FA", {
+                      description: res.error,
+                    });
+                  }
+                }}
+              >
+                <ShieldOff className="mr-2 h-4 w-4" />
+                Reset 2FA
               </DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem

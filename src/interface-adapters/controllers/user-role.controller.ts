@@ -611,3 +611,38 @@ export async function repairActiveSsoUsersAction(): Promise<
     );
   }
 }
+
+/**
+ * Admin reset of a user's 2FA configuration (for lost devices / lockouts).
+ */
+export async function adminResetUserTwoFactorAction(
+  userId: string,
+): Promise<ActionResponse<{ reset: boolean }>> {
+  try {
+    await requirePermission(PERMISSIONS.USERS_MANAGE);
+
+    const container = getContainer();
+    const prisma = container.get<PrismaClient>(DI_TOKENS.PrismaClient);
+
+    await prisma.$transaction([
+      prisma.twoFactor.deleteMany({ where: { userId } }),
+      prisma.user.update({
+        where: { id: userId },
+        data: {
+          twoFactorEnabled: false,
+          twoFactorSecret: null,
+        },
+      }),
+    ]);
+
+    revalidatePath("/admin/users");
+
+    return { success: true, data: { reset: true } };
+  } catch (error) {
+    return handleControllerError(
+      error,
+      { function: "adminResetUserTwoFactorAction" },
+      "Failed to reset user 2FA",
+    );
+  }
+}
