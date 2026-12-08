@@ -67,8 +67,8 @@ export class PrismaPersonRepository implements IPersonRepository {
   }
 
   async findById(id: string): Promise<Person | null> {
-    const person = await this.prisma.person.findUnique({
-      where: { id },
+    const person = await this.prisma.person.findFirst({
+      where: { id, deletedAt: null },
     });
 
     return person ? this.toDomain(person) : null;
@@ -84,7 +84,7 @@ export class PrismaPersonRepository implements IPersonRepository {
 
   async findAllWithAzureAdId(): Promise<Person[]> {
     const persons = await this.prisma.person.findMany({
-      where: { azureAdId: { not: null } },
+      where: { azureAdId: { not: null }, deletedAt: null },
       orderBy: [{ lastName: "asc" }, { firstName: "asc" }],
     });
 
@@ -93,7 +93,7 @@ export class PrismaPersonRepository implements IPersonRepository {
 
   async findAllWithoutAzureAdId(): Promise<Person[]> {
     const persons = await this.prisma.person.findMany({
-      where: { azureAdId: null },
+      where: { azureAdId: null, deletedAt: null },
       orderBy: [{ lastName: "asc" }, { firstName: "asc" }],
     });
 
@@ -131,6 +131,7 @@ export class PrismaPersonRepository implements IPersonRepository {
     const persons = await this.prisma.person.findMany({
       where: {
         orgUnitId,
+        deletedAt: null,
         ...(options?.activeOnly && { isActive: true }),
       },
       orderBy: [{ lastName: "asc" }, { firstName: "asc" }],
@@ -149,7 +150,7 @@ export class PrismaPersonRepository implements IPersonRepository {
     take?: number;
   }): Promise<Person[]> {
     const persons = await this.prisma.person.findMany({
-      where: { isActive: true, isExcluded: false },
+      where: { isActive: true, isExcluded: false, deletedAt: null },
       skip: options?.skip,
       take: options?.take,
       orderBy: [{ lastName: "asc" }, { firstName: "asc" }],
@@ -163,7 +164,7 @@ export class PrismaPersonRepository implements IPersonRepository {
     take?: number;
   }): Promise<Person[]> {
     const persons = await this.prisma.person.findMany({
-      where: { isActive: false },
+      where: { isActive: false, deletedAt: null },
       skip: options?.skip,
       take: options?.take,
       orderBy: [{ lastName: "asc" }, { firstName: "asc" }],
@@ -177,7 +178,7 @@ export class PrismaPersonRepository implements IPersonRepository {
     take?: number;
   }): Promise<Person[]> {
     const persons = await this.prisma.person.findMany({
-      where: { isExcluded: true },
+      where: { isExcluded: true, deletedAt: null },
       skip: options?.skip,
       take: options?.take,
       orderBy: [{ lastName: "asc" }, { firstName: "asc" }],
@@ -188,7 +189,7 @@ export class PrismaPersonRepository implements IPersonRepository {
 
   async findLinkedToUsers(): Promise<Person[]> {
     const persons = await this.prisma.person.findMany({
-      where: { userId: { not: null } },
+      where: { userId: { not: null }, deletedAt: null },
       orderBy: [{ lastName: "asc" }, { firstName: "asc" }],
     });
 
@@ -197,7 +198,7 @@ export class PrismaPersonRepository implements IPersonRepository {
 
   async findNotLinkedToUsers(): Promise<Person[]> {
     const persons = await this.prisma.person.findMany({
-      where: { userId: null },
+      where: { userId: null, deletedAt: null },
       orderBy: [{ lastName: "asc" }, { firstName: "asc" }],
     });
 
@@ -206,7 +207,7 @@ export class PrismaPersonRepository implements IPersonRepository {
 
   async findNotLinkedToUsersWithDetails(): Promise<PersonWithoutUserView[]> {
     const persons = await this.prisma.person.findMany({
-      where: { userId: null, isActive: true },
+      where: { userId: null, isActive: true, deletedAt: null },
       orderBy: [{ lastName: "asc" }, { firstName: "asc" }],
       include: {
         orgUnit: {
@@ -241,6 +242,7 @@ export class PrismaPersonRepository implements IPersonRepository {
       where: {
         userId: null,
         isActive: true,
+        deletedAt: null,
         email: { equals: email, mode: "insensitive" },
       },
       orderBy: [{ lastName: "asc" }, { firstName: "asc" }],
@@ -272,6 +274,7 @@ export class PrismaPersonRepository implements IPersonRepository {
     order?: "asc" | "desc";
   }): Promise<Person[]> {
     const persons = await this.prisma.person.findMany({
+      where: { deletedAt: null },
       skip: options?.skip,
       take: options?.take,
       orderBy:
@@ -294,6 +297,7 @@ export class PrismaPersonRepository implements IPersonRepository {
   ): Promise<Person[]> {
     const persons = await this.prisma.person.findMany({
       where: {
+        deletedAt: null,
         ...(options?.activeOnly && { isActive: true }),
         OR: [
           { firstName: { contains: query, mode: "insensitive" } },
@@ -313,18 +317,20 @@ export class PrismaPersonRepository implements IPersonRepository {
   }
 
   async count(): Promise<number> {
-    return await this.prisma.person.count();
+    return await this.prisma.person.count({
+      where: { deletedAt: null },
+    });
   }
 
   async countByOrgUnitId(orgUnitId: string): Promise<number> {
     return await this.prisma.person.count({
-      where: { orgUnitId },
+      where: { orgUnitId, deletedAt: null },
     });
   }
 
   async countActiveByOrgUnitId(orgUnitId: string): Promise<number> {
     return await this.prisma.person.count({
-      where: { orgUnitId, isActive: true },
+      where: { orgUnitId, isActive: true, deletedAt: null },
     });
   }
 
@@ -536,7 +542,10 @@ export class PrismaPersonRepository implements IPersonRepository {
       if (validEmails.length === 0) return [];
 
       const persons = await this.prisma.person.findMany({
-        where: { email: { in: validEmails, mode: "insensitive" } },
+        where: {
+          email: { in: validEmails, mode: "insensitive" },
+          deletedAt: null,
+        },
       });
 
       this.logger.timed("findByEmails", "Persons fetched by emails", timer(), {
@@ -671,7 +680,7 @@ export class PrismaPersonRepository implements IPersonRepository {
     hasManager?: boolean;
     managerId?: string;
   }): Prisma.PersonWhereInput {
-    const where: Prisma.PersonWhereInput = {};
+    const where: Prisma.PersonWhereInput = { deletedAt: null };
 
     if (options?.isActive !== undefined) {
       where.isActive = options.isActive;
@@ -718,6 +727,7 @@ export class PrismaPersonRepository implements IPersonRepository {
         managerId,
         isActive: true,
         isExcluded: false,
+        deletedAt: null,
       },
       orderBy: [{ lastName: "asc" }, { firstName: "asc" }],
     });
@@ -728,7 +738,7 @@ export class PrismaPersonRepository implements IPersonRepository {
   async countByOrgUnits(): Promise<Map<string, number>> {
     const counts = await this.prisma.person.groupBy({
       by: ["orgUnitId"],
-      where: { isActive: true, isExcluded: false },
+      where: { isActive: true, isExcluded: false, deletedAt: null },
       _count: { id: true },
     });
 
@@ -743,7 +753,12 @@ export class PrismaPersonRepository implements IPersonRepository {
   async countByLocations(): Promise<Map<string, number>> {
     const counts = await this.prisma.person.groupBy({
       by: ["locationId"],
-      where: { isActive: true, isExcluded: false, locationId: { not: null } },
+      where: {
+        isActive: true,
+        isExcluded: false,
+        deletedAt: null,
+        locationId: { not: null },
+      },
       _count: { id: true },
     });
 
@@ -774,7 +789,7 @@ export class PrismaPersonRepository implements IPersonRepository {
           -- Base case: start with the target person
           SELECT id, "managerId", 0 AS depth
           FROM persons
-          WHERE id = ${personId} AND "isActive" = true
+          WHERE id = ${personId} AND "isActive" = true AND "deletedAt" IS NULL
 
           UNION ALL
 
@@ -782,7 +797,7 @@ export class PrismaPersonRepository implements IPersonRepository {
           SELECT p.id, p."managerId", rc.depth + 1
           FROM persons p
           INNER JOIN reporting_chain rc ON p.id = rc."managerId"
-          WHERE p."isActive" = true
+          WHERE p."isActive" = true AND p."deletedAt" IS NULL
         )
         SELECT id FROM reporting_chain
         ORDER BY depth DESC
@@ -861,6 +876,7 @@ export class PrismaPersonRepository implements IPersonRepository {
           managerId,
           isActive: true,
           isExcluded: false,
+          deletedAt: null,
         },
         include: {
           orgUnit: {
@@ -918,6 +934,7 @@ export class PrismaPersonRepository implements IPersonRepository {
         where: {
           isActive: true,
           isExcluded: false,
+          deletedAt: null,
           OR: [
             { managerId: null },
             {

@@ -9,6 +9,8 @@ import { DI_TOKENS } from "../types";
 // Repositories
 import type { ISystemSetupRepository } from "@/core/repositories/system-setup-repository.interface";
 import { PrismaSystemSetupRepository } from "@/infrastructure/repositories/prisma-system-setup.repository";
+import type { IDemoDataCleanupRepository } from "@/core/repositories/demo-data-cleanup.repository.interface";
+import { PrismaDemoDataCleanupRepository } from "@/infrastructure/repositories/prisma-demo-data-cleanup.repository";
 import type { ISystemSeederService } from "@/core/services";
 import { SystemSeederService } from "@/infrastructure/services/system-seeder.service";
 
@@ -19,6 +21,8 @@ import { SeedMinimalDataUseCase } from "@/core/use-cases/system-setup/seed-minim
 import { ResetDatabaseUseCase } from "@/core/use-cases/system-setup/reset-database.use-case";
 import { GetSystemInfoUseCase } from "@/core/use-cases/system-setup/get-system-info.use-case";
 import { SendTestEmailUseCase } from "@/core/use-cases/system-setup/send-test-email.use-case";
+import { PreviewDemoDataCleanupUseCase } from "@/core/use-cases/system-setup/preview-demo-data-cleanup.use-case";
+import { CleanupDemoDataUseCase } from "@/core/use-cases/system-setup/cleanup-demo-data.use-case";
 
 /**
  * Bind all System Setup dependencies to the container
@@ -31,6 +35,11 @@ export function bindSystemSetupDependencies(container: Container): void {
   container
     .bind<ISystemSetupRepository>(DI_TOKENS.ISystemSetupRepository)
     .to(PrismaSystemSetupRepository)
+    .inSingletonScope();
+
+  container
+    .bind<IDemoDataCleanupRepository>(DI_TOKENS.IDemoDataCleanupRepository)
+    .to(PrismaDemoDataCleanupRepository)
     .inSingletonScope();
 
   container
@@ -70,5 +79,15 @@ export function bindSystemSetupDependencies(container: Container): void {
   container
     .bind(DI_TOKENS.SendTestEmailUseCase)
     .to(SendTestEmailUseCase)
+    .inTransientScope();
+
+  container
+    .bind(DI_TOKENS.PreviewDemoDataCleanupUseCase)
+    .to(PreviewDemoDataCleanupUseCase)
+    .inTransientScope();
+
+  container
+    .bind(DI_TOKENS.CleanupDemoDataUseCase)
+    .to(CleanupDemoDataUseCase)
     .inTransientScope();
 }

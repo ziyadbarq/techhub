@@ -108,6 +108,25 @@ export function handleControllerError<T = unknown>(
     };
   }
 
+  // Handle Prisma foreign key constraint errors (P2003)
+  if (
+    error instanceof Error &&
+    "code" in error &&
+    (error as { code?: unknown }).code === "P2003"
+  ) {
+    logger.warn("Foreign key constraint violation in controller", {
+      ...context,
+      prismaCode: "P2003",
+      errorMessage: error.message,
+    });
+
+    return {
+      success: false,
+      error:
+        "Cannot complete this operation because this record is still referenced by other records.",
+    };
+  }
+
   // Handle generic Error instances
   if (error instanceof Error) {
     logger.error("Controller action failed", error, {

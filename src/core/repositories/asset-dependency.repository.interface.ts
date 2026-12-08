@@ -8,6 +8,7 @@ export interface AssetDependencies {
   reservations: number;
   kitCheckoutItems: number;
   configurationItems: number;
+  serviceAssets: number;
 }
 
 export interface IAssetDependencyRepository {

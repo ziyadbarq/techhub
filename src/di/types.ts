@@ -42,6 +42,7 @@ export const DI_TOKENS = {
   // System Setup Repository
   ISystemSetupRepository: Symbol.for("ISystemSetupRepository"),
   IDatabaseBackupRepository: Symbol.for("IDatabaseBackupRepository"),
+  IDemoDataCleanupRepository: Symbol.for("IDemoDataCleanupRepository"),
 
   // Feature Flags Repository
   IFeatureFlagRepository: Symbol.for("IFeatureFlagRepository"),
@@ -307,6 +308,8 @@ export const DI_TOKENS = {
   ResetDatabaseUseCase: Symbol.for("ResetDatabaseUseCase"),
   GetSystemInfoUseCase: Symbol.for("GetSystemInfoUseCase"),
   SendTestEmailUseCase: Symbol.for("SendTestEmailUseCase"),
+  PreviewDemoDataCleanupUseCase: Symbol.for("PreviewDemoDataCleanupUseCase"),
+  CleanupDemoDataUseCase: Symbol.for("CleanupDemoDataUseCase"),
   CreateDatabaseBackupUseCase: Symbol.for("CreateDatabaseBackupUseCase"),
   ListDatabaseBackupsUseCase: Symbol.for("ListDatabaseBackupsUseCase"),
   GetDatabaseBackupUseCase: Symbol.for("GetDatabaseBackupUseCase"),

@@ -27,7 +27,7 @@ import type {
   ListPeopleUseCase,
   GetPersonUseCase,
   UpdatePersonUseCase,
-  DeletePersonUseCase,
+  DeletePersonWithConfirmationUseCase,
   TogglePersonExclusionUseCase,
   TogglePersonStatusUseCase,
 } from "@/core/use-cases/foundation/person";
@@ -196,11 +196,19 @@ export async function deletePersonAction(
     const validated = PersonIdSchema.parse({ id });
 
     const container = getContainer();
-    const useCase = container.get<DeletePersonUseCase>(
-      DI_TOKENS.DeletePersonUseCase,
+    const useCase = container.get<DeletePersonWithConfirmationUseCase>(
+      DI_TOKENS.DeletePersonWithConfirmationUseCase,
     );
 
-    await useCase.execute(validated.id);
+    const confirmation = await useCase.execute({ id: validated.id });
+    if (!confirmation.canDelete) {
+      return {
+        success: false,
+        error: `Cannot delete "${confirmation.fullName}". ${confirmation.blockers.join(" ")}`,
+      };
+    }
+
+    await useCase.executeSoftDelete(validated.id);
 
     revalidatePath("/persons");
 

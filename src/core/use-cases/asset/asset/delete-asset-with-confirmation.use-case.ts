@@ -31,6 +31,7 @@ export interface AssetDependencies {
   reservations: number;
   kitCheckoutItems: number;
   configurationItems: number;
+  serviceAssets: number;
 }
 
 export interface DeleteAssetConfirmationResponse {
@@ -139,6 +140,13 @@ export class DeleteAssetWithConfirmationUseCase {
     if (dependencies.configurationItems > 0) {
       blockers.push(
         `${dependencies.configurationItems} linked Configuration Item(s). Unlink them first.`,
+      );
+    }
+
+    // Critical blocker: Linked Services
+    if (dependencies.serviceAssets > 0) {
+      blockers.push(
+        `${dependencies.serviceAssets} linked service(s). Unlink them first.`,
       );
     }
 

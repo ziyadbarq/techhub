@@ -23,6 +23,7 @@ export class PrismaAssetDependencyRepository implements IAssetDependencyReposito
       reservations,
       kitCheckoutItems,
       configurationItems,
+      serviceAssets,
     ] = await Promise.all([
       this.prisma.warranty.count({ where: { assetId } }),
       this.prisma.maintenanceSchedule.count({ where: { assetId } }),
@@ -32,6 +33,9 @@ export class PrismaAssetDependencyRepository implements IAssetDependencyReposito
       this.prisma.assetDisposal.count({ where: { assetId } }),
       this.prisma.assetReservation.count({ where: { assetId } }),
       this.prisma.assetKitCheckoutItem.count({ where: { assetId } }),
+      this.prisma.configurationItem.count({
+        where: { linkedAssetId: assetId },
+      }),
       this.prisma.serviceAsset.count({ where: { assetId } }),
     ]);
 
@@ -45,6 +49,7 @@ export class PrismaAssetDependencyRepository implements IAssetDependencyReposito
       reservations,
       kitCheckoutItems,
       configurationItems,
+      serviceAssets,
     };
   }
 
