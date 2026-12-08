@@ -5,9 +5,10 @@
  * into CMDB Configuration Items.
  */
 
-import type { Job } from "bullmq";
+import { UnrecoverableError, type Job } from "bullmq";
 import { getContainer } from "@/di/container";
 import { DI_TOKENS } from "@/di/types";
+import { OciWebhookError } from "@/core/domain/errors/oci-webhook.error";
 import type { IFeatureFlagRepository } from "@/core/repositories/feature-flag.repository.interface";
 import type { SyncOciResourcesUseCase } from "@/core/use-cases/oci-sync";
 import type { ILoggerService } from "@/core/services";
@@ -93,6 +94,17 @@ export async function handleOciResourceSync(
 
     await job.updateProgress(100);
   } catch (error) {
+    if (error instanceof OciWebhookError && error.kind === "config") {
+      logger.warn(
+        "OCI cloud resource sync aborted due to missing/invalid configuration (skipping retries)",
+        {
+          jobId: job.id,
+          reason: error.userMessage,
+        },
+      );
+      throw new UnrecoverableError(error.userMessage);
+    }
+
     logger.error(
       "OCI cloud resource sync failed",
       error instanceof Error ? error : new Error(String(error)),

@@ -89,8 +89,14 @@ if (process.env.NODE_ENV !== "production") {
 
 const shouldLogVerbosePrisma = process.env.PRISMA_VERBOSE_LOGS === "true";
 
-const sanitizeParams = (params?: string) => {
+const SENSITIVE_QUERY_PATTERN =
+  /["`]?(sessions|sessionToken|twoFactorSecret|password|accessToken|refreshToken|idToken|api_keys|webhook_token|secret)["`]?/i;
+
+const sanitizeParams = (params?: string, query?: string) => {
   if (!params) return params;
+  if (query && SENSITIVE_QUERY_PATTERN.test(query)) {
+    return "[REDACTED_SENSITIVE_QUERY_PARAMS]";
+  }
   try {
     const sensitiveKeys = ["password", "token", "secret", "authorization"];
     const redact = (value: unknown, parentKey?: string): unknown => {
@@ -116,7 +122,7 @@ const sanitizeParams = (params?: string) => {
     const parsed = JSON.parse(params);
     return JSON.stringify(redact(parsed));
   } catch {
-    return params;
+    return "[REDACTED_UNPARSEABLE_PARAMS]";
   }
 };
 
@@ -124,7 +130,7 @@ if (shouldLogVerbosePrisma) {
   prisma.$on("query", (event: Prisma.QueryEvent) => {
     console.info("[Prisma][query]", {
       durationMs: event.duration,
-      params: sanitizeParams(event.params),
+      params: sanitizeParams(event.params, event.query),
       query: event.query,
       target: event.target,
     });

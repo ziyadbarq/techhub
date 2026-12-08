@@ -38,7 +38,7 @@ const authDebugEnabled = process.env.AUTH_DEBUG_LOGS === "true";
 const BOOTSTRAP_BYPASS_HEADER = "x-techhub-setup-bootstrap";
 const SYSTEM_ADMIN_ROLE_NAME = "system-administrator";
 
-type AuthLogLevel = "info" | "warn" | "error";
+type AuthLogLevel = "debug" | "info" | "warn" | "error";
 
 /**
  * Get logger from DI container
@@ -983,7 +983,7 @@ const createAuth = () =>
         const isEmailAuth =
           path.includes("/sign-in/email") || path.includes("/sign-up/email");
 
-        authDebugLog("info", "Better Auth hook fired", {
+        authDebugLog("debug", "Better Auth hook fired", {
           path,
           isOAuthCallback,
           isEmailAuth,
@@ -997,7 +997,7 @@ const createAuth = () =>
           !path.includes("/sign-up") &&
           !path.includes("/callback")
         ) {
-          authDebugLog("info", "Skipping hook - path not an auth event", {
+          authDebugLog("debug", "Skipping hook - path not an auth event", {
             path,
           });
           return;

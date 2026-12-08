@@ -55,4 +55,35 @@ describe("queued user sync", () => {
       }),
     );
   });
+
+  it("completes without throwing when partial per-user errors occur", async () => {
+    const result = {
+      created: 5,
+      updated: 20,
+      deactivated: 0,
+      excluded: 0,
+      errors: [
+        {
+          azureAdId: "aad-1",
+          email: "bad@barq.com",
+          error: "Duplicate email",
+        },
+      ],
+    };
+    mocks.execute.mockResolvedValue(result);
+    const job = {
+      id: "job-partial",
+      data: {},
+      updateProgress: vi.fn().mockResolvedValue(undefined),
+    } as unknown as Job<UserSyncFromGraphJobData>;
+
+    await expect(handleUserSyncFromGraph(job)).resolves.toEqual(result);
+    expect(mocks.logger.warn).toHaveBeenCalledWith(
+      "User sync completed with partial per-user errors",
+      expect.objectContaining({
+        jobId: "job-partial",
+        errorCount: 1,
+      }),
+    );
+  });
 });
