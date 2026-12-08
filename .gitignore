@@ -36,6 +36,10 @@ yarn-error.log*
 .env
 .env.docker
 
+# Local Redis shutdown snapshot
+/dump.rdb
+/temp-*.rdb
+
 # vercel
 .vercel
 
