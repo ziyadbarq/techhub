@@ -7,6 +7,7 @@
 
 import { Suspense } from "react";
 import { UserTableWrapper } from "@/components/users/UserTableWrapper";
+import { RepairSsoUsersButton } from "@/components/users/RepairSsoUsersButton";
 import { PermissionGuard } from "@/components/auth/PermissionGuard";
 import { PERMISSIONS } from "@/core/domain/value-objects/permission-key";
 import { listUsersWithRolesAction } from "@/interface-adapters/controllers/user-role.controller";
@@ -91,11 +92,16 @@ export default async function AdminUsersPage() {
       }
     >
       <div className="container mx-auto space-y-6 py-8">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight">User Management</h1>
-          <p className="text-muted-foreground mt-2">
-            Manage user accounts and role assignments
-          </p>
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <h1 className="text-3xl font-bold tracking-tight">
+              User Management
+            </h1>
+            <p className="text-muted-foreground mt-2">
+              Manage user accounts and role assignments
+            </p>
+          </div>
+          <RepairSsoUsersButton />
         </div>
 
         <Card>

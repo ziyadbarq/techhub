@@ -90,3 +90,83 @@ export function isMicrosoftCallback(
       : undefined;
   return p.startsWith("/callback") && id === "microsoft";
 }
+
+export interface RepairSsoUsersResult {
+  verifiedCount: number;
+  viewerGrantedCount: number;
+}
+
+interface RepairDb {
+  user: {
+    updateMany(args: {
+      where: Record<string, unknown>;
+      data: { emailVerified: Date };
+    }): Promise<{ count: number }>;
+    findMany(args: {
+      where: Record<string, unknown>;
+      select: { id: true };
+    }): Promise<Array<{ id: string }>>;
+  };
+  role: {
+    findUnique(args: {
+      where: { name: string };
+      select: { id: true };
+    }): Promise<{ id: string } | null>;
+  };
+  userRole: {
+    createMany(args: {
+      data: Array<{ id: string; userId: string; roleId: string }>;
+      skipDuplicates: boolean;
+    }): Promise<{ count: number }>;
+  };
+}
+
+/**
+ * Backfill existing active employee accounts linked to a Person record:
+ * 1. Marks emailVerified for active linked users where emailVerified is null.
+ * 2. Grants the Viewer role to active linked users who currently have 0 roles.
+ */
+export async function repairActiveSsoUsers(
+  db: RepairDb,
+  newId: () => string,
+): Promise<RepairSsoUsersResult> {
+  const verified = await db.user.updateMany({
+    where: {
+      emailVerified: null,
+      person: { is: { isActive: true, isExcluded: false } },
+    },
+    data: { emailVerified: new Date() },
+  });
+
+  let viewerGrantedCount = 0;
+  const rolelessUsers = await db.user.findMany({
+    where: {
+      roles: { none: {} },
+      person: { is: { isActive: true, isExcluded: false } },
+    },
+    select: { id: true },
+  });
+
+  if (rolelessUsers.length > 0) {
+    const viewer = await db.role.findUnique({
+      where: { name: "viewer" },
+      select: { id: true },
+    });
+    if (viewer) {
+      const created = await db.userRole.createMany({
+        data: rolelessUsers.map((u) => ({
+          id: newId(),
+          userId: u.id,
+          roleId: viewer.id,
+        })),
+        skipDuplicates: true,
+      });
+      viewerGrantedCount = created.count;
+    }
+  }
+
+  return {
+    verifiedCount: verified.count,
+    viewerGrantedCount,
+  };
+}

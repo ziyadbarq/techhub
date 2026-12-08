@@ -7,6 +7,7 @@ import { createAuthMiddleware } from "better-auth/api";
 import {
   ensureSsoUserDefaults,
   isMicrosoftCallback,
+  repairActiveSsoUsers,
 } from "../sso-user-defaults";
 
 function fakeDb(state: {
@@ -61,6 +62,33 @@ describe("ensureSsoUserDefaults", () => {
 
     expect(result.grantedViewer).toBe(false);
     expect(db.userRole.createMany).not.toHaveBeenCalled();
+  });
+});
+
+describe("repairActiveSsoUsers", () => {
+  it("verifies unverified active employees and grants Viewer to roleless ones", async () => {
+    const db = {
+      user: {
+        updateMany: vi.fn(async () => ({ count: 4 })),
+        findMany: vi.fn(async () => [{ id: "u1" }, { id: "u2" }]),
+      },
+      role: {
+        findUnique: vi.fn(async () => ({ id: "role-viewer" })),
+      },
+      userRole: {
+        createMany: vi.fn(async () => ({ count: 2 })),
+      },
+    };
+
+    const result = await repairActiveSsoUsers(db, () => "cuid-1");
+    expect(result).toEqual({ verifiedCount: 4, viewerGrantedCount: 2 });
+    expect(db.userRole.createMany).toHaveBeenCalledWith({
+      data: [
+        { id: "cuid-1", userId: "u1", roleId: "role-viewer" },
+        { id: "cuid-1", userId: "u2", roleId: "role-viewer" },
+      ],
+      skipDuplicates: true,
+    });
   });
 });
 

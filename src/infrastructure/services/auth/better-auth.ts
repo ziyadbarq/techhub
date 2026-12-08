@@ -5,6 +5,7 @@ import {
 } from "./sso-user-defaults";
 import type { ILoggerService } from "@/core/services/logger.service.interface";
 import type { IIdGenerator } from "@/core/services/id-generator.service.interface";
+import type { IPermissionCacheService } from "@/core/services/permission-cache.service.interface";
 import { getContainer } from "@/di/container";
 import { DI_TOKENS } from "@/di/types";
 import type { PrismaClient } from "@/generated/prisma/client";
@@ -1156,6 +1157,26 @@ const createAuth = () =>
               () => getIdGenerator().generateId(),
             );
             if (defaults.verifiedEmail || defaults.grantedViewer) {
+              if (defaults.grantedViewer) {
+                try {
+                  const permissionCache =
+                    getContainer().get<IPermissionCacheService>(
+                      DI_TOKENS.IPermissionCacheService,
+                    );
+                  await permissionCache.invalidate("user", user.id);
+                } catch (cacheError) {
+                  getLogger().warn(
+                    "Failed to invalidate permission cache after granting Viewer role",
+                    {
+                      userId: user.id,
+                      error:
+                        cacheError instanceof Error
+                          ? cacheError.message
+                          : String(cacheError),
+                    },
+                  );
+                }
+              }
               getLogger().info("SSO user defaults applied", {
                 userId: user.id,
                 ...defaults,
