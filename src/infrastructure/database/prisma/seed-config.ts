@@ -68,22 +68,22 @@ export const SEED_QUANTITIES = {
 // ==============================================
 
 // Foundation Layer
-export * from "./seed-config-foundation.js";
+export * from "./seed-config-foundation";
 
 // Asset Layer
-export * from "./seed-config-assets.js";
+export * from "./seed-config-assets";
 
 // Layer 3 ITAM
-export * from "./seed-config-layer3.js";
+export * from "./seed-config-layer3";
 
 // Governance
-export * from "./seed-config-governance.js";
+export * from "./seed-config-governance";
 
 // Licenses
-export * from "./seed-config-licenses.js";
+export * from "./seed-config-licenses";
 
 // System & Services (split into multiple domain files)
-export * from "./seed-config-system/index.js";
+export * from "./seed-config-system";
 
 // ==============================================
 // Aggregate Configuration (Legacy Compat)
@@ -96,7 +96,7 @@ import {
   ORG_UNIT_DATA,
   PERSON_DATA,
   LIFECYCLE_STATUS_DATA,
-} from "./seed-config-foundation.js";
+} from "./seed-config-foundation";
 
 import {
   ASSET_CATEGORY_DATA,
@@ -104,7 +104,7 @@ import {
   WARRANTY_CONFIG,
   MAINTENANCE_TEMPLATES,
   ASSET_CATEGORY_FIELD_MAPPINGS,
-} from "./seed-config-assets.js";
+} from "./seed-config-assets";
 
 import {
   ASSET_KIT_TEMPLATES,
@@ -115,20 +115,20 @@ import {
   DISPOSAL_REASONS,
   KIT_TYPES,
   RESERVATION_PURPOSES,
-} from "./seed-config-layer3.js";
+} from "./seed-config-layer3";
 
 import {
   DATA_DOMAINS,
   DATA_OWNERSHIPS,
   VERIFICATION_CAMPAIGNS,
-} from "./seed-config-governance.js";
+} from "./seed-config-governance";
 
 import {
   ATTACHMENT_TYPES,
   SERVICE_DATA,
   BUSINESS_PROCESS_DATA,
   EXCHANGE_RATE_DATA,
-} from "./seed-config-system/index.js";
+} from "./seed-config-system";
 
 /**
  * Aggregate configuration object

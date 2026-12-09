@@ -107,7 +107,7 @@ export const VENDOR_CONTACT_DATA = [] as const;
 // ==============================================
 // Organization Unit Data
 // ==============================================
-export { ORG_UNIT_DATA } from "./seed-config-org-units.js";
+export { ORG_UNIT_DATA } from "./seed-config-org-units";
 
 // ==============================================
 // Person Data (Demo)
