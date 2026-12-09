@@ -254,6 +254,7 @@ export class PrismaAssetRepository implements IAssetRepository {
 
   async findAll(limit?: number, offset?: number): Promise<Asset[]> {
     const assets = await this.prisma.asset.findMany({
+      where: { deletedAt: null },
       orderBy: { assetTag: "asc" },
       take: limit,
       skip: offset,
@@ -328,7 +329,10 @@ export class PrismaAssetRepository implements IAssetRepository {
     const timer = this.logger.startTimer();
 
     try {
-      const where = filters ? this.buildWhereClause(filters) : {};
+      // Always exclude soft-deleted assets, even when no filters are passed.
+      const where = filters
+        ? this.buildWhereClause(filters)
+        : { deletedAt: null };
 
       const [total, assigned] = await Promise.all([
         this.prisma.asset.count({ where }),

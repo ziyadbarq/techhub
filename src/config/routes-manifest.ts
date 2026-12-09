@@ -1619,6 +1619,16 @@ export const ROUTES_MANIFEST: RouteDefinition[] = [
     parentRoute: "/workflows/admin",
   },
   {
+    path: "/workflows/admin/emails/log",
+    label: "Sent Workflow Emails",
+    icon: Mail,
+    requiredPermissions: ["WORKFLOWS_EMAIL_TEMPLATES_MANAGE"],
+    featureFlag: "WORKFLOW_ENGINE",
+    visibleInNav: false,
+    isChildRoute: true,
+    parentRoute: "/workflows/admin/emails",
+  },
+  {
     path: "/workflows/admin/delegations",
     label: "Delegations",
     icon: UserPlus,

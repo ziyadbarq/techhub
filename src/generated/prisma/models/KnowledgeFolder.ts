@@ -201,6 +201,7 @@ export type KnowledgeFolderWhereInput = {
   parent?: Prisma.XOR<Prisma.KnowledgeFolderNullableScalarRelationFilter, Prisma.KnowledgeFolderWhereInput> | null
   children?: Prisma.KnowledgeFolderListRelationFilter
   articles?: Prisma.KnowledgeArticleListRelationFilter
+  owners?: Prisma.KnowledgeFolderOwnerListRelationFilter
 }
 
 export type KnowledgeFolderOrderByWithRelationInput = {
@@ -214,6 +215,7 @@ export type KnowledgeFolderOrderByWithRelationInput = {
   parent?: Prisma.KnowledgeFolderOrderByWithRelationInput
   children?: Prisma.KnowledgeFolderOrderByRelationAggregateInput
   articles?: Prisma.KnowledgeArticleOrderByRelationAggregateInput
+  owners?: Prisma.KnowledgeFolderOwnerOrderByRelationAggregateInput
 }
 
 export type KnowledgeFolderWhereUniqueInput = Prisma.AtLeast<{
@@ -231,6 +233,7 @@ export type KnowledgeFolderWhereUniqueInput = Prisma.AtLeast<{
   parent?: Prisma.XOR<Prisma.KnowledgeFolderNullableScalarRelationFilter, Prisma.KnowledgeFolderWhereInput> | null
   children?: Prisma.KnowledgeFolderListRelationFilter
   articles?: Prisma.KnowledgeArticleListRelationFilter
+  owners?: Prisma.KnowledgeFolderOwnerListRelationFilter
 }, "id" | "parentId_name">
 
 export type KnowledgeFolderOrderByWithAggregationInput = {
@@ -269,6 +272,7 @@ export type KnowledgeFolderCreateInput = {
   parent?: Prisma.KnowledgeFolderCreateNestedOneWithoutChildrenInput
   children?: Prisma.KnowledgeFolderCreateNestedManyWithoutParentInput
   articles?: Prisma.KnowledgeArticleCreateNestedManyWithoutFolderInput
+  owners?: Prisma.KnowledgeFolderOwnerCreateNestedManyWithoutFolderInput
 }
 
 export type KnowledgeFolderUncheckedCreateInput = {
@@ -281,6 +285,7 @@ export type KnowledgeFolderUncheckedCreateInput = {
   updatedAt?: Date | string
   children?: Prisma.KnowledgeFolderUncheckedCreateNestedManyWithoutParentInput
   articles?: Prisma.KnowledgeArticleUncheckedCreateNestedManyWithoutFolderInput
+  owners?: Prisma.KnowledgeFolderOwnerUncheckedCreateNestedManyWithoutFolderInput
 }
 
 export type KnowledgeFolderUpdateInput = {
@@ -293,6 +298,7 @@ export type KnowledgeFolderUpdateInput = {
   parent?: Prisma.KnowledgeFolderUpdateOneWithoutChildrenNestedInput
   children?: Prisma.KnowledgeFolderUpdateManyWithoutParentNestedInput
   articles?: Prisma.KnowledgeArticleUpdateManyWithoutFolderNestedInput
+  owners?: Prisma.KnowledgeFolderOwnerUpdateManyWithoutFolderNestedInput
 }
 
 export type KnowledgeFolderUncheckedUpdateInput = {
@@ -305,6 +311,7 @@ export type KnowledgeFolderUncheckedUpdateInput = {
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   children?: Prisma.KnowledgeFolderUncheckedUpdateManyWithoutParentNestedInput
   articles?: Prisma.KnowledgeArticleUncheckedUpdateManyWithoutFolderNestedInput
+  owners?: Prisma.KnowledgeFolderOwnerUncheckedUpdateManyWithoutFolderNestedInput
 }
 
 export type KnowledgeFolderCreateManyInput = {
@@ -386,6 +393,11 @@ export type KnowledgeFolderMinOrderByAggregateInput = {
   updatedAt?: Prisma.SortOrder
 }
 
+export type KnowledgeFolderScalarRelationFilter = {
+  is?: Prisma.KnowledgeFolderWhereInput
+  isNot?: Prisma.KnowledgeFolderWhereInput
+}
+
 export type KnowledgeFolderCreateNestedOneWithoutArticlesInput = {
   create?: Prisma.XOR<Prisma.KnowledgeFolderCreateWithoutArticlesInput, Prisma.KnowledgeFolderUncheckedCreateWithoutArticlesInput>
   connectOrCreate?: Prisma.KnowledgeFolderCreateOrConnectWithoutArticlesInput
@@ -460,6 +472,20 @@ export type KnowledgeFolderUncheckedUpdateManyWithoutParentNestedInput = {
   deleteMany?: Prisma.KnowledgeFolderScalarWhereInput | Prisma.KnowledgeFolderScalarWhereInput[]
 }
 
+export type KnowledgeFolderCreateNestedOneWithoutOwnersInput = {
+  create?: Prisma.XOR<Prisma.KnowledgeFolderCreateWithoutOwnersInput, Prisma.KnowledgeFolderUncheckedCreateWithoutOwnersInput>
+  connectOrCreate?: Prisma.KnowledgeFolderCreateOrConnectWithoutOwnersInput
+  connect?: Prisma.KnowledgeFolderWhereUniqueInput
+}
+
+export type KnowledgeFolderUpdateOneRequiredWithoutOwnersNestedInput = {
+  create?: Prisma.XOR<Prisma.KnowledgeFolderCreateWithoutOwnersInput, Prisma.KnowledgeFolderUncheckedCreateWithoutOwnersInput>
+  connectOrCreate?: Prisma.KnowledgeFolderCreateOrConnectWithoutOwnersInput
+  upsert?: Prisma.KnowledgeFolderUpsertWithoutOwnersInput
+  connect?: Prisma.KnowledgeFolderWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.KnowledgeFolderUpdateToOneWithWhereWithoutOwnersInput, Prisma.KnowledgeFolderUpdateWithoutOwnersInput>, Prisma.KnowledgeFolderUncheckedUpdateWithoutOwnersInput>
+}
+
 export type KnowledgeFolderCreateWithoutArticlesInput = {
   id?: string
   name: string
@@ -469,6 +495,7 @@ export type KnowledgeFolderCreateWithoutArticlesInput = {
   updatedAt?: Date | string
   parent?: Prisma.KnowledgeFolderCreateNestedOneWithoutChildrenInput
   children?: Prisma.KnowledgeFolderCreateNestedManyWithoutParentInput
+  owners?: Prisma.KnowledgeFolderOwnerCreateNestedManyWithoutFolderInput
 }
 
 export type KnowledgeFolderUncheckedCreateWithoutArticlesInput = {
@@ -480,6 +507,7 @@ export type KnowledgeFolderUncheckedCreateWithoutArticlesInput = {
   createdAt?: Date | string
   updatedAt?: Date | string
   children?: Prisma.KnowledgeFolderUncheckedCreateNestedManyWithoutParentInput
+  owners?: Prisma.KnowledgeFolderOwnerUncheckedCreateNestedManyWithoutFolderInput
 }
 
 export type KnowledgeFolderCreateOrConnectWithoutArticlesInput = {
@@ -507,6 +535,7 @@ export type KnowledgeFolderUpdateWithoutArticlesInput = {
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   parent?: Prisma.KnowledgeFolderUpdateOneWithoutChildrenNestedInput
   children?: Prisma.KnowledgeFolderUpdateManyWithoutParentNestedInput
+  owners?: Prisma.KnowledgeFolderOwnerUpdateManyWithoutFolderNestedInput
 }
 
 export type KnowledgeFolderUncheckedUpdateWithoutArticlesInput = {
@@ -518,6 +547,7 @@ export type KnowledgeFolderUncheckedUpdateWithoutArticlesInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   children?: Prisma.KnowledgeFolderUncheckedUpdateManyWithoutParentNestedInput
+  owners?: Prisma.KnowledgeFolderOwnerUncheckedUpdateManyWithoutFolderNestedInput
 }
 
 export type KnowledgeFolderCreateWithoutChildrenInput = {
@@ -529,6 +559,7 @@ export type KnowledgeFolderCreateWithoutChildrenInput = {
   updatedAt?: Date | string
   parent?: Prisma.KnowledgeFolderCreateNestedOneWithoutChildrenInput
   articles?: Prisma.KnowledgeArticleCreateNestedManyWithoutFolderInput
+  owners?: Prisma.KnowledgeFolderOwnerCreateNestedManyWithoutFolderInput
 }
 
 export type KnowledgeFolderUncheckedCreateWithoutChildrenInput = {
@@ -540,6 +571,7 @@ export type KnowledgeFolderUncheckedCreateWithoutChildrenInput = {
   createdAt?: Date | string
   updatedAt?: Date | string
   articles?: Prisma.KnowledgeArticleUncheckedCreateNestedManyWithoutFolderInput
+  owners?: Prisma.KnowledgeFolderOwnerUncheckedCreateNestedManyWithoutFolderInput
 }
 
 export type KnowledgeFolderCreateOrConnectWithoutChildrenInput = {
@@ -556,6 +588,7 @@ export type KnowledgeFolderCreateWithoutParentInput = {
   updatedAt?: Date | string
   children?: Prisma.KnowledgeFolderCreateNestedManyWithoutParentInput
   articles?: Prisma.KnowledgeArticleCreateNestedManyWithoutFolderInput
+  owners?: Prisma.KnowledgeFolderOwnerCreateNestedManyWithoutFolderInput
 }
 
 export type KnowledgeFolderUncheckedCreateWithoutParentInput = {
@@ -567,6 +600,7 @@ export type KnowledgeFolderUncheckedCreateWithoutParentInput = {
   updatedAt?: Date | string
   children?: Prisma.KnowledgeFolderUncheckedCreateNestedManyWithoutParentInput
   articles?: Prisma.KnowledgeArticleUncheckedCreateNestedManyWithoutFolderInput
+  owners?: Prisma.KnowledgeFolderOwnerUncheckedCreateNestedManyWithoutFolderInput
 }
 
 export type KnowledgeFolderCreateOrConnectWithoutParentInput = {
@@ -599,6 +633,7 @@ export type KnowledgeFolderUpdateWithoutChildrenInput = {
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   parent?: Prisma.KnowledgeFolderUpdateOneWithoutChildrenNestedInput
   articles?: Prisma.KnowledgeArticleUpdateManyWithoutFolderNestedInput
+  owners?: Prisma.KnowledgeFolderOwnerUpdateManyWithoutFolderNestedInput
 }
 
 export type KnowledgeFolderUncheckedUpdateWithoutChildrenInput = {
@@ -610,6 +645,7 @@ export type KnowledgeFolderUncheckedUpdateWithoutChildrenInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   articles?: Prisma.KnowledgeArticleUncheckedUpdateManyWithoutFolderNestedInput
+  owners?: Prisma.KnowledgeFolderOwnerUncheckedUpdateManyWithoutFolderNestedInput
 }
 
 export type KnowledgeFolderUpsertWithWhereUniqueWithoutParentInput = {
@@ -641,6 +677,70 @@ export type KnowledgeFolderScalarWhereInput = {
   updatedAt?: Prisma.DateTimeFilter<"KnowledgeFolder"> | Date | string
 }
 
+export type KnowledgeFolderCreateWithoutOwnersInput = {
+  id?: string
+  name: string
+  createdById: string
+  updatedById: string
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  parent?: Prisma.KnowledgeFolderCreateNestedOneWithoutChildrenInput
+  children?: Prisma.KnowledgeFolderCreateNestedManyWithoutParentInput
+  articles?: Prisma.KnowledgeArticleCreateNestedManyWithoutFolderInput
+}
+
+export type KnowledgeFolderUncheckedCreateWithoutOwnersInput = {
+  id?: string
+  name: string
+  parentId?: string | null
+  createdById: string
+  updatedById: string
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  children?: Prisma.KnowledgeFolderUncheckedCreateNestedManyWithoutParentInput
+  articles?: Prisma.KnowledgeArticleUncheckedCreateNestedManyWithoutFolderInput
+}
+
+export type KnowledgeFolderCreateOrConnectWithoutOwnersInput = {
+  where: Prisma.KnowledgeFolderWhereUniqueInput
+  create: Prisma.XOR<Prisma.KnowledgeFolderCreateWithoutOwnersInput, Prisma.KnowledgeFolderUncheckedCreateWithoutOwnersInput>
+}
+
+export type KnowledgeFolderUpsertWithoutOwnersInput = {
+  update: Prisma.XOR<Prisma.KnowledgeFolderUpdateWithoutOwnersInput, Prisma.KnowledgeFolderUncheckedUpdateWithoutOwnersInput>
+  create: Prisma.XOR<Prisma.KnowledgeFolderCreateWithoutOwnersInput, Prisma.KnowledgeFolderUncheckedCreateWithoutOwnersInput>
+  where?: Prisma.KnowledgeFolderWhereInput
+}
+
+export type KnowledgeFolderUpdateToOneWithWhereWithoutOwnersInput = {
+  where?: Prisma.KnowledgeFolderWhereInput
+  data: Prisma.XOR<Prisma.KnowledgeFolderUpdateWithoutOwnersInput, Prisma.KnowledgeFolderUncheckedUpdateWithoutOwnersInput>
+}
+
+export type KnowledgeFolderUpdateWithoutOwnersInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  createdById?: Prisma.StringFieldUpdateOperationsInput | string
+  updatedById?: Prisma.StringFieldUpdateOperationsInput | string
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  parent?: Prisma.KnowledgeFolderUpdateOneWithoutChildrenNestedInput
+  children?: Prisma.KnowledgeFolderUpdateManyWithoutParentNestedInput
+  articles?: Prisma.KnowledgeArticleUpdateManyWithoutFolderNestedInput
+}
+
+export type KnowledgeFolderUncheckedUpdateWithoutOwnersInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  parentId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  createdById?: Prisma.StringFieldUpdateOperationsInput | string
+  updatedById?: Prisma.StringFieldUpdateOperationsInput | string
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  children?: Prisma.KnowledgeFolderUncheckedUpdateManyWithoutParentNestedInput
+  articles?: Prisma.KnowledgeArticleUncheckedUpdateManyWithoutFolderNestedInput
+}
+
 export type KnowledgeFolderCreateManyParentInput = {
   id?: string
   name: string
@@ -659,6 +759,7 @@ export type KnowledgeFolderUpdateWithoutParentInput = {
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   children?: Prisma.KnowledgeFolderUpdateManyWithoutParentNestedInput
   articles?: Prisma.KnowledgeArticleUpdateManyWithoutFolderNestedInput
+  owners?: Prisma.KnowledgeFolderOwnerUpdateManyWithoutFolderNestedInput
 }
 
 export type KnowledgeFolderUncheckedUpdateWithoutParentInput = {
@@ -670,6 +771,7 @@ export type KnowledgeFolderUncheckedUpdateWithoutParentInput = {
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   children?: Prisma.KnowledgeFolderUncheckedUpdateManyWithoutParentNestedInput
   articles?: Prisma.KnowledgeArticleUncheckedUpdateManyWithoutFolderNestedInput
+  owners?: Prisma.KnowledgeFolderOwnerUncheckedUpdateManyWithoutFolderNestedInput
 }
 
 export type KnowledgeFolderUncheckedUpdateManyWithoutParentInput = {
@@ -689,11 +791,13 @@ export type KnowledgeFolderUncheckedUpdateManyWithoutParentInput = {
 export type KnowledgeFolderCountOutputType = {
   children: number
   articles: number
+  owners: number
 }
 
 export type KnowledgeFolderCountOutputTypeSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   children?: boolean | KnowledgeFolderCountOutputTypeCountChildrenArgs
   articles?: boolean | KnowledgeFolderCountOutputTypeCountArticlesArgs
+  owners?: boolean | KnowledgeFolderCountOutputTypeCountOwnersArgs
 }
 
 /**
@@ -720,6 +824,13 @@ export type KnowledgeFolderCountOutputTypeCountArticlesArgs<ExtArgs extends runt
   where?: Prisma.KnowledgeArticleWhereInput
 }
 
+/**
+ * KnowledgeFolderCountOutputType without action
+ */
+export type KnowledgeFolderCountOutputTypeCountOwnersArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.KnowledgeFolderOwnerWhereInput
+}
+
 
 export type KnowledgeFolderSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
@@ -732,6 +843,7 @@ export type KnowledgeFolderSelect<ExtArgs extends runtime.Types.Extensions.Inter
   parent?: boolean | Prisma.KnowledgeFolder$parentArgs<ExtArgs>
   children?: boolean | Prisma.KnowledgeFolder$childrenArgs<ExtArgs>
   articles?: boolean | Prisma.KnowledgeFolder$articlesArgs<ExtArgs>
+  owners?: boolean | Prisma.KnowledgeFolder$ownersArgs<ExtArgs>
   _count?: boolean | Prisma.KnowledgeFolderCountOutputTypeDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["knowledgeFolder"]>
 
@@ -772,6 +884,7 @@ export type KnowledgeFolderInclude<ExtArgs extends runtime.Types.Extensions.Inte
   parent?: boolean | Prisma.KnowledgeFolder$parentArgs<ExtArgs>
   children?: boolean | Prisma.KnowledgeFolder$childrenArgs<ExtArgs>
   articles?: boolean | Prisma.KnowledgeFolder$articlesArgs<ExtArgs>
+  owners?: boolean | Prisma.KnowledgeFolder$ownersArgs<ExtArgs>
   _count?: boolean | Prisma.KnowledgeFolderCountOutputTypeDefaultArgs<ExtArgs>
 }
 export type KnowledgeFolderIncludeCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
@@ -787,6 +900,7 @@ export type $KnowledgeFolderPayload<ExtArgs extends runtime.Types.Extensions.Int
     parent: Prisma.$KnowledgeFolderPayload<ExtArgs> | null
     children: Prisma.$KnowledgeFolderPayload<ExtArgs>[]
     articles: Prisma.$KnowledgeArticlePayload<ExtArgs>[]
+    owners: Prisma.$KnowledgeFolderOwnerPayload<ExtArgs>[]
   }
   scalars: runtime.Types.Extensions.GetPayloadResult<{
     id: string
@@ -1193,6 +1307,7 @@ export interface Prisma__KnowledgeFolderClient<T, Null = never, ExtArgs extends 
   parent<T extends Prisma.KnowledgeFolder$parentArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.KnowledgeFolder$parentArgs<ExtArgs>>): Prisma.Prisma__KnowledgeFolderClient<runtime.Types.Result.GetResult<Prisma.$KnowledgeFolderPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
   children<T extends Prisma.KnowledgeFolder$childrenArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.KnowledgeFolder$childrenArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$KnowledgeFolderPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   articles<T extends Prisma.KnowledgeFolder$articlesArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.KnowledgeFolder$articlesArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$KnowledgeArticlePayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+  owners<T extends Prisma.KnowledgeFolder$ownersArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.KnowledgeFolder$ownersArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$KnowledgeFolderOwnerPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   /**
    * Attaches callbacks for the resolution and/or rejection of the Promise.
    * @param onfulfilled The callback to execute when the Promise is resolved.
@@ -1694,6 +1809,30 @@ export type KnowledgeFolder$articlesArgs<ExtArgs extends runtime.Types.Extension
   take?: number
   skip?: number
   distinct?: Prisma.KnowledgeArticleScalarFieldEnum | Prisma.KnowledgeArticleScalarFieldEnum[]
+}
+
+/**
+ * KnowledgeFolder.owners
+ */
+export type KnowledgeFolder$ownersArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the KnowledgeFolderOwner
+   */
+  select?: Prisma.KnowledgeFolderOwnerSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the KnowledgeFolderOwner
+   */
+  omit?: Prisma.KnowledgeFolderOwnerOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.KnowledgeFolderOwnerInclude<ExtArgs> | null
+  where?: Prisma.KnowledgeFolderOwnerWhereInput
+  orderBy?: Prisma.KnowledgeFolderOwnerOrderByWithRelationInput | Prisma.KnowledgeFolderOwnerOrderByWithRelationInput[]
+  cursor?: Prisma.KnowledgeFolderOwnerWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.KnowledgeFolderOwnerScalarFieldEnum | Prisma.KnowledgeFolderOwnerScalarFieldEnum[]
 }
 
 /**

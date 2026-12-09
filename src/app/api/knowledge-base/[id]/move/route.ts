@@ -9,6 +9,11 @@ import {
   requireKnowledgeAccess,
   requireClassification,
 } from "@/lib/knowledge-base/access";
+import {
+  hasGlobalKnowledgeManage,
+  requireArticleManageAccess,
+  requireFolderManageAccess,
+} from "@/lib/knowledge-base/folder-owners";
 
 export const dynamic = "force-dynamic";
 type Context = { params: Promise<{ id: string }> };
@@ -18,7 +23,7 @@ type Context = { params: Promise<{ id: string }> };
 export async function PATCH(request: NextRequest, context: Context) {
   try {
     const userId = await requireKnowledgeAccess(
-      PERMISSIONS.KNOWLEDGE_BASE_UPDATE,
+      PERMISSIONS.KNOWLEDGE_BASE_VIEW,
     );
     if (Number(request.headers.get("content-length") ?? 0) > 4096) {
       throw new KnowledgeError(413, "MOVE_REQUEST_TOO_LARGE");
@@ -32,8 +37,14 @@ export async function PATCH(request: NextRequest, context: Context) {
     });
     if (!existing || existing.isArchived)
       throw new KnowledgeError(404, "ARTICLE_NOT_FOUND");
+    await requireArticleManageAccess(existing, userId);
     await requireClassification(existing.classification);
     await requireKnowledgeFolder(folderId);
+    if (folderId) {
+      await requireFolderManageAccess(folderId, userId);
+    } else if (!(await hasGlobalKnowledgeManage())) {
+      throw new KnowledgeError(403, "ARTICLE_MANAGE_FORBIDDEN");
+    }
     await prisma.$transaction(async (tx) => {
       const result = await tx.knowledgeArticle.updateMany({
         where: {

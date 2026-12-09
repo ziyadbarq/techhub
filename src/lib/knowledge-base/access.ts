@@ -46,6 +46,7 @@ export async function requireClassification(classification: string) {
 type ArticleAccess = {
   id: string;
   createdById: string;
+  folderId?: string | null;
   classification: string;
   publishedVersion: number | null;
   isArchived: boolean;
@@ -55,11 +56,17 @@ export async function canViewDraft(
   article: ArticleAccess,
   userId: string,
 ): Promise<boolean> {
-  return (
+  if (
     article.createdById === userId ||
     (await hasPermission(PERMISSIONS.KNOWLEDGE_BASE_UPDATE)) ||
-    (await hasPermission(PERMISSIONS.KNOWLEDGE_BASE_PUBLISH))
-  );
+    (await hasPermission(PERMISSIONS.KNOWLEDGE_BASE_PUBLISH)) ||
+    (await hasPermission(PERMISSIONS.KNOWLEDGE_BASE_ARCHIVE))
+  ) {
+    return true;
+  }
+  if (!article.folderId) return false;
+  const { isKnowledgeFolderOwner } = await import("./folder-owners");
+  return isKnowledgeFolderOwner(article.folderId, userId);
 }
 
 export async function requireKnowledgeArticle(
