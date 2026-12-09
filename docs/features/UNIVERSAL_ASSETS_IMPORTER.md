@@ -21,7 +21,10 @@ The Universal Assets Importer is a specialized composite import feature that all
 
 ### 1. Access the Importer
 
-Navigate to **Dashboard > Data Import** and select the featured "Universal Assets Import" card.
+Two entry points, both running the same import wizard:
+
+- **Assets > Bulk Import** (`/assets/import`): opens the Universal Assets Import directly. Requires `ASSETS_CREATE`.
+- **Data Import** (`/data-import`): the all-entities hub. Accessible with `DATA_IMPORT_MANAGE` or `ASSETS_CREATE` (when `DATA_IMPORT` is enabled); Step 1 filters entities to only those the user has permission and enabled feature flags to import.
 
 ### 2. Download Template
 
@@ -261,8 +264,9 @@ getUniversalAssetsPrefixInfoAction()
 
 | Permission | Required For |
 |------------|--------------|
-| `ASSETS_CREATE` | Processing imports |
+| `ASSETS_CREATE` | Processing imports, `/assets/import` page access |
 | `ASSETS_VIEW` | Validation and template download |
+| `DATA_IMPORT_MANAGE` | `/data-import` hub access (Step 1 and the entity lookup actions) |
 
 ---
 

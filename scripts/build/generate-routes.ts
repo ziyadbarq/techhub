@@ -170,10 +170,18 @@ function generateNavGroupFile(groupId: NavGroupId): string {
         parts.push(`      description: "${route.description}",`);
       }
 
-      if (route.requiredPermissions && route.requiredPermissions.length > 0) {
-        // Take the first permission as the primary one
-        const primaryPermission = route.requiredPermissions[0];
-        parts.push(`      permission: PERMISSIONS.${primaryPermission},`);
+      if (route.requiredPermissions && route.requiredPermissions.length === 1) {
+        parts.push(
+          `      permission: PERMISSIONS.${route.requiredPermissions[0]},`,
+        );
+      } else if (
+        route.requiredPermissions &&
+        route.requiredPermissions.length > 1
+      ) {
+        const perms = route.requiredPermissions
+          .map((p) => `PERMISSIONS.${p}`)
+          .join(", ");
+        parts.push(`      anyPermissions: [${perms}],`);
       }
 
       if (route.featureFlag) {

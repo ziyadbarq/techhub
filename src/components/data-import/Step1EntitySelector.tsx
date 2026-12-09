@@ -9,6 +9,8 @@
 
 import { useState, useMemo } from "react";
 import { getAllEntityConfigs } from "@/interface-adapters/data-import/entity-configs";
+import { usePermissions } from "@/hooks/use-permissions";
+import { useFeatureFlagsContext } from "@/contexts/feature-flags-context";
 import type {
   EntityConfig,
   LookupMap,
@@ -43,8 +45,18 @@ interface Props {
 export function Step1EntitySelector({ onEntitySelected }: Props) {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
+  const { hasPermission } = usePermissions();
+  const { isFeatureEnabled } = useFeatureFlagsContext();
 
-  const entities = useMemo(() => getAllEntityConfigs(), []);
+  const entities = useMemo(
+    () =>
+      getAllEntityConfigs().filter(
+        (entity) =>
+          (!entity.featureFlag || isFeatureEnabled(entity.featureFlag)) &&
+          hasPermission(entity.permission),
+      ),
+    [hasPermission, isFeatureEnabled],
+  );
 
   /**
    * Filter entities by search and category
@@ -77,9 +89,8 @@ export function Step1EntitySelector({ onEntitySelected }: Props) {
   const handleSelect = async (entity: EntityConfig) => {
     try {
       // Fetch lookup maps from server
-      const { getLookupMapsAction } = await import(
-        "@/interface-adapters/controllers/data-import-lookup.controller"
-      );
+      const { getLookupMapsAction } =
+        await import("@/interface-adapters/controllers/data-import-lookup.controller");
 
       // Build lookup fields array from entity config
       const lookupFields = entity.fields
@@ -95,7 +106,10 @@ export function Step1EntitySelector({ onEntitySelected }: Props) {
 
       // Fetch lookup maps if there are any lookup fields
       if (lookupFields.length > 0) {
-        const result = await getLookupMapsAction(lookupFields);
+        const result = await getLookupMapsAction(
+          lookupFields,
+          entity.permission,
+        );
         if (result.success && result.data) {
           lookupMaps = result.data;
         } else {

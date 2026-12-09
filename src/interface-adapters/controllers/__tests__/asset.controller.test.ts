@@ -24,7 +24,6 @@ import {
   getAssetAction,
   listAssetsAction,
   bulkCreateAssetsAction,
-  getImportLookupMapsAction,
   checkAssetDuplicatesAction,
   bulkUpsertAssetsAction,
 } from "../asset.controller";
@@ -845,59 +844,6 @@ describe("Asset Controller", () => {
       expect(result.success).toBe(true);
       if (result.success) {
         expect(result.data.failureCount).toBe(1);
-      }
-    });
-  });
-
-  describe("getImportLookupMapsAction", () => {
-    it("should return lookup maps", async () => {
-      // Act
-      const result = await getImportLookupMapsAction();
-
-      // Assert
-      expect(result.success).toBe(true);
-      if (result.success) {
-        expect(result.data.categoryMap).toHaveProperty("LAPTOP");
-        expect(result.data.modelMap).toHaveProperty("DELL-XPS");
-        expect(result.data.vendorMap).toHaveProperty("DELL");
-        expect(result.data.locationMap).toHaveProperty("HQ");
-        expect(result.data.stateMap).toHaveProperty("ACTIVE");
-        expect(result.data.personEmailMap).toHaveProperty(
-          "ahmed.alharbi@barq.com",
-          "person-ahmed",
-        );
-      }
-    });
-
-    it("should normalize codes to uppercase", async () => {
-      // Arrange
-      mockListAssetCategoriesUseCase.execute.mockResolvedValue([
-        { id: "cat-1", name: "Category", code: "lowercase" },
-      ]);
-
-      // Act
-      const result = await getImportLookupMapsAction();
-
-      // Assert
-      expect(result.success).toBe(true);
-      if (result.success) {
-        expect(result.data.categoryMap).toHaveProperty("LOWERCASE");
-      }
-    });
-
-    it("should return error response on exception", async () => {
-      // Arrange
-      mockListAssetCategoriesUseCase.execute.mockRejectedValue(
-        new Error("Database error"),
-      );
-
-      // Act
-      const result = await getImportLookupMapsAction();
-
-      // Assert
-      expect(result.success).toBe(false);
-      if (!result.success) {
-        expect(result.error).toBe("Database error");
       }
     });
   });

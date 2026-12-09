@@ -142,6 +142,10 @@ export const PROTECTED_ROUTES: Record<string, RouteProtection> = {
     requiredPermissions: [PERMISSIONS.ASSETS_VIEW],
     description: "Printable asset handover form for wet-signature",
   },
+  "/assets/import": {
+    requiredPermissions: [PERMISSIONS.ASSETS_CREATE],
+    description: "Import assets from Excel or CSV",
+  },
   "/asset-assignments": {
     requiredPermissions: [PERMISSIONS.ASSET_ASSIGNMENTS_VIEW],
     description: "Asset assignment tracking",
@@ -319,8 +323,11 @@ export const PROTECTED_ROUTES: Record<string, RouteProtection> = {
     description: "OCI Cloud Infrastructure resource sync",
   },
   "/data-import": {
-    requiredPermissions: [PERMISSIONS.ASSETS_CREATE],
-    description: "Import assets from Excel or CSV",
+    requiredPermissions: [
+      PERMISSIONS.DATA_IMPORT_MANAGE,
+      PERMISSIONS.ASSETS_CREATE,
+    ],
+    description: "Import data from CSV or Excel files into any entity",
   },
   "/analytics": {
     requiredPermissions: [PERMISSIONS.ASSETS_VIEW],

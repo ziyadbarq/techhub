@@ -17,22 +17,25 @@
 import type { ActionResponse } from "./types";
 import { handleControllerError } from "./error-handler";
 import { requirePermission } from "@/lib/permissions/server";
-import { PERMISSIONS } from "@/core/domain/value-objects/permission-key";
+import type { PermissionKey } from "@/core/domain/value-objects/permission-key";
 import type { FeatureFlagKey } from "@/lib/features/feature-flag-keys";
 import { isFeatureEnabled } from "@/lib/features/server";
 
 /**
- * Ensure the controlling feature flag is enabled before import
+ * Ensure the controlling feature flag is enabled before import.
+ * The caller passes the entity's own import permission so each entity is
+ * checked against the permission that governs it.
  */
 export async function ensureFeatureEnabledForImportAction(
-  featureFlag?: FeatureFlagKey,
+  featureFlag: FeatureFlagKey | undefined,
+  permission: PermissionKey,
 ): Promise<ActionResponse<{ enabled: boolean }>> {
   try {
     if (!featureFlag) {
       return { success: true, data: { enabled: true } };
     }
 
-    await requirePermission(PERMISSIONS.DATA_IMPORT_MANAGE);
+    await requirePermission(permission);
 
     const enabled = await isFeatureEnabled(featureFlag);
     if (!enabled) {

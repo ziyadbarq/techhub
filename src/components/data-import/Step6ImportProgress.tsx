@@ -114,6 +114,7 @@ export function Step6ImportProgress({
         // Check if the feature is enabled before importing
         const featureGuardResult = await ensureFeatureEnabledForImportAction(
           entity.featureFlag,
+          entity.permission,
         );
         if (!featureGuardResult.success) {
           throw new Error(

@@ -45,9 +45,12 @@ export const mainNavGroup: NavGroup = {
       title: "Data Import",
       href: "/data-import",
       icon: Database,
-      description: "Import assets from Excel or CSV",
-      permission: PERMISSIONS.ASSETS_CREATE,
-      featureFlag: "ASSETS",
+      description: "Import data from CSV or Excel files into any entity",
+      anyPermissions: [
+        PERMISSIONS.DATA_IMPORT_MANAGE,
+        PERMISSIONS.ASSETS_CREATE,
+      ],
+      featureFlag: "DATA_IMPORT",
     },
     {
       title: "Reports",

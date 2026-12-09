@@ -12,7 +12,10 @@ import { DI_TOKENS } from "@/di/types";
 import type { ActionResponse } from "./types";
 import { handleControllerError } from "./error-handler";
 import { requirePermission } from "@/lib/permissions/server";
-import { PERMISSIONS } from "@/core/domain/value-objects/permission-key";
+import {
+  PERMISSIONS,
+  type PermissionKey,
+} from "@/core/domain/value-objects/permission-key";
 import type { LookupMap } from "@/lib/data-import/entity-config.types";
 
 // Import use cases for all lookup entities
@@ -182,10 +185,10 @@ export async function getLookupMapsAction(
     lookupField: string;
     lookupDisplayField: string;
   }>,
+  permission: PermissionKey = PERMISSIONS.DATA_IMPORT_MANAGE,
 ): Promise<ActionResponse<Map<string, LookupMap>>> {
   try {
-    // Check permission - using DATA_IMPORT_MANAGE for now
-    await requirePermission(PERMISSIONS.DATA_IMPORT_MANAGE);
+    await requirePermission(permission);
 
     const lookupMaps = new Map<string, LookupMap>();
 

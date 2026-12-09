@@ -27,6 +27,8 @@ export interface NavItem {
   visible?: boolean;
   /** Required permission to view this item */
   permission?: PermissionKey;
+  /** Alternative permissions to view this item (OR logic - user needs ANY) */
+  anyPermissions?: PermissionKey[];
   /** Required feature flag to view this item */
   featureFlag?: string;
   /** Child navigation items (for nested navigation) */

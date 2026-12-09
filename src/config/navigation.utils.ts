@@ -28,6 +28,15 @@ export function checkItemPermission(
     return false;
   }
 
+  // Check alternative permissions (OR logic - user needs ANY)
+  if (
+    item.anyPermissions &&
+    item.anyPermissions.length > 0 &&
+    !item.anyPermissions.some((p) => userPermissions.includes(p))
+  ) {
+    return false;
+  }
+
   // Check feature flag (if specified and enabledFeatures provided)
   if (item.featureFlag && enabledFeatures) {
     if (!enabledFeatures.has(item.featureFlag)) {
