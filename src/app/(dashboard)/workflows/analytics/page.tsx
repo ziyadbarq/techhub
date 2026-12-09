@@ -1,221 +1,476 @@
 import {
-  CheckCircle2,
+  AlertTriangle,
+  BarChart3,
+  Building2,
+  Clock,
+  FileSpreadsheet,
+  Flame,
   Inbox,
-  PauseCircle,
+  ListChecks,
+  ShieldAlert,
   TrendingUp,
-  XCircle,
+  Users,
   type LucideIcon,
 } from "lucide-react";
-import { AnimatedCount, Card } from "@/components/design";
-import { prisma } from "@/infrastructure/database/prisma/client";
+import Link from "next/link";
+
+import { AnimatedCount, Card, PillTab, PillTabs } from "@/components/design";
+import { PERMISSIONS } from "@/core/domain/value-objects/permission-key";
+import {
+  getWorkflowAnalyticsData,
+  getWorkflowSubmissionsForExport,
+  type AnalyticsRange,
+} from "@/interface-adapters/queries/workflow-analytics.query";
 import { FEATURE_FLAGS } from "@/lib/features/feature-flag-keys";
 import { requireFeature } from "@/lib/features/server";
-import { PERMISSIONS } from "@/core/domain/value-objects/permission-key";
 import { requirePermission } from "@/lib/permissions/server";
+import {
+  formatBusinessDaysCompact,
+  formatSmartBusinessDays,
+  type SlaBucket,
+} from "@/lib/workflows/analytics";
 
-import { AnalyticsCharts } from "./analytics-charts";
+import { AnalyticsFilterBar } from "./_components/analytics-filter-bar";
+import { ApproversTab } from "./_components/approvers-tab";
+import { BottlenecksTab } from "./_components/bottlenecks-tab";
+import { DepartmentsTab } from "./_components/departments-tab";
+import { OverviewChartsGrid } from "./_components/overview-charts";
+import { PendingQueueTab } from "./_components/pending-queue-tab";
+import { SubmissionsExportTab } from "./_components/submissions-export-tab";
 
 export const dynamic = "force-dynamic";
 
-const DAYS_BACK = 30;
+type AnalyticsTab =
+  | "overview"
+  | "bottlenecks"
+  | "pending"
+  | "approvers"
+  | "departments"
+  | "submissions";
 
-export default async function AnalyticsPage() {
+const VALID_TABS = new Set<AnalyticsTab>([
+  "overview",
+  "bottlenecks",
+  "pending",
+  "approvers",
+  "departments",
+  "submissions",
+]);
+
+function resolveTab(raw: string | undefined): AnalyticsTab {
+  if (raw && VALID_TABS.has(raw as AnalyticsTab)) {
+    return raw as AnalyticsTab;
+  }
+  return "overview";
+}
+
+function resolveRange(raw: string | undefined): AnalyticsRange {
+  if (raw === "30" || raw === "60" || raw === "90" || raw === "all") {
+    return raw;
+  }
+  return "30";
+}
+
+function resolveBucket(raw: string | undefined): SlaBucket | "all" {
+  if (raw === "1-3" || raw === "4-7" || raw === "7+") return raw;
+  return "all";
+}
+
+interface AnalyticsPageProps {
+  searchParams: Promise<{
+    tab?: string;
+    range?: string;
+    formId?: string;
+    step?: string;
+    bucket?: string;
+    userId?: string;
+    orgUnitId?: string;
+    status?: string;
+    outcome?: string;
+    q?: string;
+  }>;
+}
+
+export default async function AnalyticsPage({
+  searchParams,
+}: AnalyticsPageProps) {
   await requireFeature(FEATURE_FLAGS.WORKFLOW_ENGINE);
   await requirePermission(PERMISSIONS.WORKFLOWS_ANALYTICS_VIEW);
 
-  const since = new Date(Date.now() - DAYS_BACK * 86_400_000);
+  const sp = await searchParams;
+  const activeTab = resolveTab(sp.tab);
+  const range = resolveRange(sp.range);
+  const formId = sp.formId && sp.formId !== "all" ? sp.formId : null;
+  const stepFilter = sp.step?.trim() || "all";
+  const bucketFilter = resolveBucket(sp.bucket);
+  const statusFilter = sp.status?.trim() || "all";
+  const outcomeFilter = sp.outcome?.trim() || "all";
+  const searchQuery = sp.q?.trim() || "";
 
-  const [byStatus, byOutcome, byForm, recent, recentClosed] = await Promise.all(
-    [
-      prisma.request.groupBy({
-        by: ["status"],
-        _count: { _all: true },
-      }),
-      prisma.request.groupBy({
-        by: ["outcome"],
-        where: {
-          outcome: { not: null },
-        },
-        _count: { _all: true },
-      }),
-      prisma.request.groupBy({
-        by: ["formId"],
-        where: { createdAt: { gte: since } },
-        _count: { _all: true },
-      }),
-      prisma.request.findMany({
-        where: { createdAt: { gte: since } },
-        select: { id: true, createdAt: true, status: true },
-        orderBy: { createdAt: "asc" },
-      }),
-      prisma.request.findMany({
-        where: {
-          closedAt: { not: null, gte: since },
-        },
-        select: { submittedAt: true, closedAt: true, outcome: true },
-      }),
-    ],
-  );
+  const [analytics, submissionsData] = await Promise.all([
+    getWorkflowAnalyticsData({ range, formId: formId ?? undefined }),
+    activeTab === "submissions"
+      ? getWorkflowSubmissionsForExport({
+          range,
+          formId: formId ?? undefined,
+          status: statusFilter !== "all" ? statusFilter : undefined,
+          outcome: outcomeFilter !== "all" ? outcomeFilter : undefined,
+          bucket: bucketFilter,
+          q: searchQuery || undefined,
+          limit: 150,
+        })
+      : Promise.resolve(null),
+  ]);
 
-  const formNames = await prisma.form.findMany({
-    where: { id: { in: byForm.map((g) => g.formId) } },
-    select: { id: true, name: true },
-  });
-  const nameById = new Map(formNames.map((f) => [f.id, f.name]));
+  const tabHref = (tab: AnalyticsTab) => {
+    const params = new URLSearchParams({ tab, range });
+    if (formId) params.set("formId", formId);
+    return `/workflows/analytics?${params.toString()}`;
+  };
 
-  const statusData = byStatus
-    .map((g) => ({ name: g.status, value: g._count._all }))
-    .sort((a, b) => b.value - a.value);
-
-  const outcomeData = byOutcome
-    .map((g) => ({ name: String(g.outcome), value: g._count._all }))
-    .sort((a, b) => b.value - a.value);
-
-  const formData = byForm
-    .map((g) => ({
-      name: nameById.get(g.formId) ?? g.formId.slice(0, 8),
-      value: g._count._all,
-    }))
-    .sort((a, b) => b.value - a.value)
-    .slice(0, 8);
-
-  // Per-day buckets — separate "submitted" from "closed" so the trend
-  // chart can show two series.
-  const dayKeys: string[] = [];
-  for (let i = DAYS_BACK - 1; i >= 0; i--) {
-    const d = new Date(Date.now() - i * 86_400_000);
-    dayKeys.push(d.toISOString().slice(0, 10));
-  }
-  const submittedByDay: Record<string, number> = Object.fromEntries(
-    dayKeys.map((k) => [k, 0]),
-  );
-  const closedByDay: Record<string, number> = Object.fromEntries(
-    dayKeys.map((k) => [k, 0]),
-  );
-  for (const r of recent) {
-    const key = r.createdAt.toISOString().slice(0, 10);
-    if (key in submittedByDay) submittedByDay[key]!++;
-  }
-  for (const r of recentClosed) {
-    const at = r.closedAt;
-    if (!at) continue;
-    const key = at.toISOString().slice(0, 10);
-    if (key in closedByDay) closedByDay[key]!++;
-  }
-
-  const trendData = dayKeys.map((day) => ({
-    day: day.slice(5),
-    submitted: submittedByDay[day] ?? 0,
-    closed: closedByDay[day] ?? 0,
-  }));
-
-  const totalRequests = byStatus.reduce((sum, g) => sum + g._count._all, 0);
-  const closed = byStatus.find((g) => g.status === "CLOSED")?._count._all ?? 0;
-  const cancelled =
-    byStatus.find((g) => g.status === "CANCELLED")?._count._all ?? 0;
-  const open = totalRequests - closed - cancelled;
-  const onHold = byStatus.find((g) => g.status === "ON_HOLD")?._count._all ?? 0;
-
-  const cycleSamples: number[] = [];
-  let successful = 0;
-  for (const r of recentClosed) {
-    if (r.outcome === "SUCCESSFUL") successful++;
-    if (r.submittedAt && r.closedAt) {
-      cycleSamples.push(r.closedAt.getTime() - r.submittedAt.getTime());
-    }
-  }
-  const avgCycleMs =
-    cycleSamples.length > 0
-      ? cycleSamples.reduce((a, b) => a + b, 0) / cycleSamples.length
-      : 0;
-  const avgCycleHours = avgCycleMs / 3_600_000;
-  const successRate =
-    recentClosed.length > 0
-      ? Math.round((successful / recentClosed.length) * 100)
-      : 0;
+  const { summary } = analytics;
 
   return (
     <div className="space-y-6">
-      <header className="space-y-1">
-        <h1 className="text-h2">Workflow analytics</h1>
-        <p className="text-subtitle text-slate">
-          Last {DAYS_BACK} days · <AnimatedCount value={totalRequests} /> total
-          requests in this organization.
-        </p>
-      </header>
-
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-5">
-        <Stat label="Open" value={open} tone="yellow" icon={Inbox} />
-        <Stat label="On hold" value={onHold} tone="blush" icon={PauseCircle} />
-        <Stat label="Closed" value={closed} tone="mint" icon={CheckCircle2} />
-        <Stat label="Cancelled" value={cancelled} tone="sand" icon={XCircle} />
-        <Stat
-          label="Success rate"
-          value={successRate}
-          suffix="%"
-          tone="lavender"
-          icon={TrendingUp}
+      {/* Page header + global filters */}
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <header className="space-y-1">
+          <h1 className="text-h2">Workflow analytics</h1>
+          <p className="text-subtitle text-slate">
+            {range === "all" ? "All time" : `Last ${range} days`} ·{" "}
+            <AnimatedCount value={summary.totalRequests} /> total requests ·{" "}
+            <AnimatedCount value={summary.totalPendingSteps} /> active pending
+            steps (Riyadh business days)
+          </p>
+        </header>
+        <AnalyticsFilterBar
+          activeTab={activeTab}
+          range={range}
+          selectedFormId={formId}
+          forms={analytics.forms}
         />
       </div>
 
-      {recentClosed.length > 0 ? (
-        <Card className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          <div>
-            <span className="text-micro-uppercase text-stone">
-              Avg cycle time (last {DAYS_BACK} days)
+      {/* Unified 6-tab navigation */}
+      <div className="overflow-x-auto pb-1">
+        <PillTabs>
+          <PillTab href={tabHref("overview")} active={activeTab === "overview"}>
+            <span className="inline-flex items-center gap-1.5">
+              <BarChart3 className="h-3.5 w-3.5" />
+              Overview
             </span>
-            <p className="text-h3 text-ink mt-2">
-              {avgCycleHours < 1 ? (
-                <>
-                  <AnimatedCount value={Math.round(avgCycleMs / 60_000)} />{" "}
-                  <span className="text-body-md text-stone">min</span>
-                </>
-              ) : avgCycleHours < 24 ? (
-                <>
-                  <AnimatedCount value={Math.round(avgCycleHours * 10) / 10} />{" "}
-                  <span className="text-body-md text-stone">hours</span>
-                </>
-              ) : (
-                <>
-                  <AnimatedCount
-                    value={Math.round((avgCycleHours / 24) * 10) / 10}
-                  />{" "}
-                  <span className="text-body-md text-stone">days</span>
-                </>
+          </PillTab>
+          <PillTab
+            href={tabHref("bottlenecks")}
+            active={activeTab === "bottlenecks"}
+          >
+            <span className="inline-flex items-center gap-1.5">
+              <Flame className="h-3.5 w-3.5" />
+              Bottlenecks
+            </span>
+          </PillTab>
+          <PillTab href={tabHref("pending")} active={activeTab === "pending"}>
+            <span className="inline-flex items-center gap-1.5">
+              <ListChecks className="h-3.5 w-3.5" />
+              Pending Queue ({summary.totalPendingSteps})
+            </span>
+          </PillTab>
+          <PillTab
+            href={tabHref("approvers")}
+            active={activeTab === "approvers"}
+          >
+            <span className="inline-flex items-center gap-1.5">
+              <Users className="h-3.5 w-3.5" />
+              By Approver
+            </span>
+          </PillTab>
+          <PillTab
+            href={tabHref("departments")}
+            active={activeTab === "departments"}
+          >
+            <span className="inline-flex items-center gap-1.5">
+              <Building2 className="h-3.5 w-3.5" />
+              By Department
+            </span>
+          </PillTab>
+          <PillTab
+            href={tabHref("submissions")}
+            active={activeTab === "submissions"}
+          >
+            <span className="inline-flex items-center gap-1.5">
+              <FileSpreadsheet className="h-3.5 w-3.5" />
+              Submissions & Export
+            </span>
+          </PillTab>
+        </PillTabs>
+      </div>
+
+      {/* Tab 1: Overview */}
+      {activeTab === "overview" ? (
+        <div className="space-y-6">
+          {/* Executive Operational Signals */}
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+            {analytics.signals.map((signal) => (
+              <div
+                key={signal}
+                className="bg-card rounded-xl border px-4 py-3 text-sm shadow-sm"
+              >
+                {signal}
+              </div>
+            ))}
+          </div>
+
+          {/* KPI Strip */}
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-6">
+            <Stat
+              label="Active pending"
+              value={summary.totalPendingSteps}
+              tone="yellow"
+              icon={Inbox}
+            />
+            <Stat
+              label="Critical (7+ bus. d)"
+              value={summary.criticalPendingSteps}
+              helper={`${summary.criticalSharePercent}% of backlog`}
+              tone="blush"
+              icon={AlertTriangle}
+            />
+            <TextStat
+              label="Avg pending age"
+              value={formatSmartBusinessDays(summary.avgPendingBusinessDays)}
+              helper="Riyadh bus. days"
+              tone="sand"
+              icon={Clock}
+            />
+            <TextStat
+              label="Longest pending"
+              value={formatSmartBusinessDays(
+                summary.longestPendingBusinessDays,
               )}
-            </p>
-            <p className="text-caption text-stone">
-              Across {recentClosed.length} closed/cancelled request
-              {recentClosed.length === 1 ? "" : "s"}.
-            </p>
+              helper="Oldest open step"
+              tone="blush"
+              icon={Flame}
+            />
+            <Stat
+              label="Success rate"
+              value={summary.successRatePercent}
+              suffix="%"
+              helper={`${summary.closedInRangeCount} closed`}
+              tone="mint"
+              icon={TrendingUp}
+            />
+            <Stat
+              label="SLA breaches"
+              value={summary.slaBreachesInRange}
+              helper={range === "all" ? "All time" : `Last ${range}d`}
+              tone="lavender"
+              icon={ShieldAlert}
+            />
           </div>
-          <div>
-            <span className="text-micro-uppercase text-stone">
-              Closed vs cancelled
-            </span>
-            <p className="text-h3 text-ink mt-2">
-              <AnimatedCount value={closed} />{" "}
-              <span className="text-body-md text-stone">closed</span>{" "}
-              <span className="text-stone mx-1">·</span>
-              <AnimatedCount value={cancelled} />{" "}
-              <span className="text-body-md text-stone">cancelled</span>
-            </p>
-            <p className="text-caption text-stone">All-time totals.</p>
-          </div>
-        </Card>
+
+          {/* Cycle time & request totals bar */}
+          <Card className="grid grid-cols-1 gap-4 md:grid-cols-3">
+            <div>
+              <span className="text-micro-uppercase text-stone">
+                Avg cycle time (
+                {range === "all" ? "all time" : `last ${range}d`})
+              </span>
+              <p className="text-h3 text-ink mt-1.5">
+                {summary.closedInRangeCount === 0 ? (
+                  "—"
+                ) : summary.avgCycleHours < 1 ? (
+                  <>
+                    <AnimatedCount
+                      value={Math.round(summary.avgCycleHours * 60)}
+                    />{" "}
+                    <span className="text-body-md text-stone">min</span>
+                  </>
+                ) : summary.avgCycleHours < 24 ? (
+                  <>
+                    <AnimatedCount
+                      value={Math.round(summary.avgCycleHours * 10) / 10}
+                    />{" "}
+                    <span className="text-body-md text-stone">hours</span>
+                  </>
+                ) : (
+                  <>
+                    <AnimatedCount
+                      value={Math.round((summary.avgCycleHours / 24) * 10) / 10}
+                    />{" "}
+                    <span className="text-body-md text-stone">days</span>
+                  </>
+                )}
+              </p>
+            </div>
+            <div>
+              <span className="text-micro-uppercase text-stone">
+                Open / On hold
+              </span>
+              <p className="text-h3 text-ink mt-1.5">
+                <AnimatedCount value={summary.openRequests} />{" "}
+                <span className="text-body-md text-stone">open</span>{" "}
+                <span className="text-stone mx-1">·</span>
+                <AnimatedCount value={summary.onHoldRequests} />{" "}
+                <span className="text-body-md text-stone">on hold</span>
+              </p>
+            </div>
+            <div>
+              <span className="text-micro-uppercase text-stone">
+                Closed / Cancelled
+              </span>
+              <p className="text-h3 text-ink mt-1.5">
+                <AnimatedCount value={summary.closedRequests} />{" "}
+                <span className="text-body-md text-stone">closed</span>{" "}
+                <span className="text-stone mx-1">·</span>
+                <AnimatedCount value={summary.cancelledRequests} />{" "}
+                <span className="text-body-md text-stone">cancelled</span>
+              </p>
+            </div>
+          </Card>
+
+          <OverviewChartsGrid
+            trendData={analytics.trendData}
+            bucketDistribution={analytics.bucketDistribution}
+            totalPending={summary.totalPendingSteps}
+            statusData={analytics.statusData}
+            outcomeData={analytics.outcomeData}
+            topFormsData={analytics.topFormsData}
+          />
+
+          {/* Per-Form SLA Exposure */}
+          {analytics.formSlaExposure.length > 0 ? (
+            <Card className="space-y-3">
+              <div>
+                <h3 className="text-body-md-medium text-ink">
+                  SLA exposure & primary bottleneck by form
+                </h3>
+                <p className="text-caption text-stone">
+                  Pending aging distribution and slowest active step per form
+                </p>
+              </div>
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+                {analytics.formSlaExposure.map((f) => (
+                  <Link
+                    key={f.formId}
+                    href={`/workflows/analytics?tab=pending&range=${encodeURIComponent(range)}&formId=${encodeURIComponent(f.formId)}`}
+                    className="hover:bg-muted/40 block rounded-xl border p-3.5 transition-colors"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="truncate text-sm font-semibold">
+                        {f.formName}
+                      </span>
+                      <span className="text-muted-foreground text-xs tabular-nums">
+                        {f.pendingCount} pending
+                      </span>
+                    </div>
+                    <div className="mt-2.5 grid grid-cols-3 gap-1.5 text-center text-xs">
+                      <div className="bg-muted/50 rounded px-2 py-1">
+                        <div className="text-muted-foreground text-[10px]">
+                          1-3d
+                        </div>
+                        <div className="font-semibold tabular-nums">
+                          {f.buckets["1-3"]}
+                        </div>
+                      </div>
+                      <div className="bg-muted/50 rounded px-2 py-1">
+                        <div className="text-muted-foreground text-[10px]">
+                          4-7d
+                        </div>
+                        <div className="font-semibold tabular-nums">
+                          {f.buckets["4-7"]}
+                        </div>
+                      </div>
+                      <div className="bg-muted/50 rounded px-2 py-1">
+                        <div className="text-muted-foreground text-[10px]">
+                          7+d
+                        </div>
+                        <div className="font-semibold text-rose-600 tabular-nums dark:text-rose-400">
+                          {f.buckets["7+"]}
+                        </div>
+                      </div>
+                    </div>
+                    {f.topBottleneckStep ? (
+                      <div className="text-muted-foreground mt-2.5 truncate text-xs">
+                        Top hotspot:{" "}
+                        <strong className="text-foreground">
+                          {f.topBottleneckStep.stepName}
+                        </strong>{" "}
+                        (
+                        {formatBusinessDaysCompact(
+                          f.topBottleneckStep.avgBusinessDays,
+                        )}{" "}
+                        avg)
+                      </div>
+                    ) : null}
+                  </Link>
+                ))}
+              </div>
+            </Card>
+          ) : null}
+        </div>
       ) : null}
 
-      <AnalyticsCharts
-        statusData={statusData}
-        outcomeData={outcomeData}
-        formData={formData}
-        trendData={trendData}
-      />
+      {/* Tab 2: Bottlenecks & Steps */}
+      {activeTab === "bottlenecks" ? (
+        <BottlenecksTab
+          bottlenecks={analytics.stepBottlenecks}
+          range={range}
+          formId={formId}
+        />
+      ) : null}
+
+      {/* Tab 3: Pending Queue */}
+      {activeTab === "pending" ? (
+        <PendingQueueTab
+          activeSteps={analytics.activeSteps}
+          forms={analytics.forms}
+          stepOptions={analytics.stepOptions}
+          range={range}
+          initialFormId={formId}
+          initialStep={stepFilter}
+          initialBucket={bucketFilter}
+        />
+      ) : null}
+
+      {/* Tab 4: By Approver */}
+      {activeTab === "approvers" ? (
+        <ApproversTab
+          approvers={analytics.approvers}
+          range={range}
+          formId={formId}
+          initialUserId={sp.userId ?? null}
+        />
+      ) : null}
+
+      {/* Tab 5: By Department */}
+      {activeTab === "departments" ? (
+        <DepartmentsTab
+          departments={analytics.departments}
+          range={range}
+          formId={formId}
+          initialOrgUnitId={sp.orgUnitId ?? null}
+        />
+      ) : null}
+
+      {/* Tab 6: Submissions & Export */}
+      {activeTab === "submissions" && submissionsData ? (
+        <SubmissionsExportTab
+          rows={submissionsData.rows}
+          dynamicColumns={submissionsData.dynamicColumns}
+          totalMatched={submissionsData.totalMatched}
+          forms={analytics.forms}
+          range={range}
+          selectedFormId={formId}
+          selectedStatus={statusFilter}
+          selectedOutcome={outcomeFilter}
+          selectedBucket={bucketFilter}
+          initialQuery={searchQuery}
+        />
+      ) : null}
     </div>
   );
 }
 
-// Same shape as TechHub's quick status cards: neutral card, coloured icon.
 const STAT_TONES: Record<string, string> = {
   yellow:
     "bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-200",
@@ -231,12 +486,14 @@ function Stat({
   label,
   value,
   suffix,
+  helper,
   tone = "white",
   icon: Icon,
 }: {
   label: string;
   value: number;
   suffix?: string;
+  helper?: string;
   tone?: keyof typeof STAT_TONES;
   icon: LucideIcon;
 }) {
@@ -247,8 +504,8 @@ function Stat({
       >
         <Icon className="h-4 w-4" />
       </div>
-      <div className="space-y-1">
-        <p className="text-muted-foreground text-xs">{label}</p>
+      <div className="min-w-0 space-y-0.5">
+        <p className="text-muted-foreground truncate text-xs">{label}</p>
         <p className="text-2xl leading-none font-bold">
           <AnimatedCount value={value} />
           {suffix ? (
@@ -257,6 +514,40 @@ function Stat({
             </span>
           ) : null}
         </p>
+        {helper ? (
+          <p className="text-muted-foreground truncate text-[11px]">{helper}</p>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+function TextStat({
+  label,
+  value,
+  helper,
+  tone = "white",
+  icon: Icon,
+}: {
+  label: string;
+  value: string;
+  helper?: string;
+  tone?: keyof typeof STAT_TONES;
+  icon: LucideIcon;
+}) {
+  return (
+    <div className="bg-card flex items-start gap-3 rounded-xl border p-4 shadow-sm">
+      <div
+        className={`rounded-full p-2 ${STAT_TONES[tone] ?? STAT_TONES.white}`}
+      >
+        <Icon className="h-4 w-4" />
+      </div>
+      <div className="min-w-0 space-y-0.5">
+        <p className="text-muted-foreground truncate text-xs">{label}</p>
+        <p className="truncate text-lg leading-tight font-bold">{value}</p>
+        {helper ? (
+          <p className="text-muted-foreground truncate text-[11px]">{helper}</p>
+        ) : null}
       </div>
     </div>
   );

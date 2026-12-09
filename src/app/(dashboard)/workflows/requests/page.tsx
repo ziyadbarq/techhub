@@ -1,4 +1,4 @@
-import { ChevronRight, Search } from "lucide-react";
+import { ChevronRight, Download, Search } from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import type React from "react";
@@ -257,6 +257,18 @@ export default async function RequestsListPage({
   };
   const firstShown = listTotal === 0 ? 0 : (page - 1) * PAGE_SIZE + 1;
   const lastShown = Math.min(page * PAGE_SIZE, listTotal);
+  const exportHref = (format: "xlsx" | "csv") => {
+    const params = new URLSearchParams({
+      type: "submissions",
+      format,
+      range: "all",
+      scope,
+    });
+    if (filter !== "all") params.set("quickFilter", filter);
+    if (formIdFilter) params.set("formId", formIdFilter);
+    if (query) params.set("q", query);
+    return `/api/workflow/analytics/export?${params.toString()}`;
+  };
 
   return (
     <div className="space-y-6">
@@ -267,36 +279,54 @@ export default async function RequestsListPage({
             {SCOPE_COPY[scope].subtitle}
           </p>
         </div>
-        <PillTabs>
-          {canViewAll && (
-            <PillTab
-              href="/workflows/requests?scope=all"
-              active={scope === "all"}
-            >
-              All
-            </PillTab>
-          )}
-          <PillTab
-            href="/workflows/requests?scope=mine"
-            active={scope === "mine"}
+        <div className="flex flex-wrap items-center gap-2">
+          <a
+            href={exportHref("xlsx")}
+            download
+            className="bg-card text-foreground hover:bg-muted inline-flex h-8 items-center gap-1.5 rounded-md border px-3 text-xs font-medium transition-colors"
           >
-            Mine
-          </PillTab>
-          <PillTab
-            href="/workflows/requests?scope=assigned"
-            active={scope === "assigned"}
+            <Download className="h-3.5 w-3.5" />
+            Export XLSX
+          </a>
+          <a
+            href={exportHref("csv")}
+            download
+            className="bg-card text-foreground hover:bg-muted inline-flex h-8 items-center gap-1.5 rounded-md border px-3 text-xs font-medium transition-colors"
           >
-            Assigned to me
-          </PillTab>
-          {hasForms || scope === "forms" ? (
+            <Download className="h-3.5 w-3.5" />
+            CSV
+          </a>
+          <PillTabs>
+            {canViewAll && (
+              <PillTab
+                href="/workflows/requests?scope=all"
+                active={scope === "all"}
+              >
+                All
+              </PillTab>
+            )}
             <PillTab
-              href="/workflows/requests?scope=forms"
-              active={scope === "forms"}
+              href="/workflows/requests?scope=mine"
+              active={scope === "mine"}
             >
-              My forms
+              Mine
             </PillTab>
-          ) : null}
-        </PillTabs>
+            <PillTab
+              href="/workflows/requests?scope=assigned"
+              active={scope === "assigned"}
+            >
+              Assigned to me
+            </PillTab>
+            {hasForms || scope === "forms" ? (
+              <PillTab
+                href="/workflows/requests?scope=forms"
+                active={scope === "forms"}
+              >
+                My forms
+              </PillTab>
+            ) : null}
+          </PillTabs>
+        </div>
       </div>
 
       <Card className="space-y-4">
