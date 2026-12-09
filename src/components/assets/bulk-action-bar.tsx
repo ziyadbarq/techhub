@@ -75,19 +75,22 @@ export function BulkActionBar({
       );
 
       if (result.success && result.data) {
-        const { deletedCount, skippedCount } = result.data;
+        const { deletedCount, skippedCount, skippedReasons } = result.data;
+        const firstBlocker = skippedReasons?.[0]?.blockers?.[0];
+        const reasonSuffix = firstBlocker ? ` (${firstBlocker})` : "";
+
         if (deletedCount > 0) {
           toast.success(`Deleted ${deletedCount} asset(s)`);
           if (skippedCount > 0) {
             toast.warning(
-              `${skippedCount} asset(s) were skipped (may have active assignments)`,
+              `${skippedCount} asset(s) were skipped due to active dependencies${reasonSuffix}`,
             );
           }
           onClearSelection();
           onSuccess();
         } else if (skippedCount > 0) {
           toast.error(
-            `Could not delete any assets. ${skippedCount} asset(s) have active assignments.`,
+            `Could not delete any assets. ${skippedCount} asset(s) were skipped${reasonSuffix}`,
           );
         }
       } else if (!result.success) {

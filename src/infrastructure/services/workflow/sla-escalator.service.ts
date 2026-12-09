@@ -73,6 +73,43 @@ export class SLAEscalatorService implements ISLAEscalator {
       },
     });
 
+    if (activeSteps.length === 0) {
+      return result;
+    }
+
+    // Batch-load all referenced workflow versions and fired escalation logs to avoid N+1 queries
+    const uniqueVersionIds = [
+      ...new Set(activeSteps.map((s) => s.workflowVersionId)),
+    ];
+    const activeStepIds = activeSteps.map((s) => s.id);
+
+    const [workflowVersions, allFiredLogs] = await Promise.all([
+      this.db.workflowVersion.findMany({
+        where: { id: { in: uniqueVersionIds } },
+        select: { id: true, graphJson: true },
+      }),
+      this.db.sLAEscalationLog.findMany({
+        where: { stepInstanceId: { in: activeStepIds } },
+        select: { stepInstanceId: true, ruleKey: true },
+      }),
+    ]);
+
+    const workflowVersionMap = new Map(
+      workflowVersions.map((wfv) => [
+        wfv.id,
+        wfv.graphJson as unknown as WorkflowGraph,
+      ]),
+    );
+    const firedKeysByStep = new Map<string, Set<string>>();
+    for (const log of allFiredLogs) {
+      let keys = firedKeysByStep.get(log.stepInstanceId);
+      if (!keys) {
+        keys = new Set<string>();
+        firedKeysByStep.set(log.stepInstanceId, keys);
+      }
+      keys.add(log.ruleKey);
+    }
+
     for (const step of activeSteps) {
       result.scanned++;
       if (step.request.status === "ON_HOLD") {
@@ -80,15 +117,11 @@ export class SLAEscalatorService implements ISLAEscalator {
         continue;
       }
 
-      const wfv = await this.db.workflowVersion.findUnique({
-        where: { id: step.workflowVersionId },
-        select: { graphJson: true },
-      });
-      if (!wfv) {
+      const graph = workflowVersionMap.get(step.workflowVersionId);
+      if (!graph) {
         result.skipped++;
         continue;
       }
-      const graph = wfv.graphJson as unknown as WorkflowGraph;
       const def: StepDefinition | undefined = graph.steps.find(
         (s) => s.key === step.stepKey,
       );
@@ -129,12 +162,7 @@ export class SLAEscalatorService implements ISLAEscalator {
       );
 
       const elapsedMinutes = status.totalElapsedMs / 60_000;
-
-      const fired = await this.db.sLAEscalationLog.findMany({
-        where: { stepInstanceId: step.id },
-        select: { ruleKey: true },
-      });
-      const firedKeys = new Set(fired.map((f) => f.ruleKey));
+      const firedKeys = firedKeysByStep.get(step.id) ?? new Set<string>();
 
       for (const rule of sla.escalations) {
         if (firedKeys.has(rule.key)) continue;

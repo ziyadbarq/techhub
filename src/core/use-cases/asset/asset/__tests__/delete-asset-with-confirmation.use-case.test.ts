@@ -25,6 +25,7 @@ const emptyDependencies: AssetDependencies = {
   reservations: 0,
   kitCheckoutItems: 0,
   configurationItems: 0,
+  serviceAssets: 0,
 };
 
 function makeAsset(): Asset {
@@ -200,6 +201,18 @@ describe("DeleteAssetWithConfirmationUseCase", () => {
 
       expect(result.canDelete).toBe(false);
       expect(result.blockers.join(" ")).toMatch(/Configuration Item/);
+    });
+
+    it("blocks deletion when the asset has linked services", async () => {
+      dependencyRepository.dependencies = {
+        ...emptyDependencies,
+        serviceAssets: 1,
+      };
+
+      const result = await useCase.execute({ id: "asset-1" });
+
+      expect(result.canDelete).toBe(false);
+      expect(result.blockers.join(" ")).toMatch(/linked service/);
     });
 
     it("warns about preserved stock movement history without blocking", async () => {

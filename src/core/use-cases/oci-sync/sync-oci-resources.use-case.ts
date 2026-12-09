@@ -100,6 +100,20 @@ export class SyncOciResourcesUseCase {
     const serviceKeys = options.serviceKeys ?? [...OCI_SERVICE_KEYS];
     const dryRun = options.dryRun ?? false;
 
+    // Clean up any orphaned IN_PROGRESS logs older than 30 minutes
+    if (
+      typeof this.syncLogRepository.markStaleInProgressAsFailed === "function"
+    ) {
+      await this.syncLogRepository
+        .markStaleInProgressAsFailed(30 * 60 * 1000)
+        .catch((staleErr: unknown) => {
+          this.logger.warn("Failed to expire stale OCI sync logs", {
+            error:
+              staleErr instanceof Error ? staleErr.message : String(staleErr),
+          });
+        });
+    }
+
     // 1. Create sync log (always persist, including dry runs for audit trail)
     const syncLogId = this.idGenerator.generateId();
     await this.syncLogRepository.create({
@@ -109,107 +123,208 @@ export class SyncOciResourcesUseCase {
       isDryRun: dryRun,
     });
 
-    // 2. Resolve CI class IDs (cache in map)
-    const ciClassMap = await this.resolveCIClassIds(serviceKeys);
-    const lifecycleStateMap = await this.resolveLifecycleStates();
+    try {
+      // 2. Resolve CI class IDs (cache in map)
+      const ciClassMap = await this.resolveCIClassIds(serviceKeys);
+      const lifecycleStateMap = await this.resolveLifecycleStates();
 
-    // 3. Resolve CONTAINS relationship type
-    const containsRelType =
-      await this.relationshipTypeRepository.findByCode("CONTAINS");
-    if (!containsRelType) {
-      this.logger.warn(
-        "CONTAINS relationship type not found — skipping relationship creation",
-      );
-    }
-
-    // 4. Fetch data from webhook
-    const webhookBatch =
-      await this.ociWebhookService.fetchAllServices(serviceKeys);
-    const allServiceData = webhookBatch.responses;
-    const syncSource = webhookBatch.source.attributeValue;
-
-    // Track statistics
-    const fetchFailures = webhookBatch.failures;
-    let resourcesProcessed = 0;
-    let resourcesCreated = 0;
-    let resourcesUpdated = 0;
-    let resourcesRetired = 0;
-    let resourcesUnchanged = 0;
-    let compartmentsCreated = 0;
-    let relationshipsCreated = 0;
-    let hasSuccessfulEmptyService = false;
-    const errors: OciSyncError[] = [];
-    const nonFatalIssues: OciSyncError[] = [];
-    let tenancyId: string | null = null;
-    const allRegions = new Set<string>();
-
-    if (!containsRelType) {
-      nonFatalIssues.push({
-        serviceKey: "cmdb",
-        resourceId: "CONTAINS",
-        resourceName: "CONTAINS relationship type",
-        error:
-          "The CMDB relationship type 'CONTAINS' is missing, so OCI resources were synced without compartment-to-resource relationships. Create or restore the CONTAINS relationship type to enable relationship creation.",
-      });
-    }
-
-    // Track compartment CIs to avoid re-creating
-    const compartmentCiCache = new Map<string, ResolvedCiState>();
-    const processedRelationshipKeys = new Set<string>();
-    const seenResourceKeys = new Set<string>();
-    const successfulServiceKeys = new Set<OciServiceKey>();
-
-    // 5. Process each service
-    for (const [serviceKey, webhookResponse] of allServiceData) {
-      successfulServiceKeys.add(serviceKey);
-      const tenancies = webhookResponse["object Object"];
-      if (!tenancies || tenancies.length === 0) {
-        hasSuccessfulEmptyService = true;
-        continue;
+      // 3. Resolve CONTAINS relationship type
+      const containsRelType =
+        await this.relationshipTypeRepository.findByCode("CONTAINS");
+      if (!containsRelType) {
+        this.logger.warn(
+          "CONTAINS relationship type not found — skipping relationship creation",
+        );
       }
 
-      const tenancy = tenancies[0];
-      tenancyId = tenancy.tenancyId;
-      tenancy.regions.forEach((r) => allRegions.add(r));
+      // 4. Fetch data from webhook
+      const webhookBatch =
+        await this.ociWebhookService.fetchAllServices(serviceKeys);
+      const allServiceData = webhookBatch.responses;
+      const syncSource = webhookBatch.source.attributeValue;
 
-      // Flatten: tenancy → services → compartments → regions → items
-      const serviceData = tenancy.services[serviceKey];
-      if (!serviceData) {
-        hasSuccessfulEmptyService = true;
-        continue;
+      // Track statistics
+      const fetchFailures = webhookBatch.failures;
+      let resourcesProcessed = 0;
+      let resourcesCreated = 0;
+      let resourcesUpdated = 0;
+      let resourcesRetired = 0;
+      let resourcesUnchanged = 0;
+      let compartmentsCreated = 0;
+      let relationshipsCreated = 0;
+      let hasSuccessfulEmptyService = false;
+      const errors: OciSyncError[] = [];
+      const nonFatalIssues: OciSyncError[] = [];
+      let tenancyId: string | null = null;
+      const allRegions = new Set<string>();
+
+      if (!containsRelType) {
+        nonFatalIssues.push({
+          serviceKey: "cmdb",
+          resourceId: "CONTAINS",
+          resourceName: "CONTAINS relationship type",
+          error:
+            "The CMDB relationship type 'CONTAINS' is missing, so OCI resources were synced without compartment-to-resource relationships. Create or restore the CONTAINS relationship type to enable relationship creation.",
+        });
       }
 
-      const resources = this.flattenResources(
-        serviceKey as OciServiceKey,
-        serviceData,
-        tenancy.tenancyId,
-        tenancy.generated_at,
-      );
-      if (resources.length === 0) {
-        hasSuccessfulEmptyService = true;
-        continue;
-      }
+      // Track compartment CIs to avoid re-creating
+      const compartmentCiCache = new Map<string, ResolvedCiState>();
+      const processedRelationshipKeys = new Set<string>();
+      const seenResourceKeys = new Set<string>();
+      const successfulServiceKeys = new Set<OciServiceKey>();
 
-      for (const resource of resources) {
-        resourcesProcessed++;
+      // 5. Process each service
+      for (const [serviceKey, webhookResponse] of allServiceData) {
+        successfulServiceKeys.add(serviceKey);
+        const tenancies = webhookResponse["object Object"];
+        if (!tenancies || tenancies.length === 0) {
+          hasSuccessfulEmptyService = true;
+          continue;
+        }
 
-        try {
-          // Ensure compartment CI exists
-          const compartmentResult = await this.ensureCompartmentCI(
-            resource.compartmentId,
-            resource.compartmentName,
-            ciClassMap.get("CLOUD_COMPARTMENT"),
-            dryRun,
-            compartmentCiCache,
-            syncSource,
-          );
-          if (compartmentResult?.isNew) {
-            compartmentsCreated++;
-          }
-          // Get CI class ID for this service type
-          const mapping = OCI_SERVICE_CLASS_MAP[resource.serviceKey];
-          const ciClassId = ciClassMap.get(mapping.ciClassCode);
-          if (!ciClassId) {
+        const tenancy = tenancies[0];
+        tenancyId = tenancy.tenancyId;
+        tenancy.regions.forEach((r) => allRegions.add(r));
+
+        // Flatten: tenancy → services → compartments → regions → items
+        const serviceData = tenancy.services[serviceKey];
+        if (!serviceData) {
+          hasSuccessfulEmptyService = true;
+          continue;
+        }
+
+        const resources = this.flattenResources(
+          serviceKey as OciServiceKey,
+          serviceData,
+          tenancy.tenancyId,
+          tenancy.generated_at,
+        );
+        if (resources.length === 0) {
+          hasSuccessfulEmptyService = true;
+          continue;
+        }
+
+        for (const resource of resources) {
+          resourcesProcessed++;
+
+          try {
+            // Ensure compartment CI exists
+            const compartmentResult = await this.ensureCompartmentCI(
+              resource.compartmentId,
+              resource.compartmentName,
+              ciClassMap.get("CLOUD_COMPARTMENT"),
+              dryRun,
+              compartmentCiCache,
+              syncSource,
+            );
+            if (compartmentResult?.isNew) {
+              compartmentsCreated++;
+            }
+            // Get CI class ID for this service type
+            const mapping = OCI_SERVICE_CLASS_MAP[resource.serviceKey];
+            const ciClassId = ciClassMap.get(mapping.ciClassCode);
+            if (!ciClassId) {
+              errors.push({
+                serviceKey: resource.serviceKey,
+                resourceId: extractResourceId(
+                  resource.serviceKey,
+                  resource.raw,
+                  resource.compartmentId,
+                ),
+                resourceName: extractResourceName(resource.raw),
+                error: `CI class ${mapping.ciClassCode} not found`,
+              });
+              continue;
+            }
+
+            // Build ciKey and attributes
+            const name = extractResourceName(resource.raw);
+            const ciKey = extractResourceId(
+              resource.serviceKey,
+              resource.raw,
+              resource.compartmentId,
+            );
+            if (!ciKey) {
+              errors.push({
+                serviceKey: resource.serviceKey,
+                resourceId: "unknown",
+                resourceName: name,
+                error: "Could not determine resource ID",
+              });
+              continue;
+            }
+
+            try {
+              ConfigurationItem.validateCiKey(ciKey);
+            } catch (error) {
+              errors.push({
+                serviceKey: resource.serviceKey,
+                resourceId: ciKey,
+                resourceName: name,
+                error:
+                  `Generated CI key is invalid for this OCI resource. ` +
+                  `${error instanceof Error ? error.message : String(error)}`,
+              });
+              continue;
+            }
+
+            const attributes = extractResourceAttributes(
+              resource.serviceKey,
+              resource.raw,
+              resource.region,
+              resource.compartmentName,
+              { syncSource },
+            );
+            const environment = inferEnvironment(resource.compartmentName);
+            const lifecycleStateId =
+              lifecycleStateMap.get(
+                mapOciLifecycleState(
+                  typeof resource.raw["lifecycle-state"] === "string"
+                    ? resource.raw["lifecycle-state"]
+                    : undefined,
+                ),
+              ) ?? null;
+            seenResourceKeys.add(ciKey);
+
+            // Upsert CI
+            const result = await this.upsertCI(
+              ciKey,
+              name,
+              ciClassId,
+              environment,
+              attributes,
+              lifecycleStateId,
+              dryRun,
+              [
+                "OCI_MISSING_FROM_SOURCE_AT",
+                "OCI_RETIRE_REASON",
+                "OCI_HISTORICAL",
+              ],
+            );
+
+            if (result.disposition === "created") resourcesCreated++;
+            else if (result.disposition === "updated") resourcesUpdated++;
+            else resourcesUnchanged++;
+
+            // Create CONTAINS relationship if we have both compartment and resource CIs
+            if (containsRelType && compartmentResult) {
+              const created = dryRun
+                ? await this.estimateRelationshipCreation(
+                    compartmentResult,
+                    result,
+                    containsRelType.id,
+                    processedRelationshipKeys,
+                  )
+                : await this.ensureRelationship(
+                    compartmentResult.id,
+                    result.id,
+                    containsRelType.id,
+                    processedRelationshipKeys,
+                  );
+              if (created) relationshipsCreated++;
+            }
+          } catch (error) {
             errors.push({
               serviceKey: resource.serviceKey,
               resourceId: extractResourceId(
@@ -218,244 +333,175 @@ export class SyncOciResourcesUseCase {
                 resource.compartmentId,
               ),
               resourceName: extractResourceName(resource.raw),
-              error: `CI class ${mapping.ciClassCode} not found`,
+              error: error instanceof Error ? error.message : String(error),
             });
-            continue;
           }
-
-          // Build ciKey and attributes
-          const name = extractResourceName(resource.raw);
-          const ciKey = extractResourceId(
-            resource.serviceKey,
-            resource.raw,
-            resource.compartmentId,
-          );
-          if (!ciKey) {
-            errors.push({
-              serviceKey: resource.serviceKey,
-              resourceId: "unknown",
-              resourceName: name,
-              error: "Could not determine resource ID",
-            });
-            continue;
-          }
-
-          try {
-            ConfigurationItem.validateCiKey(ciKey);
-          } catch (error) {
-            errors.push({
-              serviceKey: resource.serviceKey,
-              resourceId: ciKey,
-              resourceName: name,
-              error:
-                `Generated CI key is invalid for this OCI resource. ` +
-                `${error instanceof Error ? error.message : String(error)}`,
-            });
-            continue;
-          }
-
-          const attributes = extractResourceAttributes(
-            resource.serviceKey,
-            resource.raw,
-            resource.region,
-            resource.compartmentName,
-            { syncSource },
-          );
-          const environment = inferEnvironment(resource.compartmentName);
-          const lifecycleStateId =
-            lifecycleStateMap.get(
-              mapOciLifecycleState(
-                typeof resource.raw["lifecycle-state"] === "string"
-                  ? resource.raw["lifecycle-state"]
-                  : undefined,
-              ),
-            ) ?? null;
-          seenResourceKeys.add(ciKey);
-
-          // Upsert CI
-          const result = await this.upsertCI(
-            ciKey,
-            name,
-            ciClassId,
-            environment,
-            attributes,
-            lifecycleStateId,
-            dryRun,
-            [
-              "OCI_MISSING_FROM_SOURCE_AT",
-              "OCI_RETIRE_REASON",
-              "OCI_HISTORICAL",
-            ],
-          );
-
-          if (result.disposition === "created") resourcesCreated++;
-          else if (result.disposition === "updated") resourcesUpdated++;
-          else resourcesUnchanged++;
-
-          // Create CONTAINS relationship if we have both compartment and resource CIs
-          if (containsRelType && compartmentResult) {
-            const created = dryRun
-              ? await this.estimateRelationshipCreation(
-                  compartmentResult,
-                  result,
-                  containsRelType.id,
-                  processedRelationshipKeys,
-                )
-              : await this.ensureRelationship(
-                  compartmentResult.id,
-                  result.id,
-                  containsRelType.id,
-                  processedRelationshipKeys,
-                );
-            if (created) relationshipsCreated++;
-          }
-        } catch (error) {
-          errors.push({
-            serviceKey: resource.serviceKey,
-            resourceId: extractResourceId(
-              resource.serviceKey,
-              resource.raw,
-              resource.compartmentId,
-            ),
-            resourceName: extractResourceName(resource.raw),
-            error: error instanceof Error ? error.message : String(error),
-          });
         }
       }
-    }
 
-    const allowRetirementForLocalSource =
-      (await this.configService.getBoolean(
-        "OCI_LOCAL_SOURCE_RETIRE_MISSING",
-      )) === true;
-    const shouldRetireMissingResources =
-      successfulServiceKeys.size > 0 &&
-      (webhookBatch.source.mode === "webhook" || allowRetirementForLocalSource);
+      const allowRetirementForLocalSource =
+        (await this.configService.getBoolean(
+          "OCI_LOCAL_SOURCE_RETIRE_MISSING",
+        )) === true;
+      const shouldRetireMissingResources =
+        successfulServiceKeys.size > 0 &&
+        (webhookBatch.source.mode === "webhook" ||
+          allowRetirementForLocalSource);
 
-    if (successfulServiceKeys.size > 0 && !shouldRetireMissingResources) {
-      this.logger.info(
-        "Skipping OCI retirement reconciliation for local snapshot source",
-        {
-          sourceMode: webhookBatch.source.mode,
-          allowRetirementForLocalSource,
-        },
-      );
-    }
-
-    if (shouldRetireMissingResources) {
-      const retirementResult = await this.retireMissingOciResources({
-        dryRun,
-        seenResourceKeys,
-        serviceKeys: Array.from(successfulServiceKeys),
-        syncTimestampIso,
-        retiredLifecycleStateId: lifecycleStateMap.get("Retired") ?? null,
-        containsRelationshipTypeId: containsRelType?.id ?? null,
-      });
-      resourcesRetired += retirementResult.retiredCount;
-      if (retirementResult.deactivatedRelationshipCount > 0) {
+      if (successfulServiceKeys.size > 0 && !shouldRetireMissingResources) {
         this.logger.info(
-          "Retired missing OCI resources and deactivated stale relationships",
+          "Skipping OCI retirement reconciliation for local snapshot source",
           {
-            retiredCount: retirementResult.retiredCount,
-            deactivatedRelationshipCount:
-              retirementResult.deactivatedRelationshipCount,
-            dryRun,
+            sourceMode: webhookBatch.source.mode,
+            allowRetirementForLocalSource,
           },
         );
       }
+
+      if (shouldRetireMissingResources) {
+        const retirementResult = await this.retireMissingOciResources({
+          dryRun,
+          seenResourceKeys,
+          serviceKeys: Array.from(successfulServiceKeys),
+          syncTimestampIso,
+          retiredLifecycleStateId: lifecycleStateMap.get("Retired") ?? null,
+          containsRelationshipTypeId: containsRelType?.id ?? null,
+        });
+        resourcesRetired += retirementResult.retiredCount;
+        if (retirementResult.deactivatedRelationshipCount > 0) {
+          this.logger.info(
+            "Retired missing OCI resources and deactivated stale relationships",
+            {
+              retiredCount: retirementResult.retiredCount,
+              deactivatedRelationshipCount:
+                retirementResult.deactivatedRelationshipCount,
+              dryRun,
+            },
+          );
+        }
+      }
+
+      // 6. Record fetch-level failures as errors
+      for (const failure of fetchFailures) {
+        errors.push(this.toSyncErrorFromFetchFailure(failure));
+      }
+
+      // 7. Update sync log
+      const durationMs = Date.now() - startTime;
+      const issues = [...errors, ...nonFatalIssues];
+      const failedServiceCount = fetchFailures.reduce(
+        (count, failure) => count + failure.serviceKeys.length,
+        0,
+      );
+      const hasFetchFailures = failedServiceCount > 0;
+      const hasSuccessfulWork =
+        resourcesCreated +
+          resourcesUpdated +
+          resourcesRetired +
+          resourcesUnchanged >
+        0;
+      const hasNonFatalIssues = nonFatalIssues.length > 0;
+      const allServicesFailed = failedServiceCount === serviceKeys.length;
+      const hasPartialSuccess =
+        hasSuccessfulWork || (hasFetchFailures && hasSuccessfulEmptyService);
+      const status = allServicesFailed
+        ? "FAILED"
+        : hasFetchFailures || errors.length > 0
+          ? hasPartialSuccess
+            ? "PARTIAL"
+            : "FAILED"
+          : hasNonFatalIssues
+            ? "PARTIAL"
+            : "COMPLETED";
+      const summary = this.buildSummary(
+        status,
+        dryRun,
+        resourcesCreated,
+        resourcesUpdated,
+        resourcesRetired,
+        resourcesUnchanged,
+        compartmentsCreated,
+        relationshipsCreated,
+        issues,
+      );
+
+      await this.syncLogRepository.update(syncLogId, {
+        status,
+        tenancyId: tenancyId ?? undefined,
+        regions: Array.from(allRegions),
+        resourcesProcessed,
+        resourcesCreated,
+        resourcesUpdated,
+        resourcesRetired,
+        resourcesUnchanged,
+        compartmentsCreated,
+        relationshipsCreated,
+        errorsCount: issues.length,
+        errors: issues.length > 0 ? issues : undefined,
+        completedAt: new Date(),
+        durationMs,
+      });
+
+      this.logger.info("OCI resource sync completed", {
+        status,
+        resourcesProcessed,
+        resourcesCreated,
+        resourcesUpdated,
+        resourcesRetired,
+        resourcesUnchanged,
+        compartmentsCreated,
+        relationshipsCreated,
+        errors: issues.length,
+        durationMs,
+        dryRun,
+        syncSourceMode: webhookBatch.source.mode,
+        syncSourceLocation: webhookBatch.source.location,
+      });
+
+      return {
+        syncLogId,
+        status,
+        summary,
+        resourcesProcessed,
+        resourcesCreated,
+        resourcesUpdated,
+        resourcesRetired,
+        resourcesUnchanged,
+        compartmentsCreated,
+        relationshipsCreated,
+        errors: issues,
+        durationMs,
+      };
+    } catch (error) {
+      const durationMs = Date.now() - startTime;
+      const errorMessage =
+        error instanceof Error ? error.message : String(error);
+      try {
+        await this.syncLogRepository.update(syncLogId, {
+          status: "FAILED",
+          errorsCount: 1,
+          errors: [
+            {
+              serviceKey: "oci-sync",
+              resourceId: "sync-execution",
+              resourceName: "OCI Sync",
+              error: errorMessage,
+            },
+          ],
+          completedAt: new Date(),
+          durationMs,
+        });
+      } catch (updateError) {
+        this.logger.warn("Failed to mark OCI sync log as FAILED", {
+          syncLogId,
+          error:
+            updateError instanceof Error
+              ? updateError.message
+              : String(updateError),
+        });
+      }
+      throw error;
     }
-
-    // 6. Record fetch-level failures as errors
-    for (const failure of fetchFailures) {
-      errors.push(this.toSyncErrorFromFetchFailure(failure));
-    }
-
-    // 7. Update sync log
-    const durationMs = Date.now() - startTime;
-    const issues = [...errors, ...nonFatalIssues];
-    const failedServiceCount = fetchFailures.reduce(
-      (count, failure) => count + failure.serviceKeys.length,
-      0,
-    );
-    const hasFetchFailures = failedServiceCount > 0;
-    const hasSuccessfulWork =
-      resourcesCreated +
-        resourcesUpdated +
-        resourcesRetired +
-        resourcesUnchanged >
-      0;
-    const hasNonFatalIssues = nonFatalIssues.length > 0;
-    const allServicesFailed = failedServiceCount === serviceKeys.length;
-    const hasPartialSuccess =
-      hasSuccessfulWork || (hasFetchFailures && hasSuccessfulEmptyService);
-    const status = allServicesFailed
-      ? "FAILED"
-      : hasFetchFailures || errors.length > 0
-        ? hasPartialSuccess
-          ? "PARTIAL"
-          : "FAILED"
-        : hasNonFatalIssues
-          ? "PARTIAL"
-          : "COMPLETED";
-    const summary = this.buildSummary(
-      status,
-      dryRun,
-      resourcesCreated,
-      resourcesUpdated,
-      resourcesRetired,
-      resourcesUnchanged,
-      compartmentsCreated,
-      relationshipsCreated,
-      issues,
-    );
-
-    await this.syncLogRepository.update(syncLogId, {
-      status,
-      tenancyId: tenancyId ?? undefined,
-      regions: Array.from(allRegions),
-      resourcesProcessed,
-      resourcesCreated,
-      resourcesUpdated,
-      resourcesRetired,
-      resourcesUnchanged,
-      compartmentsCreated,
-      relationshipsCreated,
-      errorsCount: issues.length,
-      errors: issues.length > 0 ? issues : undefined,
-      completedAt: new Date(),
-      durationMs,
-    });
-
-    this.logger.info("OCI resource sync completed", {
-      status,
-      resourcesProcessed,
-      resourcesCreated,
-      resourcesUpdated,
-      resourcesRetired,
-      resourcesUnchanged,
-      compartmentsCreated,
-      relationshipsCreated,
-      errors: issues.length,
-      durationMs,
-      dryRun,
-      syncSourceMode: webhookBatch.source.mode,
-      syncSourceLocation: webhookBatch.source.location,
-    });
-
-    return {
-      syncLogId,
-      status,
-      summary,
-      resourcesProcessed,
-      resourcesCreated,
-      resourcesUpdated,
-      resourcesRetired,
-      resourcesUnchanged,
-      compartmentsCreated,
-      relationshipsCreated,
-      errors: issues,
-      durationMs,
-    };
   }
 
   // ============================================
@@ -655,13 +701,7 @@ export class SyncOciResourcesUseCase {
         existing.update({
           name: normalizedName,
           environment: environment as
-            | "PROD"
-            | "UAT"
-            | "DEV"
-            | "DR"
-            | "TEST"
-            | "OTHER"
-            | null,
+            "PROD" | "UAT" | "DEV" | "DR" | "TEST" | "OTHER" | null,
           lifecycleStateId,
           attributes: mergedAttrs,
         });

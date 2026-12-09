@@ -11,6 +11,7 @@ import { requireFeature } from "@/lib/features/server";
 import {
   getOciSyncLogsAction,
   getLatestOciSyncStatusAction,
+  getOciSyncOperationalStatusAction,
 } from "@/interface-adapters/controllers/oci-sync.controller";
 import { OciSyncDashboard } from "@/components/oci-sync/oci-sync-dashboard";
 
@@ -37,15 +38,17 @@ export default async function OciSyncPage() {
   }
 
   // Fetch initial data
-  const [logsResult, statusResult] = await Promise.all([
+  const [logsResult, statusResult, opsResult] = await Promise.all([
     getOciSyncLogsAction(20),
     getLatestOciSyncStatusAction(),
+    getOciSyncOperationalStatusAction(),
   ]);
 
   return (
     <OciSyncDashboard
       initialLogs={logsResult.success ? logsResult.data : []}
       latestSync={statusResult.success ? statusResult.data : null}
+      initialOpsStatus={opsResult.success ? opsResult.data : null}
     />
   );
 }

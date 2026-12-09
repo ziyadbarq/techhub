@@ -13,8 +13,14 @@ import {
   AlertTriangle,
 } from "lucide-react";
 import { toast } from "sonner";
-import { checkSystemHealthAction } from "@/interface-adapters/controllers/setup.controller";
-import type { SystemHealthCheckDto } from "@/interface-adapters/dtos/system-setup.dto";
+import {
+  checkSystemHealthAction,
+  getMigrationStatusAction,
+} from "@/interface-adapters/controllers/setup.controller";
+import type {
+  MigrationStatusDto,
+  SystemHealthCheckDto,
+} from "@/interface-adapters/dtos/system-setup.dto";
 
 interface SystemHealthPanelProps {
   refreshTrigger?: number;
@@ -28,13 +34,21 @@ export function SystemHealthPanel({
   const [healthCheck, setHealthCheck] = useState<SystemHealthCheckDto | null>(
     null,
   );
+  const [migrationStatus, setMigrationStatus] =
+    useState<MigrationStatusDto | null>(null);
 
   const checkHealth = useCallback(async () => {
     try {
-      const result = await checkSystemHealthAction();
+      const [result, migrationRes] = await Promise.all([
+        checkSystemHealthAction(),
+        getMigrationStatusAction(),
+      ]);
       if (result.success) {
         setHealthCheck(result.data);
         onCheckComplete?.();
+      }
+      if (migrationRes.success) {
+        setMigrationStatus(migrationRes.data);
       }
     } catch (error) {
       console.error("Failed to check system health:", error);
@@ -427,6 +441,51 @@ export function SystemHealthPanel({
               {healthCheck?.email.error && (
                 <p className="text-xs text-red-600">
                   {healthCheck.email.error}
+                </p>
+              )}
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Prisma Migrations (Read-Only) */}
+        <Card className="transition-shadow hover:shadow-md">
+          <CardHeader className="pb-2">
+            <CardTitle className="flex items-center justify-between text-sm font-medium">
+              <span className="flex items-center gap-2">
+                <span className="text-muted-foreground">🧬</span>
+                DB Migrations
+              </span>
+              {migrationStatus === null
+                ? getStatusIcon(undefined)
+                : getStatusIcon(migrationStatus.pending.length === 0)}
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-1">
+              <p
+                className={`text-sm font-medium ${
+                  migrationStatus === null
+                    ? "text-muted-foreground"
+                    : migrationStatus.pending.length === 0
+                      ? "text-green-600"
+                      : "text-amber-600"
+                }`}
+              >
+                {migrationStatus === null
+                  ? "Checking..."
+                  : migrationStatus.pending.length === 0
+                    ? `${migrationStatus.applied.length} applied (up to date)`
+                    : `${migrationStatus.pending.length} pending / ${migrationStatus.applied.length} applied`}
+              </p>
+              {migrationStatus && migrationStatus.applied.length > 0 && (
+                <p
+                  className="text-muted-foreground truncate text-xs"
+                  title={
+                    migrationStatus.applied[migrationStatus.applied.length - 1]
+                  }
+                >
+                  Latest:{" "}
+                  {migrationStatus.applied[migrationStatus.applied.length - 1]}
                 </p>
               )}
             </div>

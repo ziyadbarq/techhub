@@ -109,6 +109,10 @@ export interface RepeatableJobInfo {
 export interface QueueJobSummary {
   id: string;
   name: string;
+  state?: string;
+  delay?: number;
+  data?: unknown;
+  returnValue?: unknown;
   failedReason?: string;
   stacktrace?: string[];
   attemptsMade: number;
@@ -212,6 +216,16 @@ export interface IJobQueueService {
   removeJob(queueName: string, jobId: string): Promise<void>;
 
   /**
+   * Retry a failed job by ID.
+   */
+  retryJob(queueName: string, jobId: string): Promise<void>;
+
+  /**
+   * Clear failed jobs from a queue. Returns number of removed jobs.
+   */
+  clearFailedJobs(queueName: string): Promise<number>;
+
+  /**
    * Removes a repeatable job by key.
    *
    * @param queueName - Name of the queue
@@ -299,6 +313,15 @@ export interface IJobQueueService {
    */
   getRecentCompletedJobs(
     queueName: string,
+    limit?: number,
+  ): Promise<QueueJobSummary[]>;
+
+  /**
+   * List jobs currently in active, waiting, or delayed states for backlog inspection.
+   */
+  getJobsByStates(
+    queueName: string,
+    states: ("active" | "waiting" | "delayed")[],
     limit?: number,
   ): Promise<QueueJobSummary[]>;
 

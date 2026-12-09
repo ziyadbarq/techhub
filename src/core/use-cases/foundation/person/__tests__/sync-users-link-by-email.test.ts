@@ -102,7 +102,11 @@ function build(
     } as never,
     { generateId: () => "new-id" } as never,
     {
-      getBoolean: vi.fn(async () => options?.autoExcludeWithoutDepartment),
+      getBoolean: vi.fn(async (key: string) =>
+        key === "PERSON_AUTO_EXCLUDE_WITHOUT_DEPARTMENT"
+          ? options?.autoExcludeWithoutDepartment
+          : false,
+      ),
     } as never,
   );
   return { useCase, personRepository, graphService };

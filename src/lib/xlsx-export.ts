@@ -1,10 +1,10 @@
 /**
  * XLSX Export Utilities
  *
- * Functions for exporting data to Excel format.
+ * Functions for exporting data to Excel format using ExcelJS.
  */
 
-import * as XLSX from "xlsx";
+import ExcelJS from "exceljs";
 import { saveAs } from "file-saver";
 import { format } from "date-fns";
 
@@ -23,9 +23,6 @@ export interface AssetExportInput {
   attributes?: Record<string, unknown> | null;
 }
 
-/**
- * Format a custom field value for export
- */
 function formatCustomFieldValue(value: unknown): string {
   if (value === null || value === undefined) {
     return "";
@@ -45,17 +42,16 @@ function formatCustomFieldValue(value: unknown): string {
 /**
  * Export assets to XLSX format
  */
-export function exportAssetsToXLSX<T extends AssetExportInput>(
+export async function exportAssetsToXLSX<T extends AssetExportInput>(
   assets: T[],
   options?: {
     filename?: string;
   },
-): void {
+): Promise<void> {
   if (assets.length === 0) {
     return;
   }
 
-  // Collect all unique custom field keys from all assets
   const customFieldKeys = new Set<string>();
   for (const asset of assets) {
     if (asset.attributes && typeof asset.attributes === "object") {
@@ -66,8 +62,30 @@ export function exportAssetsToXLSX<T extends AssetExportInput>(
   }
   const sortedCustomFieldKeys = Array.from(customFieldKeys).sort();
 
-  // Transform assets to row data - core fields + custom fields
-  const data = assets.map((asset) => {
+  const workbook = new ExcelJS.Workbook();
+  const worksheet = workbook.addWorksheet("Assets");
+
+  const coreColumns = [
+    { header: "Asset Tag", key: "Asset Tag", width: 15 },
+    { header: "Serial Number", key: "Serial Number", width: 20 },
+    { header: "Category", key: "Category", width: 15 },
+    { header: "Model", key: "Model", width: 20 },
+    { header: "Vendor", key: "Vendor", width: 15 },
+    { header: "Company", key: "Company", width: 15 },
+    { header: "Location", key: "Location", width: 15 },
+    { header: "Status", key: "Status", width: 12 },
+    { header: "Condition", key: "Condition", width: 10 },
+    { header: "Notes", key: "Notes", width: 30 },
+    { header: "Created At", key: "Created At", width: 18 },
+    ...sortedCustomFieldKeys.map((key) => ({
+      header: key,
+      key,
+      width: 15,
+    })),
+  ];
+  worksheet.columns = coreColumns;
+
+  for (const asset of assets) {
     const row: Record<string, string> = {
       "Asset Tag": asset.assetTag,
       "Serial Number": asset.serialNumber || "",
@@ -84,57 +102,21 @@ export function exportAssetsToXLSX<T extends AssetExportInput>(
         : "",
     };
 
-    // Add custom fields
     for (const key of sortedCustomFieldKeys) {
-      const value = asset.attributes?.[key];
-      row[key] = formatCustomFieldValue(value);
+      row[key] = formatCustomFieldValue(asset.attributes?.[key]);
     }
-
-    return row;
-  });
-
-  // Create worksheet from data
-  const worksheet = XLSX.utils.json_to_sheet(data);
-
-  // Set column widths - core fields + custom fields
-  const columnWidths = [
-    { wch: 15 }, // Asset Tag
-    { wch: 20 }, // Serial Number
-    { wch: 15 }, // Category
-    { wch: 20 }, // Model
-    { wch: 15 }, // Vendor
-    { wch: 15 }, // Company
-    { wch: 15 }, // Location
-    { wch: 12 }, // Status
-    { wch: 10 }, // Condition
-    { wch: 30 }, // Notes
-    { wch: 18 }, // Created At
-    ...sortedCustomFieldKeys.map(() => ({ wch: 15 })), // Custom fields
-  ];
-  worksheet["!cols"] = columnWidths;
-
-  // Style header row
-  const range = XLSX.utils.decode_range(worksheet["!ref"]!);
-  for (let col = range.s.c; col <= range.e.c; col++) {
-    const cellAddress = XLSX.utils.encode_cell({ r: 0, c: col });
-    if (!worksheet[cellAddress]) continue;
-    worksheet[cellAddress].s = {
-      font: { bold: true },
-      fill: { fgColor: { rgb: "EEEEEE" } },
-    };
+    worksheet.addRow(row);
   }
 
-  // Create workbook
-  const workbook = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(workbook, worksheet, "Assets");
+  const headerRow = worksheet.getRow(1);
+  headerRow.font = { bold: true };
+  headerRow.fill = {
+    type: "pattern",
+    pattern: "solid",
+    fgColor: { argb: "FFEEEEEE" },
+  };
 
-  // Generate Excel file
-  const excelBuffer = XLSX.write(workbook, {
-    bookType: "xlsx",
-    type: "array",
-  });
-
-  // Create blob and download
+  const excelBuffer = await workbook.xlsx.writeBuffer();
   const blob = new Blob([excelBuffer], {
     type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
   });
@@ -147,40 +129,33 @@ export function exportAssetsToXLSX<T extends AssetExportInput>(
 /**
  * Generic function to export any data array to XLSX
  */
-export function exportToXLSX<T extends Record<string, unknown>>(
+export async function exportToXLSX<T extends Record<string, unknown>>(
   data: T[],
   options: {
     filename: string;
     sheetName?: string;
     columnWidths?: number[];
   },
-): void {
+): Promise<void> {
   if (data.length === 0) {
     return;
   }
 
-  const worksheet = XLSX.utils.json_to_sheet(data);
+  const workbook = new ExcelJS.Workbook();
+  const worksheet = workbook.addWorksheet(options.sheetName || "Data");
 
-  // Set column widths if provided
-  if (options.columnWidths) {
-    worksheet["!cols"] = options.columnWidths.map((wch) => ({ wch }));
+  const keys = Object.keys(data[0]);
+  worksheet.columns = keys.map((key, idx) => ({
+    header: key,
+    key,
+    width: options.columnWidths?.[idx] ?? 18,
+  }));
+
+  for (const item of data) {
+    worksheet.addRow(item);
   }
 
-  // Create workbook
-  const workbook = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(
-    workbook,
-    worksheet,
-    options.sheetName || "Data",
-  );
-
-  // Generate Excel file
-  const excelBuffer = XLSX.write(workbook, {
-    bookType: "xlsx",
-    type: "array",
-  });
-
-  // Create blob and download
+  const excelBuffer = await workbook.xlsx.writeBuffer();
   const blob = new Blob([excelBuffer], {
     type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
   });

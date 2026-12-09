@@ -121,29 +121,29 @@ export async function handleUserSyncFromGraph(
       summary,
     });
 
-    // Log errors if any
+    // Log per-user errors as warnings without failing/retrying the entire BullMQ job.
+    // Partial record errors are deterministic data issues; retrying the whole Graph sync
+    // 3x every hour only duplicates API load and clutters the failed-jobs queue.
     if (result.errors.length > 0) {
-      logger.warn("User sync completed with errors", {
+      logger.warn("User sync completed with partial per-user errors", {
         jobId: job.id,
         errorCount: result.errors.length,
-        errors: result.errors.slice(0, 10).map((e) => ({
+        errors: result.errors.slice(0, 20).map((e) => ({
           azureAdId: e.azureAdId,
           email: e.email,
           error: e.error,
         })),
       });
-      throw new Error(
-        `User sync completed with ${result.errors.length} errors; see worker logs`,
-      );
     }
 
     await job.updateProgress(100);
 
-    logger.info("Microsoft Graph user sync job completed successfully", {
+    logger.info("Microsoft Graph user sync job completed", {
       jobId: job.id,
       created: result.created,
       updated: result.updated,
       deactivated: result.deactivated,
+      errorCount: result.errors.length,
     });
     return result;
   } catch (error) {

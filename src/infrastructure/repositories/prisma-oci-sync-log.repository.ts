@@ -91,4 +91,29 @@ export class PrismaOciSyncLogRepository implements IOciSyncLogRepository {
     });
     return records as OciSyncLogRecord[];
   }
+
+  async markStaleInProgressAsFailed(olderThanMs: number): Promise<number> {
+    const cutoff = new Date(Date.now() - olderThanMs);
+    const result = await this.prisma.ociSyncLog.updateMany({
+      where: {
+        status: "IN_PROGRESS",
+        startedAt: { lt: cutoff },
+      },
+      data: {
+        status: "FAILED",
+        errorsCount: 1,
+        errors: [
+          {
+            serviceKey: "system",
+            resourceId: "stale-run",
+            resourceName: "OCI Sync",
+            error:
+              "Sync run did not complete before the staleness threshold and was marked as failed.",
+          },
+        ] as never,
+        completedAt: new Date(),
+      },
+    });
+    return result.count;
+  }
 }

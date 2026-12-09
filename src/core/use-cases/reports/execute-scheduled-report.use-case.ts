@@ -19,7 +19,7 @@ import { ReportScheduleEntity } from "@/core/domain/entities/report-schedule.ent
 import { getReportDefinition } from "@/core/domain/reports/report-definitions";
 import type { ReportFilterValues } from "@/core/domain/reports/report-types";
 import type { GenerateReportDataUseCase } from "./generate-report-data.use-case";
-import * as XLSX from "xlsx";
+import ExcelJS from "exceljs";
 import { NotFoundError } from "@/core/domain/errors/not-found.error";
 
 @injectable()
@@ -124,21 +124,20 @@ export class ExecuteScheduledReportUseCase {
       }
 
       case "XLSX": {
-        // Build rows with column labels as keys
-        const xlsxRows = result.rows.map((row) => {
+        const workbook = new ExcelJS.Workbook();
+        const worksheet = workbook.addWorksheet("Report");
+        worksheet.columns = definition.columns.map((col) => ({
+          header: col.label,
+          key: col.key,
+        }));
+        for (const row of result.rows) {
           const mapped: Record<string, unknown> = {};
           for (const col of definition.columns) {
-            mapped[col.label] = row[col.key] ?? "";
+            mapped[col.key] = row[col.key] ?? "";
           }
-          return mapped;
-        });
-        const worksheet = XLSX.utils.json_to_sheet(xlsxRows);
-        const workbook = XLSX.utils.book_new();
-        XLSX.utils.book_append_sheet(workbook, worksheet, "Report");
-        const xlsxBuffer = XLSX.write(workbook, {
-          bookType: "xlsx",
-          type: "buffer",
-        }) as Buffer;
+          worksheet.addRow(mapped);
+        }
+        const xlsxBuffer = Buffer.from(await workbook.xlsx.writeBuffer());
         attachmentBuffer = xlsxBuffer;
         attachmentFilename = `${scheduleData.reportId}-${dateStr}.xlsx`;
         contentType =

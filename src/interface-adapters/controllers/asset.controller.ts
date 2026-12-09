@@ -26,6 +26,7 @@ import type {
   DeleteAssetWithConfirmationUseCase,
   GetAssetStatisticsUseCase,
   BulkDeleteAssetsUseCase,
+  BulkDeleteResult,
   BulkUpdateAssetStatusUseCase,
   GetAssetsNearingEolReportUseCase,
   GetAssetValueByCategoryReportUseCase,
@@ -1490,13 +1491,9 @@ export async function getAssetFilterOptionsAction(): Promise<
 /**
  * Bulk delete assets
  */
-export async function bulkDeleteAssetsAction(assetIds: string[]): Promise<
-  ActionResponse<{
-    requestedCount: number;
-    deletedCount: number;
-    skippedCount: number;
-  }>
-> {
+export async function bulkDeleteAssetsAction(
+  assetIds: string[],
+): Promise<ActionResponse<BulkDeleteResult>> {
   try {
     await requirePermission(PERMISSIONS.ASSETS_DELETE);
 

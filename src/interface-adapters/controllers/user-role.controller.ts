@@ -8,6 +8,11 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { requirePermission } from "@/lib/permissions/server";
+import type { PrismaClient } from "@/generated/prisma/server";
+import type { IIdGenerator } from "@/core/services/id-generator.service.interface";
+import type { IPermissionCacheService } from "@/core/services/permission-cache.service.interface";
+import { repairActiveSsoUsers } from "@/infrastructure/services/auth/sso-user-defaults";
 import { headers } from "next/headers";
 import { getContainer } from "@/di/container";
 import { DI_TOKENS } from "@/di/types";
@@ -567,6 +572,77 @@ export async function listAvailableRolesAction(): Promise<
       error,
       { function: "listAvailableRolesAction" },
       "Failed to list roles",
+    );
+  }
+}
+
+/**
+ * Repair active employee accounts missing emailVerified or default Viewer role.
+ */
+export async function repairActiveSsoUsersAction(): Promise<
+  ActionResponse<{ verifiedCount: number; viewerGrantedCount: number }>
+> {
+  try {
+    await requirePermission(PERMISSIONS.USERS_MANAGE);
+
+    const container = getContainer();
+    const prisma = container.get<PrismaClient>(DI_TOKENS.PrismaClient);
+    const idGenerator = container.get<IIdGenerator>(DI_TOKENS.IIdGenerator);
+
+    const result = await repairActiveSsoUsers(prisma, () =>
+      idGenerator.generateId(),
+    );
+
+    if (result.viewerGrantedCount > 0) {
+      const permissionCache = container.get<IPermissionCacheService>(
+        DI_TOKENS.IPermissionCacheService,
+      );
+      await permissionCache.invalidate("all");
+    }
+
+    revalidatePath("/admin/users");
+
+    return { success: true, data: result };
+  } catch (error) {
+    return handleControllerError(
+      error,
+      { function: "repairActiveSsoUsersAction" },
+      "Failed to repair active SSO users",
+    );
+  }
+}
+
+/**
+ * Admin reset of a user's 2FA configuration (for lost devices / lockouts).
+ */
+export async function adminResetUserTwoFactorAction(
+  userId: string,
+): Promise<ActionResponse<{ reset: boolean }>> {
+  try {
+    await requirePermission(PERMISSIONS.USERS_MANAGE);
+
+    const container = getContainer();
+    const prisma = container.get<PrismaClient>(DI_TOKENS.PrismaClient);
+
+    await prisma.$transaction([
+      prisma.twoFactor.deleteMany({ where: { userId } }),
+      prisma.user.update({
+        where: { id: userId },
+        data: {
+          twoFactorEnabled: false,
+          twoFactorSecret: null,
+        },
+      }),
+    ]);
+
+    revalidatePath("/admin/users");
+
+    return { success: true, data: { reset: true } };
+  } catch (error) {
+    return handleControllerError(
+      error,
+      { function: "adminResetUserTwoFactorAction" },
+      "Failed to reset user 2FA",
     );
   }
 }

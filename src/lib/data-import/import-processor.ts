@@ -7,8 +7,9 @@
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
-import * as XLSX from "xlsx";
+import ExcelJS from "exceljs";
 import Papa from "papaparse";
+import { worksheetToJson } from "@/lib/exceljs-helpers";
 import type {
   EntityConfig,
   ImportSettings,
@@ -101,22 +102,20 @@ export class ImportProcessor {
     return new Promise((resolve, reject) => {
       const reader = new FileReader();
 
-      reader.onload = (e) => {
+      reader.onload = async (e) => {
         try {
-          const data = new Uint8Array(e.target?.result as ArrayBuffer);
-          const workbook = XLSX.read(data, { type: "array" });
+          const buffer = e.target?.result as ArrayBuffer;
+          const workbook = new ExcelJS.Workbook();
+          await workbook.xlsx.load(buffer);
 
           // Get first sheet
-          const sheetName = workbook.SheetNames[0];
-          const worksheet = workbook.Sheets[sheetName];
+          const worksheet = workbook.worksheets[0];
+          if (!worksheet) {
+            throw new Error("Excel workbook has no sheets");
+          }
 
           // Convert to JSON
-          const rows = XLSX.utils.sheet_to_json<Record<string, any>>(
-            worksheet,
-            {
-              defval: "",
-            },
-          );
+          const rows = worksheetToJson(worksheet) as Record<string, any>[];
 
           // Get column headers
           const columns = rows.length > 0 ? Object.keys(rows[0]) : [];

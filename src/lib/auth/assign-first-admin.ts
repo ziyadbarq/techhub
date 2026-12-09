@@ -6,6 +6,9 @@
  * be called manually if needed.
  */
 
+import type { ILoggerService } from "@/core/services/logger.service.interface";
+import { getContainer } from "@/di/container";
+import { DI_TOKENS } from "@/di/types";
 import { PrismaClient } from "@/generated/prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { Pool } from "pg";
@@ -17,6 +20,10 @@ const prisma = new PrismaClient({ adapter });
 
 const SYSTEM_ADMIN_ROLE_NAME = "system-administrator";
 
+function getLogger(): ILoggerService {
+  return getContainer().get<ILoggerService>(DI_TOKENS.ILoggerService);
+}
+
 /**
  * Assign system administrator role to the first user if they don't have it
  * Safe to call multiple times - idempotent operation
@@ -24,6 +31,7 @@ const SYSTEM_ADMIN_ROLE_NAME = "system-administrator";
  * @returns true if system admin role was assigned, false if not needed or failed
  */
 export async function assignAdminToFirstUser(): Promise<boolean> {
+  const logger = getLogger();
   try {
     // Get the first user (by creation date)
     const firstUser = await prisma.user.findFirst({
@@ -34,7 +42,7 @@ export async function assignAdminToFirstUser(): Promise<boolean> {
     });
 
     if (!firstUser) {
-      console.log("No users in database yet");
+      logger.info("No users in database yet");
       return false;
     }
 
@@ -44,8 +52,8 @@ export async function assignAdminToFirstUser(): Promise<boolean> {
     });
 
     if (!adminRole) {
-      console.error(
-        "❌ System Administrator role not found. Run seed-rbac.ts first.",
+      logger.error(
+        "System Administrator role not found. Run seed-rbac.ts first.",
       );
       return false;
     }
@@ -56,9 +64,9 @@ export async function assignAdminToFirstUser(): Promise<boolean> {
     );
 
     if (hasAdminRole) {
-      console.log(
-        `✅ First user ${firstUser.email} already has System Administrator role`,
-      );
+      logger.info("First user already has System Administrator role", {
+        userId: firstUser.id,
+      });
       return false;
     }
 
@@ -71,14 +79,14 @@ export async function assignAdminToFirstUser(): Promise<boolean> {
       },
     });
 
-    console.log(
-      `✅ System Administrator role assigned to first user: ${firstUser.email}`,
-    );
+    logger.info("System Administrator role assigned to first user", {
+      userId: firstUser.id,
+    });
     return true;
   } catch (error) {
-    console.error(
-      "Failed to assign System Administrator role to first user:",
-      error,
+    logger.error(
+      "Failed to assign System Administrator role to first user",
+      error instanceof Error ? error : new Error(String(error)),
     );
     return false;
   } finally {
@@ -91,17 +99,19 @@ export async function assignAdminToFirstUser(): Promise<boolean> {
  * Run with: npx tsx src/lib/auth/assign-first-admin.ts
  */
 if (require.main === module) {
+  const logger = getLogger();
   assignAdminToFirstUser()
     .then((assigned) => {
-      if (assigned) {
-        console.log("✅ Operation completed successfully");
-      } else {
-        console.log("ℹ️  No action needed");
-      }
+      logger.info(
+        assigned ? "Operation completed successfully" : "No action needed",
+      );
       process.exit(0);
     })
     .catch((error) => {
-      console.error("❌ Operation failed:", error);
+      logger.error(
+        "Operation failed",
+        error instanceof Error ? error : new Error(String(error)),
+      );
       process.exit(1);
     });
 }

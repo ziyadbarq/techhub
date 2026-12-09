@@ -1,19 +1,25 @@
 import "server-only";
-import * as XLSX from "xlsx";
+import ExcelJS from "exceljs";
 
 /** One-sheet .xlsx with readable column widths and a frozen header row. */
-export function rosterWorkbook(rows: string[][]): Buffer {
-  const sheet = XLSX.utils.aoa_to_sheet(rows);
-  sheet["!cols"] = (rows[0] ?? []).map((_, col) => ({
-    wch: Math.min(
+export async function rosterWorkbook(rows: string[][]): Promise<Buffer> {
+  const workbook = new ExcelJS.Workbook();
+  const sheet = workbook.addWorksheet("Services");
+
+  for (const row of rows) {
+    sheet.addRow(row);
+  }
+
+  sheet.columns = (rows[0] ?? []).map((_, col) => ({
+    width: Math.min(
       70,
       Math.max(14, ...rows.map((row) => (row[col] ?? "").length + 2)),
     ),
   }));
-  sheet["!freeze"] = { xSplit: 0, ySplit: 1 };
-  const book = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(book, sheet, "Services");
-  return XLSX.write(book, { type: "buffer", bookType: "xlsx" }) as Buffer;
+  sheet.views = [{ state: "frozen", ySplit: 1 }];
+
+  const buffer = await workbook.xlsx.writeBuffer();
+  return Buffer.from(buffer);
 }
 
 export function xlsxResponseHeaders(fileName: string): HeadersInit {

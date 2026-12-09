@@ -256,12 +256,25 @@ export function AccessServicesClient({ initialServices, can }: Props) {
     }
     setImportReading(true);
     try {
-      const XLSX = await import("xlsx");
-      const workbook = XLSX.read(await file.arrayBuffer(), { type: "array" });
-      const sheetName = workbook.SheetNames[0];
-      const sheet = sheetName ? workbook.Sheets[sheetName] : undefined;
+      const ExcelJS = (await import("exceljs")).default;
+      const workbook = new ExcelJS.Workbook();
+      await workbook.xlsx.load(await file.arrayBuffer());
+      const sheet = workbook.worksheets[0];
       if (!sheet) throw new Error("empty workbook");
-      const csv = XLSX.utils.sheet_to_csv(sheet, { blankrows: false });
+      const csvLines: string[] = [];
+      sheet.eachRow((row) => {
+        const values = Array.isArray(row.values) ? row.values.slice(1) : [];
+        const line = values
+          .map((cell) => {
+            const str = cell === null || cell === undefined ? "" : String(cell);
+            return str.includes(",") || str.includes('"') || str.includes("\n")
+              ? `"${str.replace(/"/g, '""')}"`
+              : str;
+          })
+          .join(",");
+        if (line.trim().length > 0) csvLines.push(line);
+      });
+      const csv = csvLines.join("\n");
       setImportFile(
         new File([csv], file.name.replace(/\.xlsx?$/i, ".csv"), {
           type: "text/csv",

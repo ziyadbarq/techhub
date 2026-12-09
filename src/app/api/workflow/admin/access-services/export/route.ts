@@ -21,7 +21,7 @@ export async function GET() {
   const uc = getContainer().get<ExportAccessServicesUseCase>(
     DI_TOKENS.ExportAccessServicesUseCase,
   );
-  const body = rosterWorkbook(await uc.roster());
+  const body = await rosterWorkbook(await uc.roster());
   const date = new Date().toISOString().slice(0, 10);
   return new NextResponse(new Uint8Array(body), {
     headers: xlsxResponseHeaders(`access-services-${date}.xlsx`),

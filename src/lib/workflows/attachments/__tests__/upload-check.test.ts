@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import * as XLSX from "xlsx";
+import ExcelJS from "exceljs";
 
 vi.mock("server-only", () => ({}));
 
@@ -11,10 +11,11 @@ const PNG = Buffer.from(
   "89504e470d0a1a0a0000000d4948445200000001000000010806000000",
   "hex",
 );
-const xlsx = () => {
-  const book = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet([["a"]]), "S");
-  return XLSX.write(book, { type: "buffer", bookType: "xlsx" }) as Buffer;
+const xlsx = async () => {
+  const book = new ExcelJS.Workbook();
+  const sheet = book.addWorksheet("S");
+  sheet.addRow(["a"]);
+  return Buffer.from(await book.xlsx.writeBuffer());
 };
 
 describe("checkAttachmentUpload", () => {
@@ -26,7 +27,7 @@ describe("checkAttachmentUpload", () => {
       checkAttachmentUpload({ name: "screen.PNG", bytes: PNG }),
     ).resolves.toMatchObject({ ok: true, contentType: "image/png" });
     await expect(
-      checkAttachmentUpload({ name: "list.xlsx", bytes: xlsx() }),
+      checkAttachmentUpload({ name: "list.xlsx", bytes: await xlsx() }),
     ).resolves.toMatchObject({ ok: true });
     await expect(
       checkAttachmentUpload({

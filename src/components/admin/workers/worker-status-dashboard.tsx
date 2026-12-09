@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { formatDateTime, formatTime } from "@/lib/utils/date-format";
+import { formatTime } from "@/lib/utils/date-format";
 import { PermissionGuard } from "@/components/auth/PermissionGuard";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -13,190 +13,55 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from "@/components/ui/collapsible";
-import { Progress } from "@/components/ui/progress";
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
 import { cn } from "@/lib/utils";
 import { PERMISSIONS } from "@/core/domain/value-objects/permission-key";
 import {
-  MAINTENANCE_JOBS,
-  RESERVATION_JOBS,
-  TASK_JOBS,
-} from "@/core/domain/jobs/job-names";
-import {
   Activity,
   AlertCircle,
   CheckCircle2,
-  ChevronDown,
-  ChevronRight,
   Clock,
   Loader2,
-  Pause,
-  Play,
   RefreshCw,
   Server,
   ShieldCheck,
+  Trash2,
   Workflow,
   XCircle,
 } from "lucide-react";
 import { toast } from "sonner";
 import type {
-  FailedJobDto,
-  QueueStatusDto,
-  ScheduledJobDto,
+  QueueBacklogJobDto,
   WorkerDashboardDto,
 } from "@/interface-adapters/controllers/worker-status.controller";
 import {
+  clearFailedJobsAction,
+  getQueueBacklogAction,
   getWorkerDashboardAction,
+  removeFailedJobAction,
+  retryFailedJobAction,
   toggleQueuePauseAction,
+  toggleScheduledJobAction,
   triggerJobAction,
 } from "@/interface-adapters/controllers/worker-status.controller";
 
-const AUTO_REFRESH_INTERVAL = 30_000;
-
-const QUEUE_COPY: Record<
-  string,
-  { label: string; description: string; accent: string }
-> = {
-  email: {
-    label: "Email",
-    description: "Notifications and outbound transactional delivery.",
-    accent:
-      "from-sky-500/15 via-background to-transparent dark:from-sky-500/10",
-  },
-  tasks: {
-    label: "Tasks",
-    description: "Reminders, cleanup, and task-oriented automation.",
-    accent:
-      "from-indigo-500/15 via-background to-transparent dark:from-indigo-500/10",
-  },
-  maintenance: {
-    label: "Maintenance",
-    description: "Sync, housekeeping, backup, and platform jobs.",
-    accent:
-      "from-emerald-500/15 via-background to-transparent dark:from-emerald-500/10",
-  },
-};
-
-const JOB_COPY: Record<string, string> = {
-  [TASK_JOBS.CLEANUP_OLD_TASKS]:
-    "Daily retention cleanup for completed task history.",
-  [MAINTENANCE_JOBS.DETECT_STALE_CIS]:
-    "Flags configuration items that have not been refreshed on time.",
-  [MAINTENANCE_JOBS.OCI_RESOURCE_SYNC]:
-    "Full OCI resource inventory synchronization.",
-  [MAINTENANCE_JOBS.INTUNE_DEVICE_SYNC]:
-    "Imports Intune device state and reconciles asset links.",
-  [MAINTENANCE_JOBS.OCI_CRITICAL_SYNC]:
-    "High-frequency sync for critical OCI resources.",
-  [RESERVATION_JOBS.SEND_REMINDERS]:
-    "Sends reservation reminders before upcoming starts.",
-  [RESERVATION_JOBS.COMPLETE_EXPIRED]:
-    "Closes reservations whose active window has ended.",
-  [RESERVATION_JOBS.ACTIVATE_READY]:
-    "Promotes confirmed reservations into active use.",
-};
-
-function formatRelativeTime(timestamp: number): string {
-  const diff = timestamp - Date.now();
-  const absDiff = Math.abs(diff);
-  const isPast = diff < 0;
-
-  if (absDiff < 60_000) {
-    const secs = Math.round(absDiff / 1000);
-    return isPast ? `${secs}s ago` : `in ${secs}s`;
-  }
-  if (absDiff < 3_600_000) {
-    const mins = Math.round(absDiff / 60_000);
-    return isPast ? `${mins}m ago` : `in ${mins}m`;
-  }
-  if (absDiff < 86_400_000) {
-    const hours = Math.round(absDiff / 3_600_000);
-    return isPast ? `${hours}h ago` : `in ${hours}h`;
-  }
-  const days = Math.round(absDiff / 86_400_000);
-  return isPast ? `${days}d ago` : `in ${days}d`;
-}
-
-function formatAbsoluteTime(timestamp: number): string {
-  return formatDateTime(new Date(timestamp));
-}
-
-function describeCronPattern(pattern: string | null): string {
-  if (!pattern) return "Custom schedule";
-
-  const knownPatterns: Record<string, string> = {
-    "0 2 * * *": "Runs every day at 2:00 AM",
-    "0 3 * * *": "Runs every day at 3:00 AM",
-    "0 4 * * *": "Runs every day at 4:00 AM",
-    "0 5 * * *": "Runs every day at 5:00 AM",
-    "*/15 * * * *": "Runs every 15 minutes",
-    "*/30 * * * *": "Runs every 30 minutes",
-    "0 * * * *": "Runs every hour",
-  };
-
-  return knownPatterns[pattern] ?? "Recurring automation schedule";
-}
-
-function getQueueMeta(queueName: string) {
-  return (
-    QUEUE_COPY[queueName] ?? {
-      label: queueName,
-      description: "Background processing queue.",
-      accent:
-        "from-slate-500/10 via-background to-transparent dark:from-slate-500/5",
-    }
-  );
-}
-
-function getQueueState(queue: QueueStatusDto) {
-  if (queue.isPaused) {
-    return {
-      label: "Paused",
-      detail: "Queue is intentionally stopped from processing new jobs.",
-      badgeClassName:
-        "border-amber-200 bg-amber-50 text-amber-700 hover:bg-amber-50 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-400 dark:hover:bg-amber-950/60",
-      ringClassName: "bg-amber-500",
-      cardClassName: "border-amber-200/70 dark:border-amber-800/50",
-    };
-  }
-
-  if (queue.hasWorkers) {
-    return {
-      label: "Active",
-      detail: "Workers are attached and ready to process incoming work.",
-      badgeClassName:
-        "border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-50 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-400 dark:hover:bg-emerald-950/60",
-      ringClassName: "bg-emerald-500",
-      cardClassName: "border-emerald-200/70 dark:border-emerald-800/50",
-    };
-  }
-
-  return {
-    label: "No workers",
-    detail: "Queue exists, but no worker is currently attached to it.",
-    badgeClassName:
-      "border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-50 dark:border-rose-800 dark:bg-rose-950/60 dark:text-rose-400 dark:hover:bg-rose-950/60",
-    ringClassName: "bg-rose-500",
-    cardClassName: "border-rose-200/70 dark:border-rose-800/50",
-  };
-}
-
-function summarizeError(message?: string): string {
-  if (!message) return "Unknown error";
-  return message.length > 140 ? `${message.slice(0, 140)}...` : message;
-}
-
-function sumQueueMetric(
-  queues: QueueStatusDto[],
-  key: keyof QueueStatusDto["metrics"],
-): number {
-  return queues.reduce((sum, queue) => sum + queue.metrics[key], 0);
-}
+import {
+  AUTO_REFRESH_INTERVAL,
+  formatRelativeTime,
+  getQueueMeta,
+  sumQueueMetric,
+} from "./worker-helpers";
+import { QueueCard } from "./queue-card";
+import { ScheduledJobsSection } from "./scheduled-jobs-section";
+import { FailuresSection } from "./failures-section";
+import { PartialWarningsSection } from "./partial-warnings-section";
 
 function SummaryCard({
   icon: Icon,
@@ -266,601 +131,6 @@ function SummaryCard({
             </CardDescription>
           </div>
         </div>
-      </CardContent>
-    </Card>
-  );
-}
-
-function QueueMixBar({ queue }: { queue: QueueStatusDto }) {
-  const segments = [
-    {
-      key: "waiting",
-      label: "Waiting",
-      value: queue.metrics.waiting,
-      className: "bg-sky-500",
-    },
-    {
-      key: "active",
-      label: "Active",
-      value: queue.metrics.active,
-      className: "bg-indigo-500",
-    },
-    {
-      key: "completed",
-      label: "Completed",
-      value: queue.metrics.completed,
-      className: "bg-emerald-500",
-    },
-    {
-      key: "failed",
-      label: "Failed",
-      value: queue.metrics.failed,
-      className: "bg-rose-500",
-    },
-    {
-      key: "delayed",
-      label: "Delayed",
-      value: queue.metrics.delayed,
-      className: "bg-amber-500",
-    },
-  ];
-
-  const total = segments.reduce((sum, segment) => sum + segment.value, 0);
-
-  return (
-    <div className="space-y-3">
-      <div className="bg-muted/70 flex h-2 overflow-hidden rounded-full">
-        {total === 0 ? (
-          <div className="bg-border/80 h-full w-full" />
-        ) : (
-          segments
-            .filter((segment) => segment.value > 0)
-            .map((segment) => (
-              <div
-                key={segment.key}
-                className={cn("h-full", segment.className)}
-                style={{ width: `${(segment.value / total) * 100}%` }}
-              />
-            ))
-        )}
-      </div>
-      <div className="grid grid-cols-2 gap-2 text-xs sm:grid-cols-5">
-        {segments.map((segment) => (
-          <div
-            key={segment.key}
-            className="bg-background/70 flex min-w-0 items-center justify-between gap-2 overflow-hidden rounded-lg border px-2.5 py-2"
-          >
-            <div className="flex min-w-0 items-center gap-1.5">
-              <span
-                className={cn(
-                  "h-2 w-2 shrink-0 rounded-full",
-                  segment.className,
-                )}
-                aria-hidden="true"
-              />
-              <span className="text-muted-foreground truncate">
-                {segment.label}
-              </span>
-            </div>
-            <span className="shrink-0 font-medium tabular-nums">
-              {segment.value}
-            </span>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-function QueueCard({
-  queue,
-  isToggling,
-  onTogglePause,
-}: {
-  queue: QueueStatusDto;
-  isToggling: boolean;
-  onTogglePause: (name: string, pause: boolean) => void;
-}) {
-  const meta = getQueueMeta(queue.name);
-  const state = getQueueState(queue);
-  const backlog = queue.metrics.waiting + queue.metrics.delayed;
-  const inFlight =
-    queue.metrics.waiting + queue.metrics.active + queue.metrics.delayed;
-  const retainedJobs =
-    queue.metrics.waiting +
-    queue.metrics.active +
-    queue.metrics.completed +
-    queue.metrics.failed +
-    queue.metrics.delayed;
-  const backlogPressure =
-    retainedJobs === 0 ? 0 : Math.round((backlog / retainedJobs) * 100);
-  const failureDensity =
-    retainedJobs === 0
-      ? 0
-      : Math.round((queue.metrics.failed / retainedJobs) * 100);
-  const backlogLabel =
-    backlog === 0 ? "Clear lane" : backlog < 5 ? "Watch lane" : "Busy lane";
-  const failureLabel =
-    queue.metrics.failed === 0
-      ? "Clean history"
-      : queue.metrics.failed < 3
-        ? "Watch failures"
-        : "Failure hotspot";
-
-  return (
-    <Card
-      className={cn(
-        "overflow-hidden border shadow-sm",
-        state.cardClassName,
-        "bg-gradient-to-br",
-        meta.accent,
-      )}
-    >
-      <CardHeader className="space-y-5 pb-5">
-        <div className="flex items-start justify-between gap-4">
-          <div className="space-y-3">
-            <div className="flex flex-wrap items-center gap-2">
-              <span
-                className={cn("h-2.5 w-2.5 rounded-full", state.ringClassName)}
-                aria-hidden="true"
-              />
-              <Badge
-                variant="outline"
-                className={cn("capitalize", state.badgeClassName)}
-              >
-                {state.label}
-              </Badge>
-              <Badge variant="outline" className="bg-background/70">
-                {queue.hasWorkers ? "Worker attached" : "Worker missing"}
-              </Badge>
-              <Badge variant="outline" className="bg-background/70">
-                {inFlight === 0 ? "Idle lane" : `${inFlight} live jobs`}
-              </Badge>
-            </div>
-            <div>
-              <CardTitle className="text-xl">{meta.label}</CardTitle>
-              <p className="text-muted-foreground mt-1 text-sm leading-relaxed">
-                {meta.description}
-              </p>
-            </div>
-          </div>
-          <Button
-            variant={queue.isPaused ? "default" : "outline"}
-            size="sm"
-            className="min-w-28"
-            disabled={isToggling}
-            onClick={() => onTogglePause(queue.name, !queue.isPaused)}
-          >
-            {isToggling ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : queue.isPaused ? (
-              <Play className="h-4 w-4" />
-            ) : (
-              <Pause className="h-4 w-4" />
-            )}
-            {queue.isPaused ? "Resume queue" : "Pause queue"}
-          </Button>
-        </div>
-
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div className="bg-background/75 rounded-xl border p-3">
-            <p className="text-muted-foreground text-xs uppercase">
-              Retained jobs
-            </p>
-            <p className="mt-1 text-2xl font-semibold">{retainedJobs}</p>
-          </div>
-          <div className="bg-background/75 rounded-xl border p-3">
-            <p className="text-muted-foreground text-xs uppercase">Backlog</p>
-            <p className="mt-1 text-2xl font-semibold">{backlog}</p>
-          </div>
-          <div className="bg-background/75 rounded-xl border p-3">
-            <p className="text-muted-foreground text-xs uppercase">
-              Active now
-            </p>
-            <p className="mt-1 text-2xl font-semibold">
-              {queue.metrics.active}
-            </p>
-          </div>
-          <div className="bg-background/75 rounded-xl border p-3">
-            <p className="text-muted-foreground text-xs uppercase">
-              Failure count
-            </p>
-            <p className="mt-1 text-2xl font-semibold">
-              {queue.metrics.failed}
-            </p>
-          </div>
-        </div>
-      </CardHeader>
-
-      <CardContent className="grid gap-4 2xl:grid-cols-[1.12fr_0.88fr]">
-        <div className="bg-background/80 rounded-2xl border p-4">
-          <div className="mb-3 flex items-start justify-between gap-3">
-            <div>
-              <p className="text-sm font-medium">Traffic mix</p>
-              <p className="text-muted-foreground mt-1 text-xs leading-relaxed">
-                {state.detail}
-              </p>
-            </div>
-            <Badge variant="outline" className="bg-background/80">
-              {retainedJobs === 0 ? "No retained history" : "Retained snapshot"}
-            </Badge>
-          </div>
-          <QueueMixBar queue={queue} />
-        </div>
-
-        <div className="space-y-4">
-          <div className="bg-background/80 rounded-2xl border p-4">
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <p className="text-sm font-medium">Backlog pressure</p>
-                <p className="text-muted-foreground mt-1 text-xs leading-relaxed">
-                  {backlogLabel}. Waiting and delayed work relative to retained
-                  queue history.
-                </p>
-              </div>
-              <p className="text-lg font-semibold">{backlogPressure}%</p>
-            </div>
-            <Progress value={backlogPressure} className="bg-muted mt-4 h-2.5" />
-          </div>
-
-          <div className="bg-background/80 rounded-2xl border p-4">
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <p className="text-sm font-medium">Failure density</p>
-                <p className="text-muted-foreground mt-1 text-xs leading-relaxed">
-                  {failureLabel}. Failed jobs as a share of retained queue
-                  activity.
-                </p>
-              </div>
-              <p className="text-lg font-semibold">{failureDensity}%</p>
-            </div>
-            <Progress value={failureDensity} className="bg-muted mt-4 h-2.5" />
-          </div>
-        </div>
-      </CardContent>
-    </Card>
-  );
-}
-
-function ScheduledJobsSection({
-  jobs,
-  triggeringJob,
-  onTrigger,
-}: {
-  jobs: ScheduledJobDto[];
-  triggeringJob: string | null;
-  onTrigger: (queueName: string, jobName: string, jobKey: string) => void;
-}) {
-  const nextScheduled = jobs[0];
-
-  return (
-    <Card className="border-border/60 overflow-hidden shadow-sm">
-      <CardHeader className="bg-muted/20 space-y-4 border-b pb-5">
-        <div className="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
-          <div>
-            <div className="flex items-center gap-2">
-              <Clock className="text-muted-foreground h-5 w-5" />
-              <CardTitle>Scheduled jobs</CardTitle>
-              <Badge variant="secondary">{jobs.length}</Badge>
-            </div>
-            <CardDescription className="mt-2 text-sm leading-relaxed">
-              Recurring automation across task cleanup, cloud sync, and
-              maintenance flows.
-            </CardDescription>
-          </div>
-          <div className="bg-background/80 rounded-2xl border px-4 py-3 text-sm shadow-sm">
-            <p className="text-muted-foreground text-xs uppercase">Next run</p>
-            <p className="mt-1 text-lg font-semibold">
-              {nextScheduled
-                ? `${formatRelativeTime(nextScheduled.nextRun)}`
-                : "No jobs scheduled"}
-            </p>
-            {nextScheduled ? (
-              <p className="text-muted-foreground mt-1 text-xs">
-                {formatAbsoluteTime(nextScheduled.nextRun)}
-              </p>
-            ) : null}
-          </div>
-        </div>
-      </CardHeader>
-
-      <CardContent className="p-6">
-        {jobs.length === 0 ? (
-          <div className="text-muted-foreground bg-muted/20 flex min-h-44 items-center justify-center rounded-xl border border-dashed px-6 text-center text-sm">
-            No scheduled jobs were detected. Verify the worker process is alive
-            and has registered recurring jobs.
-          </div>
-        ) : (
-          <div className="grid gap-4 2xl:grid-cols-2">
-            {jobs.map((job, index) => (
-              <div
-                key={job.key}
-                className={cn(
-                  "bg-background/85 relative overflow-hidden rounded-2xl border p-4 shadow-sm",
-                  index === 0
-                    ? "border-emerald-200 bg-emerald-50/40 dark:border-emerald-800/50 dark:bg-emerald-950/30"
-                    : "border-border/60",
-                )}
-              >
-                <div
-                  className={cn(
-                    "absolute inset-y-5 left-0 w-1 rounded-full",
-                    index === 0
-                      ? "bg-emerald-500"
-                      : "bg-slate-300 dark:bg-slate-600",
-                  )}
-                />
-                <div className="pl-4">
-                  <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div className="space-y-2">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-mono text-sm font-medium">
-                          {job.name}
-                        </span>
-                        {index === 0 ? (
-                          <Badge variant="secondary">Next up</Badge>
-                        ) : null}
-                      </div>
-                      <p className="text-muted-foreground text-sm leading-relaxed">
-                        {JOB_COPY[job.name] ?? "Recurring background job."}
-                      </p>
-                    </div>
-
-                    <div className="bg-background/90 rounded-2xl border px-3 py-2 text-right shadow-sm">
-                      <p className="text-muted-foreground text-[11px] font-medium tracking-[0.16em] uppercase">
-                        Launch window
-                      </p>
-                      <p className="mt-1 text-lg font-semibold">
-                        {formatRelativeTime(job.nextRun)}
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="mt-4 grid gap-3 sm:grid-cols-3">
-                    <div className="bg-muted/20 rounded-xl border p-3">
-                      <p className="text-muted-foreground text-[11px] font-medium tracking-[0.16em] uppercase">
-                        Queue
-                      </p>
-                      <p className="mt-2 font-medium">
-                        {getQueueMeta(job.queueName).label}
-                      </p>
-                    </div>
-                    <div className="bg-muted/20 rounded-xl border p-3">
-                      <p className="text-muted-foreground text-[11px] font-medium tracking-[0.16em] uppercase">
-                        Cadence
-                      </p>
-                      <p className="mt-2 text-sm font-medium">
-                        {describeCronPattern(job.pattern)}
-                      </p>
-                      <p className="text-muted-foreground mt-1 font-mono text-xs">
-                        {job.pattern ?? "No cron pattern"}
-                      </p>
-                    </div>
-                    <div className="bg-muted/20 rounded-xl border p-3">
-                      <p className="text-muted-foreground text-[11px] font-medium tracking-[0.16em] uppercase">
-                        Exact time
-                      </p>
-                      <p className="mt-2 text-sm font-medium">
-                        {formatAbsoluteTime(job.nextRun)}
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="mt-4 flex justify-end">
-                    <Button
-                      variant={index === 0 ? "default" : "outline"}
-                      size="sm"
-                      className="w-full sm:w-auto"
-                      disabled={triggeringJob === job.key}
-                      onClick={() =>
-                        onTrigger(job.queueName, job.name, job.key)
-                      }
-                    >
-                      {triggeringJob === job.key ? (
-                        <Loader2 className="h-4 w-4 animate-spin" />
-                      ) : (
-                        <Play className="h-4 w-4" />
-                      )}
-                      Run now
-                    </Button>
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </CardContent>
-    </Card>
-  );
-}
-
-function FailuresSection({
-  jobs,
-  referenceTimestamp,
-}: {
-  jobs: FailedJobDto[];
-  referenceTimestamp: number;
-}) {
-  const [expandedId, setExpandedId] = useState<string | null>(null);
-  const latestFailure = jobs[0];
-  const persistentFailures = jobs.filter((job) => job.attemptsMade >= 3).length;
-  const impactedQueues = new Set(jobs.map((job) => job.queueName)).size;
-  const weekOldFailures = jobs.filter(
-    (job) =>
-      referenceTimestamp - (job.finishedOn ?? job.timestamp) >
-      7 * 24 * 60 * 60 * 1000,
-  ).length;
-
-  return (
-    <Card className="border-border/60 overflow-hidden shadow-sm">
-      <CardHeader className="bg-muted/20 space-y-4 border-b pb-5">
-        <div className="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
-          <div>
-            <div className="flex items-center gap-2">
-              <AlertCircle className="text-muted-foreground h-5 w-5" />
-              <CardTitle>Recent failures</CardTitle>
-              <Badge variant={jobs.length > 0 ? "destructive" : "secondary"}>
-                {jobs.length}
-              </Badge>
-            </div>
-            <CardDescription className="mt-2 text-sm leading-relaxed">
-              Inspect retried jobs, understand failure reasons, and verify
-              whether incidents are still current.
-            </CardDescription>
-          </div>
-          <div className="bg-background/80 rounded-2xl border px-4 py-3 text-sm shadow-sm">
-            <p className="text-muted-foreground text-xs uppercase">
-              Latest failure
-            </p>
-            <p className="mt-1 text-lg font-semibold">
-              {latestFailure
-                ? formatRelativeTime(
-                    latestFailure.finishedOn ?? latestFailure.timestamp,
-                  )
-                : "No failures retained"}
-            </p>
-          </div>
-        </div>
-
-        {jobs.length > 0 ? (
-          <div className="grid gap-3 sm:grid-cols-3">
-            <div className="bg-background/85 rounded-2xl border p-3 shadow-sm">
-              <p className="text-muted-foreground text-[11px] font-medium tracking-[0.16em] uppercase">
-                Persistent
-              </p>
-              <p className="mt-2 text-2xl font-semibold">
-                {persistentFailures}
-              </p>
-              <p className="text-muted-foreground mt-1 text-xs">
-                failures with 3 or more attempts
-              </p>
-            </div>
-            <div className="bg-background/85 rounded-2xl border p-3 shadow-sm">
-              <p className="text-muted-foreground text-[11px] font-medium tracking-[0.16em] uppercase">
-                Impacted queues
-              </p>
-              <p className="mt-2 text-2xl font-semibold">{impactedQueues}</p>
-              <p className="text-muted-foreground mt-1 text-xs">
-                queues represented in retained failures
-              </p>
-            </div>
-            <div className="bg-background/85 rounded-2xl border p-3 shadow-sm">
-              <p className="text-muted-foreground text-[11px] font-medium tracking-[0.16em] uppercase">
-                Older than 7d
-              </p>
-              <p className="mt-2 text-2xl font-semibold">{weekOldFailures}</p>
-              <p className="text-muted-foreground mt-1 text-xs">
-                failures still visible in history
-              </p>
-            </div>
-          </div>
-        ) : null}
-      </CardHeader>
-
-      <CardContent className="p-6">
-        {jobs.length === 0 ? (
-          <div className="bg-muted/20 flex min-h-44 flex-col items-center justify-center rounded-xl border border-dashed px-6 text-center">
-            <CheckCircle2 className="mb-3 h-6 w-6 text-emerald-500" />
-            <p className="font-medium">No recent failures</p>
-            <p className="text-muted-foreground mt-1 text-sm">
-              The retained job history is currently clean.
-            </p>
-          </div>
-        ) : (
-          <div className="space-y-3">
-            {jobs.map((job) => {
-              const failureTime = job.finishedOn ?? job.timestamp;
-              const isExpanded = expandedId === job.id;
-              const severity =
-                job.attemptsMade >= 3
-                  ? {
-                      border: "border-rose-200 dark:border-rose-800/60",
-                      rail: "bg-rose-500",
-                      badge:
-                        "border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-800 dark:bg-rose-950/60 dark:text-rose-400",
-                    }
-                  : {
-                      border: "border-amber-200 dark:border-amber-800/60",
-                      rail: "bg-amber-500",
-                      badge:
-                        "border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-400",
-                    };
-
-              return (
-                <Collapsible
-                  key={`${job.queueName}-${job.id}`}
-                  open={isExpanded}
-                  onOpenChange={(open) => setExpandedId(open ? job.id : null)}
-                >
-                  <div
-                    className={cn(
-                      "bg-background/85 relative overflow-hidden rounded-2xl border shadow-sm",
-                      severity.border,
-                    )}
-                  >
-                    <div
-                      className={cn(
-                        "absolute inset-y-0 left-0 w-1.5",
-                        severity.rail,
-                      )}
-                    />
-                    <CollapsibleTrigger asChild>
-                      <button className="w-full p-4 pl-5 text-left">
-                        <div className="flex items-start justify-between gap-4">
-                          <div className="min-w-0 space-y-3">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <Badge variant="outline" className="capitalize">
-                                {getQueueMeta(job.queueName).label}
-                              </Badge>
-                              <Badge
-                                variant="outline"
-                                className={severity.badge}
-                              >
-                                {job.attemptsMade} attempt
-                                {job.attemptsMade === 1 ? "" : "s"}
-                              </Badge>
-                            </div>
-                            <div>
-                              <p className="font-mono text-sm font-medium">
-                                {job.name}
-                              </p>
-                              <p className="text-muted-foreground mt-1 text-sm">
-                                {summarizeError(job.failedReason)}
-                              </p>
-                            </div>
-                            <p className="text-muted-foreground text-xs">
-                              {formatRelativeTime(failureTime)} ·{" "}
-                              {formatAbsoluteTime(failureTime)}
-                            </p>
-                          </div>
-
-                          <div className="text-muted-foreground flex items-center gap-2 text-sm">
-                            <span>{isExpanded ? "Hide" : "Details"}</span>
-                            {isExpanded ? (
-                              <ChevronDown className="h-4 w-4" />
-                            ) : (
-                              <ChevronRight className="h-4 w-4" />
-                            )}
-                          </div>
-                        </div>
-                      </button>
-                    </CollapsibleTrigger>
-
-                    <CollapsibleContent>
-                      <div className="px-5 pb-5">
-                        <ScrollArea className="bg-muted/20 max-h-48 rounded-lg border">
-                          <pre className="p-4 text-xs leading-relaxed break-all whitespace-pre-wrap">
-                            {job.failedReason ?? "Unknown error"}
-                          </pre>
-                        </ScrollArea>
-                      </div>
-                    </CollapsibleContent>
-                  </div>
-                </Collapsible>
-              );
-            })}
-          </div>
-        )}
       </CardContent>
     </Card>
   );
@@ -971,6 +241,13 @@ export function WorkerStatusDashboard() {
   const [lastRefresh, setLastRefresh] = useState<Date | null>(null);
   const [triggeringJob, setTriggeringJob] = useState<string | null>(null);
   const [togglingQueue, setTogglingQueue] = useState<string | null>(null);
+  const [togglingJob, setTogglingJob] = useState<string | null>(null);
+  const [retryingJobId, setRetryingJobId] = useState<string | null>(null);
+  const [removingJobId, setRemovingJobId] = useState<string | null>(null);
+  const [clearingFailed, setClearingFailed] = useState(false);
+  const [inspectQueue, setInspectQueue] = useState<string | null>(null);
+  const [backlogJobs, setBacklogJobs] = useState<QueueBacklogJobDto[]>([]);
+  const [loadingBacklog, setLoadingBacklog] = useState(false);
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const deferredRefreshRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -1060,9 +337,136 @@ export function WorkerStatusDashboard() {
     }
   };
 
+  const handleToggleScheduledJob = async (
+    queueName: string,
+    jobName: string,
+    enabled: boolean,
+  ) => {
+    setTogglingJob(jobName);
+    try {
+      const result = await toggleScheduledJobAction(
+        queueName,
+        jobName,
+        enabled,
+      );
+      if (result.success) {
+        toast.success(
+          `Scheduled job "${jobName}" ${enabled ? "enabled" : "disabled"}`,
+        );
+        await fetchDashboard("refresh");
+      } else {
+        toast.error("Failed to update scheduled job", {
+          description: result.error,
+        });
+      }
+    } catch {
+      toast.error("Failed to update scheduled job");
+    } finally {
+      setTogglingJob(null);
+    }
+  };
+
+  const handleRetryFailedJob = async (queueName: string, jobId: string) => {
+    setRetryingJobId(jobId);
+    try {
+      const result = await retryFailedJobAction(queueName, jobId);
+      if (result.success) {
+        toast.success("Job queued for retry");
+        await fetchDashboard("refresh");
+      } else {
+        toast.error("Failed to retry job", { description: result.error });
+      }
+    } catch {
+      toast.error("Failed to retry job");
+    } finally {
+      setRetryingJobId(null);
+    }
+  };
+
+  const handleRemoveFailedJob = async (queueName: string, jobId: string) => {
+    setRemovingJobId(jobId);
+    try {
+      const result = await removeFailedJobAction(queueName, jobId);
+      if (result.success) {
+        toast.success("Failed job dismissed");
+        await fetchDashboard("refresh");
+      } else {
+        toast.error("Failed to dismiss job", { description: result.error });
+      }
+    } catch {
+      toast.error("Failed to dismiss job");
+    } finally {
+      setRemovingJobId(null);
+    }
+  };
+
+  const handleClearAllFailed = async () => {
+    setClearingFailed(true);
+    try {
+      const result = await clearFailedJobsAction();
+      if (result.success) {
+        toast.success(
+          `Cleared ${result.data.removedCount} failed job${result.data.removedCount === 1 ? "" : "s"}`,
+        );
+        await fetchDashboard("refresh");
+      } else {
+        toast.error("Failed to clear failed jobs", {
+          description: result.error,
+        });
+      }
+    } catch {
+      toast.error("Failed to clear failed jobs");
+    } finally {
+      setClearingFailed(false);
+    }
+  };
+
+  const handleInspectBacklog = async (queueName: string) => {
+    setInspectQueue(queueName);
+    setLoadingBacklog(true);
+    setBacklogJobs([]);
+    try {
+      const result = await getQueueBacklogAction(queueName);
+      if (result.success) {
+        setBacklogJobs(result.data);
+      } else {
+        toast.error("Failed to inspect queue backlog", {
+          description: result.error,
+        });
+      }
+    } catch {
+      toast.error("Failed to inspect queue backlog");
+    } finally {
+      setLoadingBacklog(false);
+    }
+  };
+
+  const handleCancelBacklogJob = async (queueName: string, jobId: string) => {
+    setRemovingJobId(jobId);
+    try {
+      const result = await removeFailedJobAction(queueName, jobId);
+      if (result.success) {
+        toast.success("Queued job removed");
+        setBacklogJobs((prev) => prev.filter((j) => j.id !== jobId));
+        await fetchDashboard("refresh");
+      } else {
+        toast.error("Failed to remove job", { description: result.error });
+      }
+    } catch {
+      toast.error("Failed to remove job");
+    } finally {
+      setRemovingJobId(null);
+    }
+  };
+
   const queues = data?.queues ?? [];
-  const scheduledJobs = [...(data?.scheduledJobs ?? [])].sort(
-    (a, b) => a.nextRun - b.nextRun,
+  const scheduledJobs = [...(data?.scheduledJobs ?? [])].sort((a, b) => {
+    if (a.enabled !== b.enabled) return a.enabled ? -1 : 1;
+    return a.nextRun - b.nextRun;
+  });
+  const scheduledJobNames = new Set(scheduledJobs.map((j) => j.name));
+  const disabledJobNames = new Set(
+    scheduledJobs.filter((j) => !j.enabled).map((j) => j.name),
   );
   const failedJobs = [...(data?.recentFailedJobs ?? [])].sort(
     (a, b) => (b.finishedOn ?? b.timestamp) - (a.finishedOn ?? a.timestamp),
@@ -1081,7 +485,9 @@ export function WorkerStatusDashboard() {
   const totalCompleted = sumQueueMetric(queues, "completed");
   const liveWorkload = totalWaiting + totalActive + totalDelayed;
   const latestFailure = failedJobs[0];
-  const nextScheduledJob = scheduledJobs[0];
+  const nextScheduledJob = scheduledJobs.find(
+    (job) => job.enabled && job.nextRun > 0,
+  );
   const queuesWithBacklog = queues.filter(
     (queue) => queue.metrics.waiting + queue.metrics.delayed > 0,
   ).length;
@@ -1486,6 +892,7 @@ export function WorkerStatusDashboard() {
                       queue={queue}
                       isToggling={togglingQueue === queue.name}
                       onTogglePause={handleTogglePause}
+                      onInspectBacklog={handleInspectBacklog}
                     />
                   ))}
                 </div>
@@ -1511,16 +918,109 @@ export function WorkerStatusDashboard() {
                 <ScheduledJobsSection
                   jobs={scheduledJobs}
                   triggeringJob={triggeringJob}
+                  togglingJob={togglingJob}
                   onTrigger={handleTriggerJob}
+                  onToggleEnabled={handleToggleScheduledJob}
                 />
                 <FailuresSection
                   jobs={failedJobs}
+                  scheduledJobNames={scheduledJobNames}
+                  disabledJobNames={disabledJobNames}
                   referenceTimestamp={lastRefresh?.getTime() ?? 0}
+                  retryingJobId={retryingJobId}
+                  removingJobId={removingJobId}
+                  clearingFailed={clearingFailed}
+                  togglingJob={togglingJob}
+                  onRetryJob={handleRetryFailedJob}
+                  onRemoveJob={handleRemoveFailedJob}
+                  onClearAllFailed={handleClearAllFailed}
+                  onDisableJob={(queueName, jobName) =>
+                    handleToggleScheduledJob(queueName, jobName, false)
+                  }
                 />
               </div>
             </section>
+
+            <PartialWarningsSection
+              warnings={data?.recentCompletedWarnings ?? []}
+            />
           </>
         )}
+
+        <Dialog
+          open={inspectQueue !== null}
+          onOpenChange={(open) => {
+            if (!open) setInspectQueue(null);
+          }}
+        >
+          <DialogContent className="max-w-2xl">
+            <DialogHeader>
+              <DialogTitle>
+                Queue backlog:{" "}
+                {inspectQueue ? getQueueMeta(inspectQueue).label : ""}
+              </DialogTitle>
+              <DialogDescription>
+                Active, waiting, and delayed jobs currently queued in Redis.
+              </DialogDescription>
+            </DialogHeader>
+
+            {loadingBacklog ? (
+              <div className="flex items-center justify-center py-10">
+                <Loader2 className="text-muted-foreground h-6 w-6 animate-spin" />
+              </div>
+            ) : backlogJobs.length === 0 ? (
+              <div className="text-muted-foreground rounded-xl border border-dashed py-10 text-center text-sm">
+                No active, waiting, or delayed jobs found in this queue.
+              </div>
+            ) : (
+              <ScrollArea className="max-h-96 pr-3">
+                <div className="space-y-3">
+                  {backlogJobs.map((job) => (
+                    <div
+                      key={`${job.queueName}-${job.id}`}
+                      className="bg-muted/20 rounded-xl border p-3 text-sm"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-mono font-medium">
+                            {job.name}
+                          </span>
+                          <Badge variant="outline" className="capitalize">
+                            {job.state}
+                          </Badge>
+                        </div>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          disabled={removingJobId === job.id}
+                          onClick={() =>
+                            handleCancelBacklogJob(job.queueName, job.id)
+                          }
+                        >
+                          {removingJobId === job.id ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          ) : (
+                            <Trash2 className="h-3.5 w-3.5" />
+                          )}
+                          Remove
+                        </Button>
+                      </div>
+                      <p className="text-muted-foreground mt-1 text-xs">
+                        ID: <span className="font-mono">{job.id}</span> · Queued{" "}
+                        {formatRelativeTime(job.timestamp)}
+                      </p>
+                      {job.data !== undefined ? (
+                        <pre className="bg-background/80 mt-2 max-h-24 overflow-auto rounded border p-2 text-[11px]">
+                          {JSON.stringify(job.data, null, 2)}
+                        </pre>
+                      ) : null}
+                    </div>
+                  ))}
+                </div>
+              </ScrollArea>
+            )}
+          </DialogContent>
+        </Dialog>
       </div>
     </PermissionGuard>
   );

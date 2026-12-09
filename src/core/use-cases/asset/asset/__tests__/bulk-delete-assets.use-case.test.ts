@@ -34,6 +34,7 @@ describe("BulkDeleteAssetsUseCase", () => {
       requestedCount: 0,
       deletedCount: 0,
       skippedCount: 0,
+      skippedReasons: [],
     });
     expect(mockDeleteAssetUseCase.execute).not.toHaveBeenCalled();
   });
@@ -41,6 +42,7 @@ describe("BulkDeleteAssetsUseCase", () => {
   it("soft deletes every asset that has no blockers", async () => {
     mockDeleteAssetUseCase.execute.mockResolvedValue({
       canDelete: true,
+      assetTag: "LAPTOP-001",
       blockers: [],
     });
 
@@ -50,15 +52,21 @@ describe("BulkDeleteAssetsUseCase", () => {
       requestedCount: 3,
       deletedCount: 3,
       skippedCount: 0,
+      skippedReasons: [],
     });
     expect(mockDeleteAssetUseCase.executeSoftDelete).toHaveBeenCalledTimes(3);
   });
 
   it("skips assets that have blockers without soft deleting them", async () => {
     mockDeleteAssetUseCase.execute
-      .mockResolvedValueOnce({ canDelete: true, blockers: [] })
+      .mockResolvedValueOnce({
+        canDelete: true,
+        assetTag: "LAPTOP-001",
+        blockers: [],
+      })
       .mockResolvedValueOnce({
         canDelete: false,
+        assetTag: "LAPTOP-002",
         blockers: ["1 active assignment(s). Unassign the asset first."],
       });
 
@@ -68,6 +76,13 @@ describe("BulkDeleteAssetsUseCase", () => {
       requestedCount: 2,
       deletedCount: 1,
       skippedCount: 1,
+      skippedReasons: [
+        {
+          id: "blocked",
+          assetTag: "LAPTOP-002",
+          blockers: ["1 active assignment(s). Unassign the asset first."],
+        },
+      ],
     });
     expect(mockDeleteAssetUseCase.executeSoftDelete).toHaveBeenCalledTimes(1);
     expect(mockDeleteAssetUseCase.executeSoftDelete).toHaveBeenCalledWith(
@@ -86,6 +101,12 @@ describe("BulkDeleteAssetsUseCase", () => {
       requestedCount: 1,
       deletedCount: 0,
       skippedCount: 1,
+      skippedReasons: [
+        {
+          id: "missing",
+          blockers: ["Asset not found."],
+        },
+      ],
     });
     expect(mockDeleteAssetUseCase.executeSoftDelete).not.toHaveBeenCalled();
   });

@@ -18,6 +18,9 @@ import { RefreshCw } from "lucide-react";
 import { SystemHealthPanel } from "./panels/SystemHealthPanel";
 import { SystemInfoPanel } from "./panels/SystemInfoPanel";
 import { EmailTestPanel } from "./panels/EmailTestPanel";
+import { DemoDataCleanupPanel } from "./panels/DemoDataCleanupPanel";
+import { PermissionGuard } from "@/components/auth/PermissionGuard";
+import { PERMISSIONS } from "@/core/domain/value-objects/permission-key";
 
 export function SystemSetupDashboard() {
   const [autoRefreshInterval, setAutoRefreshInterval] = useState<string>("off");
@@ -148,6 +151,13 @@ export function SystemSetupDashboard() {
       <section className="space-y-4">
         <EmailTestPanel />
       </section>
+
+      {/* Seeded Demo Data Cleanup Section (System Administrators with DB restore permission) */}
+      <PermissionGuard permission={PERMISSIONS.DATABASE_RESTORE}>
+        <section className="space-y-4">
+          <DemoDataCleanupPanel />
+        </section>
+      </PermissionGuard>
     </div>
   );
 }

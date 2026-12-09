@@ -55,4 +55,5 @@ export interface IOciSyncLogRepository {
   update(id: string, data: OciSyncLogUpdateInput): Promise<OciSyncLogRecord>;
   findById(id: string): Promise<OciSyncLogRecord | null>;
   findLatest(limit?: number): Promise<OciSyncLogRecord[]>;
+  markStaleInProgressAsFailed(olderThanMs: number): Promise<number>;
 }

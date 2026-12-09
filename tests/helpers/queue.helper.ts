@@ -87,6 +87,18 @@ export class MockJobQueueService implements IJobQueueService {
     this.updateMetrics(_queueName, prevState, null);
   }
 
+  async retryJob(_queueName: string, _jobId: string): Promise<void> {
+    // Mock implementation - no-op for tests
+  }
+
+  async clearFailedJobs(_queueName: string): Promise<number> {
+    return 0;
+  }
+
+  async getJobsByStates(): Promise<QueueJobSummary[]> {
+    return [];
+  }
+
   async removeRepeatableJob(
     _queueName: string,
     _repeatJobKey: string,
