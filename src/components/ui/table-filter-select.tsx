@@ -90,18 +90,22 @@ export function TableFilterSelect({
   );
 
   const selectedOption = options.find((opt) => opt.value === value);
-  const displayValue = selectedOption?.label ?? placeholder;
+  const displayValue =
+    selectedOption?.label ?? allLabel ?? `All ${placeholder}`;
 
   return (
-    <div className={cn("flex items-center gap-2", className)}>
+    <div className={cn("flex items-center gap-1.5", className)}>
       <Select value={value} onValueChange={onChange} disabled={disabled}>
-        <SelectTrigger className="w-[170px]">
+        <SelectTrigger
+          className="h-9 w-auto min-w-36"
+          aria-label={allLabel ?? placeholder}
+        >
           <SelectValue placeholder={placeholder}>
             <div className="flex items-center gap-2">
               {selectedOption?.icon && (
-                <selectedOption.icon className="h-4 w-4" />
+                <selectedOption.icon className="h-4 w-4 shrink-0" />
               )}
-              <span>{displayValue}</span>
+              <span className="truncate">{displayValue}</span>
             </div>
           </SelectValue>
         </SelectTrigger>
@@ -147,4 +151,25 @@ export function TableFilterSelect({
       )}
     </div>
   );
+}
+
+/**
+ * Derive sorted, deduplicated `FilterOption[]` from table rows.
+ */
+export function buildFacetOptions<T>(
+  rows: readonly T[],
+  getValue: (row: T) => string | null | undefined,
+  formatLabel?: (value: string) => string,
+): FilterOption[] {
+  const unique = new Set<string>();
+  for (const row of rows) {
+    const val = getValue(row);
+    if (val) unique.add(val);
+  }
+  return Array.from(unique)
+    .sort((a, b) => a.localeCompare(b))
+    .map((val) => ({
+      value: val,
+      label: formatLabel ? formatLabel(val) : val,
+    }));
 }

@@ -1,6 +1,14 @@
 "use client";
+"use no memo";
 
 import { useEffect, useState } from "react";
+import type { ColumnDef } from "@tanstack/react-table";
+import {
+  DataTable,
+  DataTableColumnHeader,
+  EntityTitleCell,
+  NumericCell,
+} from "@/components/ui/data-table";
 import {
   Card,
   CardContent,
@@ -199,59 +207,116 @@ export function LicenseComplianceReport() {
         )}
       </CardHeader>
       <CardContent>
-        {data && data.items.length > 0 ? (
-          <div className="overflow-x-auto">
-            <table className="w-full">
-              <thead>
-                <tr className="border-b">
-                  <th className="p-2 text-left font-medium">Product</th>
-                  <th className="p-2 text-right font-medium">Purchased</th>
-                  <th className="p-2 text-right font-medium">Allocated</th>
-                  <th className="p-2 text-right font-medium">Utilization</th>
-                  <th className="p-2 text-right font-medium">Expiry</th>
-                  <th className="p-2 text-right font-medium">Cost</th>
-                  <th className="p-2 text-center font-medium">Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.items.map((item, index) => (
-                  <tr key={index} className="border-b last:border-0">
-                    <td className="p-2">
-                      <div className="font-medium">{item.productName}</div>
-                      <div className="text-muted-foreground text-xs">
-                        {item.productCode}
-                      </div>
-                    </td>
-                    <td className="p-2 text-right">{item.purchasedQuantity}</td>
-                    <td className="p-2 text-right">{item.allocatedQuantity}</td>
-                    <td className="p-2 text-right">
-                      {item.utilizationPercent}%
-                    </td>
-                    <td className="p-2 text-right">
-                      {item.daysUntilExpiry !== null
-                        ? item.daysUntilExpiry < 0
-                          ? `${Math.abs(item.daysUntilExpiry)}d ago`
-                          : `${item.daysUntilExpiry}d`
-                        : "No expiry"}
-                    </td>
-                    <td className="p-2 text-right">
-                      {item.totalCost !== null
-                        ? `${item.totalCost.toLocaleString()} ${item.currency ?? ""}`
-                        : "-"}
-                    </td>
-                    <td className="p-2 text-center">
-                      {getStatusBadge(item.status)}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        ) : (
-          <div className="text-muted-foreground flex h-32 items-center justify-center">
-            No license entitlements found
-          </div>
-        )}
+        <DataTable
+          columns={
+            [
+              {
+                accessorKey: "productName",
+                header: ({ column }) => (
+                  <DataTableColumnHeader column={column} title="Product" />
+                ),
+                cell: ({ row }) => (
+                  <EntityTitleCell
+                    title={row.original.productName}
+                    subtitle={row.original.productCode}
+                    monoSubtitle
+                  />
+                ),
+              },
+              {
+                accessorKey: "purchasedQuantity",
+                header: ({ column }) => (
+                  <DataTableColumnHeader
+                    column={column}
+                    title="Purchased"
+                    align="right"
+                  />
+                ),
+                cell: ({ row }) => (
+                  <NumericCell value={row.original.purchasedQuantity} />
+                ),
+              },
+              {
+                accessorKey: "allocatedQuantity",
+                header: ({ column }) => (
+                  <DataTableColumnHeader
+                    column={column}
+                    title="Allocated"
+                    align="right"
+                  />
+                ),
+                cell: ({ row }) => (
+                  <NumericCell value={row.original.allocatedQuantity} />
+                ),
+              },
+              {
+                accessorKey: "utilizationPercent",
+                header: ({ column }) => (
+                  <DataTableColumnHeader
+                    column={column}
+                    title="Utilization"
+                    align="right"
+                  />
+                ),
+                cell: ({ row }) => (
+                  <NumericCell value={`${row.original.utilizationPercent}%`} />
+                ),
+              },
+              {
+                accessorKey: "daysUntilExpiry",
+                header: ({ column }) => (
+                  <DataTableColumnHeader
+                    column={column}
+                    title="Expiry"
+                    align="right"
+                  />
+                ),
+                cell: ({ row }) => (
+                  <NumericCell
+                    value={
+                      row.original.daysUntilExpiry !== null
+                        ? row.original.daysUntilExpiry < 0
+                          ? `${Math.abs(row.original.daysUntilExpiry)}d ago`
+                          : `${row.original.daysUntilExpiry}d`
+                        : "No expiry"
+                    }
+                  />
+                ),
+              },
+              {
+                accessorKey: "totalCost",
+                header: ({ column }) => (
+                  <DataTableColumnHeader
+                    column={column}
+                    title="Cost"
+                    align="right"
+                  />
+                ),
+                cell: ({ row }) => (
+                  <NumericCell
+                    value={
+                      row.original.totalCost !== null
+                        ? `${row.original.totalCost.toLocaleString()} ${row.original.currency ?? ""}`
+                        : null
+                    }
+                  />
+                ),
+              },
+              {
+                accessorKey: "status",
+                header: ({ column }) => (
+                  <DataTableColumnHeader column={column} title="Status" />
+                ),
+                cell: ({ row }) => getStatusBadge(row.original.status),
+              },
+            ] satisfies ColumnDef<NonNullable<typeof data>["items"][number]>[]
+          }
+          data={data?.items ?? []}
+          showColumnToggle={false}
+          hidePaginationIfSinglePage
+          searchPlaceholder="Search entitlements..."
+          emptyMessage="No license entitlements found."
+        />
       </CardContent>
     </Card>
   );

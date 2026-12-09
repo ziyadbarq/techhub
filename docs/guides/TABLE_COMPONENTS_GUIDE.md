@@ -4,11 +4,12 @@
 
 ## Overview
 
-The table system provides a consistent, DRY approach to building tables across the application. It consists of:
+The table system provides a consistent, DRY, SOLID approach to building tables across the application. It consists of:
 
+- **Modular `DataTable` Core** (`src/components/ui/data-table.tsx` + `src/components/ui/data-table/`) — orchestrator, `TableToolbar`, `DataTableColumnHeader` (hover-only unsorted icon), `DataTablePagination` (`tabular-nums`), `DataTableEmpty` (with Clear Filters CTA), and shared cell primitives (`CopyableCodeCell`, `EntityTitleCell`, `DateCell`, `StatusBadgeCell`, `NumericCell`)
+- **Column & Action Builders** (`src/lib/table-utils.tsx`) — `buildSelectColumn`, `buildActionsColumn`, `buildTitleColumn`, `buildCodeColumn`, `buildStatusColumn`, `buildDateColumn`
 - **6 Custom Hooks** - State management, filtering, URL sync, presets, column visibility
-- **Enhanced DataTable Component** - Controlled state support, preset filters slot
-- **3 Filter Components** - Search, select dropdowns, preset buttons
+- **3 Filter Components** - `TableSearch`, `TableFilterSelect` (with `buildFacetOptions`), `TablePresetFilters`
 
 ## Quick Start
 

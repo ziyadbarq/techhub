@@ -286,7 +286,6 @@ export function LicenseEntitlementsTable({
         loading={loading}
         searchable
         searchPlaceholder="Search entitlements..."
-        searchKey="licenseProductId"
         initialColumnVisibility={visibility}
         onColumnVisibilityChange={onVisibilityChange}
       />

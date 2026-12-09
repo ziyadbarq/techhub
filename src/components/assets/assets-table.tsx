@@ -12,7 +12,11 @@ import type { ColumnDef } from "@tanstack/react-table";
 import { format } from "date-fns";
 import { toast } from "sonner";
 
-import { DataTable, DataTableColumnHeader } from "@/components/ui/data-table";
+import {
+  CopyableCodeCell,
+  DataTable,
+  DataTableColumnHeader,
+} from "@/components/ui/data-table";
 import { CurrencyDisplay } from "@/components/ui/currency-display";
 
 import type { AssetDTO } from "@/interface-adapters/presenters/asset.presenter";
@@ -101,9 +105,11 @@ export function AssetsTable({
                 {assetTag}
               </Link>
               {serialNumber && (
-                <span className="text-muted-foreground text-xs">
-                  S/N: {serialNumber}
-                </span>
+                <CopyableCodeCell
+                  value={serialNumber}
+                  label="serial number"
+                  className="w-fit text-[11px]"
+                />
               )}
             </div>
           );

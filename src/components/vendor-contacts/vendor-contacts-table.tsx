@@ -192,7 +192,6 @@ export function VendorContactsTable({
         data={data}
         loading={loading}
         searchable
-        searchKey="email"
         searchPlaceholder="Search contacts..."
         selectable
         onSelectionChange={_setSelectedRows}

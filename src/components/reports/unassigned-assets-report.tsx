@@ -3,8 +3,17 @@
  */
 
 "use client";
+"use no memo";
 
 import { useEffect, useState } from "react";
+import type { ColumnDef } from "@tanstack/react-table";
+import {
+  CopyableCodeCell,
+  DataTable,
+  DataTableColumnHeader,
+  DateCell,
+  NumericCell,
+} from "@/components/ui/data-table";
 import {
   Card,
   CardContent,
@@ -17,7 +26,7 @@ import { Download, Archive } from "lucide-react";
 import { getUnassignedAssetsReportAction } from "@/interface-adapters/controllers/asset.controller";
 import { toast } from "sonner";
 import { arrayToCSV, downloadCSV } from "@/lib/csv-export";
-import { formatDate, formatDateISO } from "@/lib/utils/date-format";
+import { formatDateISO } from "@/lib/utils/date-format";
 
 interface UnassignedAsset {
   [key: string]: string | number | boolean | null | undefined;
@@ -104,40 +113,69 @@ export function UnassignedAssetsReport() {
         </div>
       </CardHeader>
       <CardContent>
-        {assets.length > 0 ? (
-          <div className="overflow-x-auto">
-            <table className="w-full">
-              <thead>
-                <tr className="border-b">
-                  <th className="p-2 text-left font-medium">Asset Tag</th>
-                  <th className="p-2 text-left font-medium">Category</th>
-                  <th className="p-2 text-left font-medium">Stock Location</th>
-                  <th className="p-2 text-left font-medium">Purchase Date</th>
-                  <th className="p-2 text-right font-medium">Days in Stock</th>
-                </tr>
-              </thead>
-              <tbody>
-                {assets.map((asset, index) => (
-                  <tr key={index} className="border-b last:border-0">
-                    <td className="p-2 font-mono text-sm">{asset.assetTag}</td>
-                    <td className="p-2">{asset.categoryName}</td>
-                    <td className="p-2">{asset.stockLocationName}</td>
-                    <td className="p-2">
-                      {asset.purchaseDate
-                        ? formatDate(asset.purchaseDate)
-                        : "-"}
-                    </td>
-                    <td className="p-2 text-right">{asset.daysInStock}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        ) : (
-          <div className="text-muted-foreground flex h-32 items-center justify-center">
-            All assets are assigned
-          </div>
-        )}
+        <DataTable
+          columns={
+            [
+              {
+                accessorKey: "assetTag",
+                header: ({ column }) => (
+                  <DataTableColumnHeader column={column} title="Asset Tag" />
+                ),
+                cell: ({ row }) => (
+                  <CopyableCodeCell
+                    value={row.original.assetTag}
+                    label="asset tag"
+                  />
+                ),
+              },
+              {
+                accessorKey: "categoryName",
+                header: ({ column }) => (
+                  <DataTableColumnHeader column={column} title="Category" />
+                ),
+              },
+              {
+                accessorKey: "stockLocationName",
+                header: ({ column }) => (
+                  <DataTableColumnHeader
+                    column={column}
+                    title="Stock Location"
+                  />
+                ),
+              },
+              {
+                accessorKey: "purchaseDate",
+                header: ({ column }) => (
+                  <DataTableColumnHeader
+                    column={column}
+                    title="Purchase Date"
+                  />
+                ),
+                cell: ({ row }) => (
+                  <DateCell value={row.original.purchaseDate} />
+                ),
+              },
+              {
+                accessorKey: "daysInStock",
+                header: ({ column }) => (
+                  <DataTableColumnHeader
+                    column={column}
+                    title="Days in Stock"
+                    align="right"
+                  />
+                ),
+                cell: ({ row }) => (
+                  <NumericCell value={row.original.daysInStock} />
+                ),
+              },
+            ] satisfies ColumnDef<(typeof assets)[number]>[]
+          }
+          data={assets}
+          showColumnToggle={false}
+          hidePaginationIfSinglePage
+          searchPlaceholder="Search unassigned assets..."
+          emptyMessage="All assets are assigned."
+        />
       </CardContent>
     </Card>
   );

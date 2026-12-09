@@ -1,7 +1,9 @@
 "use client";
+"use no memo";
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import type { ColumnDef } from "@tanstack/react-table";
 
 import {
   Badge,
@@ -12,10 +14,10 @@ import {
   Select,
 } from "@/components/design";
 import {
-  ListFooter,
-  ListSearchInput,
-  useListControls,
-} from "@/components/ui/list-controls";
+  DataTable,
+  DataTableColumnHeader,
+  DateCell,
+} from "@/components/ui/data-table";
 import { DateField } from "@/components/workflows/date-field";
 import { UserQuickCard } from "@/components/workflows/user-quick-card";
 
@@ -33,18 +35,6 @@ interface Delegation {
   toUser: User;
 }
 
-function delegationSearchText(d: Delegation) {
-  return [
-    d.fromUser.name,
-    d.fromUser.email,
-    d.toUser.name,
-    d.toUser.email,
-    new Date(d.startsAt).toLocaleString(),
-    d.endsAt ? new Date(d.endsAt).toLocaleString() : "",
-    d.isActive ? "Active" : "Inactive",
-  ];
-}
-
 export function DelegationsClient({
   initial,
   users,
@@ -54,7 +44,6 @@ export function DelegationsClient({
 }) {
   const router = useRouter();
   const [list, setList] = useState(initial);
-  const controls = useListControls(list, { text: delegationSearchText });
   const [from, setFrom] = useState(users[0]?.id ?? "");
   const [to, setTo] = useState(users[1]?.id ?? users[0]?.id ?? "");
   const [startsAt, setStartsAt] = useState(
@@ -180,93 +169,93 @@ export function DelegationsClient({
         </div>
       </Card>
 
-      {list.length > 0 ? (
-        <ListSearchInput
-          controls={controls}
-          placeholder="Search by person, date or status…"
-        />
-      ) : null}
-      <Card className="overflow-hidden p-0">
-        <div className="overflow-x-auto">
-          <table className="min-w-full text-left">
-            <thead className="border-b border-[var(--color-hairline-soft)] bg-[var(--color-surface-soft)]">
-              <tr className="text-micro-uppercase text-stone">
-                <th className="px-5 py-3">From</th>
-                <th className="px-5 py-3">To</th>
-                <th className="px-5 py-3">Starts</th>
-                <th className="px-5 py-3">Ends</th>
-                <th className="px-5 py-3">Status</th>
-                <th className="px-5 py-3"></th>
-              </tr>
-            </thead>
-            <tbody>
-              {controls.pageRows.map((d) => (
-                <tr
-                  key={d.id}
-                  className="border-b border-[var(--color-hairline-soft)] last:border-0"
-                >
-                  <td className="text-body-sm-medium text-ink px-5 py-3">
-                    <UserQuickCard
-                      userId={d.fromUser.id}
-                      name={d.fromUser.name || d.fromUser.email}
-                    />
-                  </td>
-                  <td className="text-body-sm-medium text-ink px-5 py-3">
-                    <UserQuickCard
-                      userId={d.toUser.id}
-                      name={d.toUser.name || d.toUser.email}
-                    />
-                  </td>
-                  <td className="text-body-sm text-stone px-5 py-3">
-                    {new Date(d.startsAt).toLocaleString()}
-                  </td>
-                  <td className="text-body-sm text-stone px-5 py-3">
-                    {d.endsAt ? new Date(d.endsAt).toLocaleString() : "—"}
-                  </td>
-                  <td className="px-5 py-3">
-                    {d.isActive ? (
-                      <Badge tone="success">Active</Badge>
-                    ) : (
-                      <Badge tone="neutral">Inactive</Badge>
-                    )}
-                  </td>
-                  <td className="px-5 py-3 text-right">
-                    {d.isActive ? (
-                      <button
-                        onClick={() => deactivate(d.id)}
-                        className="text-body-sm-medium text-[var(--color-coral-dark)] hover:underline"
-                      >
-                        Deactivate
-                      </button>
-                    ) : null}
-                  </td>
-                </tr>
-              ))}
-              {list.length === 0 ? (
-                <tr>
-                  <td
-                    colSpan={6}
-                    className="text-body-md text-stone px-5 py-12 text-center"
-                  >
-                    No delegations yet.
-                  </td>
-                </tr>
-              ) : null}
-              {list.length > 0 && controls.matchCount === 0 ? (
-                <tr>
-                  <td
-                    colSpan={6}
-                    className="text-body-md text-stone px-5 py-12 text-center"
-                  >
-                    No matches.
-                  </td>
-                </tr>
-              ) : null}
-            </tbody>
-          </table>
-        </div>
-      </Card>
-      <ListFooter controls={controls} />
+      <DataTable
+        columns={
+          [
+            {
+              id: "from",
+              accessorFn: (d) => d.fromUser.name || d.fromUser.email,
+              header: ({ column }) => (
+                <DataTableColumnHeader column={column} title="From" />
+              ),
+              cell: ({ row }) => (
+                <UserQuickCard
+                  userId={row.original.fromUser.id}
+                  name={
+                    row.original.fromUser.name || row.original.fromUser.email
+                  }
+                />
+              ),
+            },
+            {
+              id: "to",
+              accessorFn: (d) => d.toUser.name || d.toUser.email,
+              header: ({ column }) => (
+                <DataTableColumnHeader column={column} title="To" />
+              ),
+              cell: ({ row }) => (
+                <UserQuickCard
+                  userId={row.original.toUser.id}
+                  name={row.original.toUser.name || row.original.toUser.email}
+                />
+              ),
+            },
+            {
+              accessorKey: "startsAt",
+              header: ({ column }) => (
+                <DataTableColumnHeader column={column} title="Starts" />
+              ),
+              cell: ({ row }) => (
+                <DateCell value={row.original.startsAt} includeTime />
+              ),
+            },
+            {
+              accessorKey: "endsAt",
+              header: ({ column }) => (
+                <DataTableColumnHeader column={column} title="Ends" />
+              ),
+              cell: ({ row }) => (
+                <DateCell value={row.original.endsAt} includeTime />
+              ),
+            },
+            {
+              accessorKey: "isActive",
+              header: ({ column }) => (
+                <DataTableColumnHeader column={column} title="Status" />
+              ),
+              cell: ({ row }) =>
+                row.original.isActive ? (
+                  <Badge tone="success">Active</Badge>
+                ) : (
+                  <Badge tone="neutral">Inactive</Badge>
+                ),
+            },
+            {
+              id: "actions",
+              enableSorting: false,
+              enableHiding: false,
+              cell: ({ row }) => (
+                <div className="text-right">
+                  {row.original.isActive ? (
+                    <button
+                      type="button"
+                      onClick={() => deactivate(row.original.id)}
+                      className="text-body-sm-medium text-[var(--color-coral-dark)] hover:underline"
+                    >
+                      Deactivate
+                    </button>
+                  ) : null}
+                </div>
+              ),
+            },
+          ] satisfies ColumnDef<Delegation>[]
+        }
+        data={list}
+        searchable
+        searchPlaceholder="Search by person, date or status..."
+        showColumnToggle={false}
+        emptyMessage="No delegations yet."
+      />
     </div>
   );
 }

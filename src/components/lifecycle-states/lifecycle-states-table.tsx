@@ -161,7 +161,6 @@ export function LifecycleStatesTable({
         data={data}
         loading={loading}
         searchable
-        searchKey="name"
         searchPlaceholder="Search lifecycle states..."
         selectable
         showColumnToggle

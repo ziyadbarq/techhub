@@ -1,13 +1,9 @@
 /**
  * Audit Log Table Component
  *
- * Advanced data table for audit logs using TanStack Table.
- * Features:
- * - Sorting, filtering, pagination
- * - Expandable rows for detailed view
- * - User name display (if available)
- * - Action and entity type badges
- * - Date formatting
+ * Server-paginated data table for audit logs using TanStack Table.
+ * Features: expandable rows (click row or chevron), copyable entity IDs,
+ * centralized date/status cells, and CSV export.
  */
 
 "use client";
@@ -16,10 +12,14 @@
 import * as React from "react";
 import { type ColumnDef } from "@tanstack/react-table";
 import { ChevronDown, ChevronRight, Download } from "lucide-react";
-import { format } from "date-fns";
-// import { toast } from "sonner"; // Unused for now
 
-import { DataTable, DataTableColumnHeader } from "@/components/ui/data-table";
+import {
+  CopyableCodeCell,
+  DataTable,
+  DataTableColumnHeader,
+  DateCell,
+  EntityTitleCell,
+} from "@/components/ui/data-table";
 import { useColumnVisibilityEnhanced } from "@/hooks";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -35,6 +35,28 @@ interface AuditLogTableProps {
   onPageChange: (page: number) => void;
   onExport: () => void;
   isExporting?: boolean;
+}
+
+function getActionBadge(action: string) {
+  const upper = action.toUpperCase();
+  if (upper.includes("CREATE")) {
+    return (
+      <Badge variant="default" className="bg-success text-white">
+        {action}
+      </Badge>
+    );
+  }
+  if (upper.includes("UPDATE")) {
+    return <Badge variant="default">{action}</Badge>;
+  }
+  if (upper.includes("DELETE")) {
+    return (
+      <Badge variant="default" className="bg-destructive text-white">
+        {action}
+      </Badge>
+    );
+  }
+  return <Badge variant="outline">{action}</Badge>;
 }
 
 export function AuditLogTable({
@@ -63,28 +85,6 @@ export function AuditLogTable({
     });
   };
 
-  const getActionBadge = (action: string) => {
-    // Determine badge variant based on action type
-    if (action.includes("create") || action.includes("CREATE")) {
-      return (
-        <Badge variant="default" className="bg-success text-white">
-          {action}
-        </Badge>
-      );
-    }
-    if (action.includes("update") || action.includes("UPDATE")) {
-      return <Badge variant="default">{action}</Badge>;
-    }
-    if (action.includes("delete") || action.includes("DELETE")) {
-      return (
-        <Badge variant="default" className="bg-destructive text-white">
-          {action}
-        </Badge>
-      );
-    }
-    return <Badge variant="outline">{action}</Badge>;
-  };
-
   const columns: ColumnDef<AuditLogDTO>[] = [
     {
       id: "expander",
@@ -97,6 +97,7 @@ export function AuditLogTable({
             size="icon-sm"
             onClick={() => toggleRowExpansion(row.original.id)}
             className="h-6 w-6"
+            aria-label={isExpanded ? "Collapse row" : "Expand row"}
           >
             {isExpanded ? (
               <ChevronDown className="h-4 w-4" />
@@ -114,22 +115,10 @@ export function AuditLogTable({
       header: ({ column }) => (
         <DataTableColumnHeader column={column} title="Date & Time" />
       ),
-      cell: ({ row }) => {
-        const date = new Date(row.getValue("createdAt"));
-        return (
-          <div className="flex flex-col gap-0.5">
-            <span className="text-sm font-medium">
-              {format(date, "MMM d, yyyy")}
-            </span>
-            <span className="text-muted-foreground text-xs">
-              {format(date, "h:mm:ss a")}
-            </span>
-          </div>
-        );
-      },
-      meta: {
-        label: "Date & Time",
-      },
+      cell: ({ row }) => (
+        <DateCell value={row.original.createdAt} includeTime />
+      ),
+      meta: { label: "Date & Time" },
     },
     {
       accessorKey: "userId",
@@ -137,80 +126,54 @@ export function AuditLogTable({
         <DataTableColumnHeader column={column} title="User" />
       ),
       cell: ({ row }) => {
-        const userId = row.original.userId;
-        const userName = row.original.userName;
-
+        const { userId, userName } = row.original;
         if (!userId) {
           return <span className="text-muted-foreground text-sm">System</span>;
         }
-
         return (
-          <div className="flex flex-col gap-0.5">
-            {userName && (
-              <span className="text-sm font-medium">{userName}</span>
-            )}
-            <span className="text-muted-foreground text-xs">{userId}</span>
-          </div>
+          <EntityTitleCell
+            title={userName || userId}
+            subtitle={userName ? userId : undefined}
+            monoSubtitle
+          />
         );
       },
-      meta: {
-        label: "User",
-        hiddenByDefault: true,
-      },
+      meta: { label: "User", hiddenByDefault: true },
     },
     {
       accessorKey: "action",
       header: ({ column }) => (
         <DataTableColumnHeader column={column} title="Action" />
       ),
-      cell: ({ row }) => getActionBadge(row.getValue("action")),
-      filterFn: (row, id, value) => {
-        return value.includes(row.getValue(id));
-      },
-      meta: {
-        label: "Action",
-      },
+      cell: ({ row }) => getActionBadge(row.original.action),
+      meta: { label: "Action" },
     },
     {
       accessorKey: "entityType",
       header: ({ column }) => (
         <DataTableColumnHeader column={column} title="Entity Type" />
       ),
-      cell: ({ row }) => {
-        const entityType = row.getValue("entityType") as string;
-        return <Badge variant="secondary">{entityType}</Badge>;
-      },
-      filterFn: (row, id, value) => {
-        return value.includes(row.getValue(id));
-      },
-      meta: {
-        label: "Entity Type",
-      },
+      cell: ({ row }) => (
+        <Badge variant="secondary">{row.original.entityType}</Badge>
+      ),
+      meta: { label: "Entity Type" },
     },
     {
       accessorKey: "entityId",
       header: ({ column }) => (
         <DataTableColumnHeader column={column} title="Entity ID" />
       ),
-      cell: ({ row }) => {
-        const entityId = row.original.entityId;
-        if (!entityId) {
-          return <span className="text-muted-foreground text-sm">-</span>;
-        }
-        return (
-          <span className="font-mono text-sm">
-            {entityId.length > 12 ? `${entityId.slice(0, 12)}...` : entityId}
-          </span>
-        );
-      },
-      meta: {
-        label: "Entity ID",
-        hiddenByDefault: true,
-      },
+      cell: ({ row }) => (
+        <CopyableCodeCell
+          value={row.original.entityId}
+          label="entity ID"
+          className="max-w-[160px]"
+        />
+      ),
+      meta: { label: "Entity ID", hiddenByDefault: true },
     },
   ];
 
-  // Use enhanced column visibility hook with localStorage persistence
   const { visibility, onVisibilityChange } =
     useColumnVisibilityEnhanced<AuditLogDTO>({
       storageKey: "audit-log-table-columns",
@@ -218,45 +181,41 @@ export function AuditLogTable({
     });
 
   return (
-    <div className="space-y-4">
-      <DataTable
-        initialColumnVisibility={visibility}
-        onColumnVisibilityChange={onVisibilityChange}
-        columns={columns}
-        data={data}
-        loading={loading}
-        searchable
-        searchKey="action"
-        searchPlaceholder="Search actions..."
-        showColumnToggle
-        emptyMessage="No audit logs found."
-        pagination={{
-          pageSize,
-          pageIndex: currentPage - 1,
-          pageCount: totalPages,
-          onPageChange: (pageIndex) => onPageChange(pageIndex + 1),
-          manualPagination: true,
-        }}
-        toolbarActions={
-          <div className="flex items-center gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={onExport}
-              disabled={isExporting || data.length === 0}
-            >
-              <Download className="mr-2 h-4 w-4" />
-              {isExporting ? "Exporting..." : "Export CSV"}
-            </Button>
-          </div>
+    <DataTable
+      initialColumnVisibility={visibility}
+      onColumnVisibilityChange={onVisibilityChange}
+      columns={columns}
+      data={data}
+      loading={loading}
+      searchable
+      searchPlaceholder="Search actions..."
+      showColumnToggle
+      emptyMessage="No audit logs found."
+      onRowClick={(log) => toggleRowExpansion(log.id)}
+      pagination={{
+        pageSize,
+        pageIndex: currentPage - 1,
+        pageCount: totalPages,
+        onPageChange: (pageIndex) => onPageChange(pageIndex + 1),
+        manualPagination: true,
+      }}
+      toolbarActions={
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={onExport}
+          disabled={isExporting || data.length === 0}
+        >
+          <Download className="mr-2 h-4 w-4" />
+          {isExporting ? "Exporting..." : "Export CSV"}
+        </Button>
+      }
+      renderExpandedRow={(row) => {
+        if (!expandedRows.has(row.original.id)) {
+          return null;
         }
-        renderExpandedRow={(row) => {
-          if (!expandedRows.has(row.original.id)) {
-            return null;
-          }
-          return <AuditLogDetails log={row.original} />;
-        }}
-      />
-    </div>
+        return <AuditLogDetails log={row.original} />;
+      }}
+    />
   );
 }

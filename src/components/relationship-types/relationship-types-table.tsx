@@ -141,7 +141,6 @@ export function RelationshipTypesTable({
         data={data}
         loading={loading}
         searchable
-        globalFilter
         searchPlaceholder="Search by name or code..."
         emptyMessage="No relationship types found"
         controlledState={{ columnVisibility: visibility }}

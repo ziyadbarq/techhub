@@ -13,17 +13,20 @@
 import * as React from "react";
 import { type ColumnDef } from "@tanstack/react-table";
 import { Lock } from "lucide-react";
-import { format } from "date-fns";
 
-import { DataTable, DataTableColumnHeader } from "@/components/ui/data-table";
+import {
+  CopyableCodeCell,
+  DataTable,
+  DataTableColumnHeader,
+  DateCell,
+  EntityTitleCell,
+  TableToolbar,
+} from "@/components/ui/data-table";
 import { Badge } from "@/components/ui/badge";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+  TableFilterSelect,
+  buildFacetOptions,
+} from "@/components/ui/table-filter-select";
 import { TableSearch } from "@/components/ui/table-search";
 import {
   Tooltip,
@@ -35,14 +38,11 @@ import type { PermissionDTO } from "@/interface-adapters/presenters/permission.p
 import { useTableFilters } from "@/hooks/use-table-filters";
 
 import { PermissionDetailSheet } from "./permission-detail-sheet";
-import { PermissionKeyChip } from "./permission-key-chip";
 
 interface PermissionTableProps {
   data: PermissionDTO[];
   loading?: boolean;
 }
-
-const ALL = "all";
 
 const formatResource = (resource: string) => resource.replace(/-/g, " ");
 const formatAction = (action: string) => action.replace(/:/g, " ");
@@ -54,28 +54,22 @@ const columns: ColumnDef<PermissionDTO>[] = [
       <DataTableColumnHeader column={column} title="Permission" />
     ),
     cell: ({ row }) => (
-      <div className="flex flex-col gap-1">
-        <span className="font-medium">{row.original.displayName}</span>
-        {row.original.description && (
-          <span className="text-muted-foreground line-clamp-1 text-xs">
-            {row.original.description}
-          </span>
-        )}
-      </div>
+      <EntityTitleCell
+        title={row.original.displayName}
+        subtitle={row.original.description}
+      />
     ),
-    meta: {
-      label: "Permission",
-    },
+    meta: { label: "Permission" },
   },
   {
     accessorKey: "name",
     header: ({ column }) => (
       <DataTableColumnHeader column={column} title="Permission Key" />
     ),
-    cell: ({ row }) => <PermissionKeyChip name={row.original.name} />,
-    meta: {
-      label: "Permission Key",
-    },
+    cell: ({ row }) => (
+      <CopyableCodeCell value={row.original.name} label="permission key" />
+    ),
+    meta: { label: "Permission Key" },
   },
   {
     id: "status",
@@ -97,9 +91,7 @@ const columns: ColumnDef<PermissionDTO>[] = [
         {!row.original.isActive && <Badge variant="secondary">Inactive</Badge>}
       </div>
     ),
-    meta: {
-      label: "Status",
-    },
+    meta: { label: "Status" },
   },
   {
     accessorKey: "resource",
@@ -111,9 +103,7 @@ const columns: ColumnDef<PermissionDTO>[] = [
         {formatResource(row.original.resource)}
       </span>
     ),
-    meta: {
-      label: "Resource",
-    },
+    meta: { label: "Resource" },
   },
   {
     accessorKey: "action",
@@ -125,78 +115,36 @@ const columns: ColumnDef<PermissionDTO>[] = [
         {formatAction(row.original.action)}
       </span>
     ),
-    meta: {
-      label: "Action",
-    },
+    meta: { label: "Action" },
   },
   {
     accessorKey: "createdAt",
     header: ({ column }) => (
       <DataTableColumnHeader column={column} title="Created" />
     ),
-    cell: ({ row }) => (
-      <span className="text-muted-foreground text-sm">
-        {format(new Date(row.original.createdAt), "MMM d, yyyy")}
-      </span>
-    ),
-    meta: {
-      label: "Created",
-    },
+    cell: ({ row }) => <DateCell value={row.original.createdAt} />,
+    meta: { label: "Created" },
   },
 ];
-
-interface FacetFilterProps {
-  value: string;
-  onChange: (value: string) => void;
-  options: string[];
-  allLabel: string;
-  formatOption: (option: string) => string;
-}
-
-function FacetFilter({
-  value,
-  onChange,
-  options,
-  allLabel,
-  formatOption,
-}: FacetFilterProps) {
-  return (
-    <Select value={value} onValueChange={onChange}>
-      <SelectTrigger className="w-auto min-w-36" aria-label={allLabel}>
-        <SelectValue />
-      </SelectTrigger>
-      <SelectContent>
-        <SelectItem value={ALL}>{allLabel}</SelectItem>
-        {options.map((option) => (
-          <SelectItem key={option} value={option} className="capitalize">
-            {formatOption(option)}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
-  );
-}
 
 export function PermissionTable({
   data,
   loading = false,
 }: PermissionTableProps) {
-  const [resourceFilter, setResourceFilter] = React.useState(ALL);
-  const [actionFilter, setActionFilter] = React.useState(ALL);
   const [selected, setSelected] = React.useState<PermissionDTO | null>(null);
 
-  const filters = useTableFilters<Record<string, never>>({
-    initialFilters: {},
+  const filters = useTableFilters({
+    initialFilters: { resource: "all", action: "all" },
     searchConfig: { debounceMs: 250 },
   });
 
   const resourceOptions = React.useMemo(
-    () => Array.from(new Set(data.map((p) => p.resource))).sort(),
+    () => buildFacetOptions(data, (p) => p.resource, formatResource),
     [data],
   );
 
   const actionOptions = React.useMemo(
-    () => Array.from(new Set(data.map((p) => p.action))).sort(),
+    () => buildFacetOptions(data, (p) => p.action, formatAction),
     [data],
   );
 
@@ -204,15 +152,25 @@ export function PermissionTable({
     const term = filters.debouncedSearchTerm.toLowerCase();
 
     return data.filter((p) => {
-      if (resourceFilter !== ALL && p.resource !== resourceFilter) return false;
-      if (actionFilter !== ALL && p.action !== actionFilter) return false;
+      if (
+        filters.filters.resource !== "all" &&
+        p.resource !== filters.filters.resource
+      ) {
+        return false;
+      }
+      if (
+        filters.filters.action !== "all" &&
+        p.action !== filters.filters.action
+      ) {
+        return false;
+      }
       if (!term) return true;
 
       return [p.displayName, p.name, p.resource, p.action].some((value) =>
         value.toLowerCase().includes(term),
       );
     });
-  }, [data, filters.debouncedSearchTerm, resourceFilter, actionFilter]);
+  }, [data, filters.debouncedSearchTerm, filters.filters]);
 
   return (
     <TooltipProvider>
@@ -227,33 +185,36 @@ export function PermissionTable({
           createdAt: false,
         }}
         emptyMessage="No permissions found."
-        pagination={{
-          pageSize: 10,
-        }}
-        onRowClick={(row) => setSelected(row)}
+        hasActiveFilters={filters.hasActiveFilters}
+        onResetFilters={filters.clearFilters}
+        pagination={{ pageSize: 10 }}
+        onRowClick={setSelected}
         toolbarSlot={
-          <div className="flex flex-1 flex-wrap items-center gap-2">
+          <TableToolbar
+            hasActiveFilters={filters.hasActiveFilters}
+            onResetFilters={filters.clearFilters}
+          >
             <TableSearch
               value={filters.searchTerm}
               onChange={filters.setSearchTerm}
               placeholder="Search permissions..."
               loading={loading}
             />
-            <FacetFilter
-              value={resourceFilter}
-              onChange={setResourceFilter}
+            <TableFilterSelect
+              value={filters.filters.resource}
+              onChange={(value) => filters.setFilter("resource", value)}
               options={resourceOptions}
+              placeholder="Resources"
               allLabel="All resources"
-              formatOption={formatResource}
             />
-            <FacetFilter
-              value={actionFilter}
-              onChange={setActionFilter}
+            <TableFilterSelect
+              value={filters.filters.action}
+              onChange={(value) => filters.setFilter("action", value)}
               options={actionOptions}
+              placeholder="Actions"
               allLabel="All actions"
-              formatOption={formatAction}
             />
-          </div>
+          </TableToolbar>
         }
       />
       <PermissionDetailSheet

@@ -3,8 +3,17 @@
  */
 
 "use client";
+"use no memo";
 
 import { useEffect, useState } from "react";
+import type { ColumnDef } from "@tanstack/react-table";
+import {
+  CopyableCodeCell,
+  DataTable,
+  DataTableColumnHeader,
+  DateCell,
+  NumericCell,
+} from "@/components/ui/data-table";
 import {
   Card,
   CardContent,
@@ -17,7 +26,7 @@ import { Download, AlertTriangle } from "lucide-react";
 import { getAssetsNearingEolReportAction } from "@/interface-adapters/controllers/asset.controller";
 import { toast } from "sonner";
 import { arrayToCSV, downloadCSV } from "@/lib/csv-export";
-import { formatDate, formatDateISO } from "@/lib/utils/date-format";
+import { formatDateISO } from "@/lib/utils/date-format";
 
 interface EOLAsset {
   [key: string]: string | number | boolean | null | undefined;
@@ -124,54 +133,85 @@ export function AssetsNearingEOLReport() {
         </div>
       </CardHeader>
       <CardContent>
-        {assets.length > 0 ? (
-          <div className="overflow-x-auto">
-            <table className="w-full">
-              <thead>
-                <tr className="border-b">
-                  <th className="p-2 text-left font-medium">Asset Tag</th>
-                  <th className="p-2 text-left font-medium">Category</th>
-                  <th className="p-2 text-left font-medium">Purchase Date</th>
-                  <th className="p-2 text-left font-medium">
-                    Depreciation End
-                  </th>
-                  <th className="p-2 text-right font-medium">Days Until EOL</th>
-                  <th className="p-2 text-center font-medium">Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                {assets.map((asset, index) => (
-                  <tr key={index} className="border-b last:border-0">
-                    <td className="p-2 font-mono text-sm">{asset.assetTag}</td>
-                    <td className="p-2">{asset.categoryName}</td>
-                    <td className="p-2">
-                      {asset.purchaseDate
-                        ? formatDate(asset.purchaseDate)
-                        : "-"}
-                    </td>
-                    <td className="p-2">
-                      {asset.depreciationEnd
-                        ? formatDate(asset.depreciationEnd)
-                        : "-"}
-                    </td>
-                    <td className="p-2 text-right">
-                      {asset.daysUntilEOL < 0
-                        ? `${Math.abs(asset.daysUntilEOL)} days ago`
-                        : `${asset.daysUntilEOL} days`}
-                    </td>
-                    <td className="p-2 text-center">
-                      {getStatusBadge(asset.status)}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        ) : (
-          <div className="text-muted-foreground flex h-32 items-center justify-center">
-            No assets nearing end of life
-          </div>
-        )}
+        <DataTable
+          columns={
+            [
+              {
+                accessorKey: "assetTag",
+                header: ({ column }) => (
+                  <DataTableColumnHeader column={column} title="Asset Tag" />
+                ),
+                cell: ({ row }) => (
+                  <CopyableCodeCell
+                    value={row.original.assetTag}
+                    label="asset tag"
+                  />
+                ),
+              },
+              {
+                accessorKey: "categoryName",
+                header: ({ column }) => (
+                  <DataTableColumnHeader column={column} title="Category" />
+                ),
+              },
+              {
+                accessorKey: "purchaseDate",
+                header: ({ column }) => (
+                  <DataTableColumnHeader
+                    column={column}
+                    title="Purchase Date"
+                  />
+                ),
+                cell: ({ row }) => (
+                  <DateCell value={row.original.purchaseDate} />
+                ),
+              },
+              {
+                accessorKey: "depreciationEnd",
+                header: ({ column }) => (
+                  <DataTableColumnHeader
+                    column={column}
+                    title="Depreciation End"
+                  />
+                ),
+                cell: ({ row }) => (
+                  <DateCell value={row.original.depreciationEnd} />
+                ),
+              },
+              {
+                accessorKey: "daysUntilEOL",
+                header: ({ column }) => (
+                  <DataTableColumnHeader
+                    column={column}
+                    title="Days Until EOL"
+                    align="right"
+                  />
+                ),
+                cell: ({ row }) => (
+                  <NumericCell
+                    value={
+                      row.original.daysUntilEOL < 0
+                        ? `${Math.abs(row.original.daysUntilEOL)} days ago`
+                        : `${row.original.daysUntilEOL} days`
+                    }
+                  />
+                ),
+              },
+              {
+                accessorKey: "status",
+                header: ({ column }) => (
+                  <DataTableColumnHeader column={column} title="Status" />
+                ),
+                cell: ({ row }) => getStatusBadge(row.original.status),
+              },
+            ] satisfies ColumnDef<(typeof assets)[number]>[]
+          }
+          data={assets}
+          showColumnToggle={false}
+          hidePaginationIfSinglePage
+          searchPlaceholder="Search EOL assets..."
+          emptyMessage="No assets nearing end of life."
+        />
       </CardContent>
     </Card>
   );

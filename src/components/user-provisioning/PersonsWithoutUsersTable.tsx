@@ -1,8 +1,7 @@
 /**
  * Persons Without Users Table
  *
- * Displays a list of Persons who don't have User accounts yet.
- * Allows admins to create User accounts for selected individuals.
+ * Displays Persons without User accounts using DataTable with organization facet filter.
  */
 
 "use client";
@@ -10,6 +9,7 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
+import type { ColumnDef } from "@tanstack/react-table";
 import {
   User,
   Mail,
@@ -21,17 +21,21 @@ import {
   Link2,
 } from "lucide-react";
 import { toast } from "sonner";
+
 import type { PersonWithoutUserDTO } from "@/interface-adapters/controllers/user-provisioning.controller";
 import { createUserForPersonAction } from "@/interface-adapters/controllers/user-provisioning.controller";
 import { Button } from "@/components/ui/button";
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+  CopyableCodeCell,
+  DataTable,
+  DataTableColumnHeader,
+  TableToolbar,
+} from "@/components/ui/data-table";
+import {
+  TableFilterSelect,
+  buildFacetOptions,
+} from "@/components/ui/table-filter-select";
+import { TableSearch } from "@/components/ui/table-search";
 import {
   Dialog,
   DialogContent,
@@ -52,11 +56,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
-import {
-  ListFooter,
-  ListSearchInput,
-  useListControls,
-} from "@/components/ui/list-controls";
+import { useTableFilters } from "@/hooks/use-table-filters";
 import { LinkPersonToUserDialog } from "./LinkPersonToUserDialog";
 
 interface PersonsWithoutUsersTableProps {
@@ -71,22 +71,10 @@ interface UserCredentials {
 
 const NEW_USER_CREDS_STORAGE_KEY = "user-provisioning/new-user-creds";
 
-function personSearchText(person: PersonWithoutUserDTO) {
-  return [
-    person.firstName,
-    person.lastName,
-    person.title,
-    person.employeeId,
-    person.email,
-    person.orgUnit.name,
-  ];
-}
-
 export function PersonsWithoutUsersTable({
   data,
 }: PersonsWithoutUsersTableProps) {
   const router = useRouter();
-  const list = useListControls(data, { text: personSearchText });
   const [isCreating, setIsCreating] = React.useState(false);
   const [selectedPerson, setSelectedPerson] =
     React.useState<PersonWithoutUserDTO | null>(null);
@@ -98,6 +86,37 @@ export function PersonsWithoutUsersTable({
   const [copiedField, setCopiedField] = React.useState<
     "email" | "password" | "both" | null
   >(null);
+
+  const filters = useTableFilters({
+    initialFilters: { org: "all" },
+    searchConfig: { debounceMs: 200 },
+  });
+
+  const orgOptions = React.useMemo(
+    () => buildFacetOptions(data, (p) => p.orgUnit.name),
+    [data],
+  );
+
+  const filteredData = React.useMemo(() => {
+    const term = filters.debouncedSearchTerm.toLowerCase();
+    return data.filter((person) => {
+      if (
+        filters.filters.org !== "all" &&
+        person.orgUnit.name !== filters.filters.org
+      ) {
+        return false;
+      }
+      if (!term) return true;
+      return [
+        person.firstName,
+        person.lastName,
+        person.title ?? "",
+        person.employeeId ?? "",
+        person.email,
+        person.orgUnit.name,
+      ].some((v) => v.toLowerCase().includes(term));
+    });
+  }, [data, filters.debouncedSearchTerm, filters.filters.org]);
 
   React.useLayoutEffect(() => {
     const stored = sessionStorage.getItem(NEW_USER_CREDS_STORAGE_KEY);
@@ -113,14 +132,6 @@ export function PersonsWithoutUsersTable({
     }
   }, []);
 
-  const handleCreateUser = async (person: PersonWithoutUserDTO) => {
-    setSelectedPerson(person);
-  };
-
-  const handleLinkToUser = (person: PersonWithoutUserDTO) => {
-    setPersonToLink(person);
-  };
-
   const handleLinkDialogClose = (linked: boolean) => {
     setPersonToLink(null);
     if (linked) {
@@ -132,7 +143,6 @@ export function PersonsWithoutUsersTable({
     if (!open) {
       setCredentials(null);
       sessionStorage.removeItem(NEW_USER_CREDS_STORAGE_KEY);
-      // Refresh the page when dialog closes to update the persons list
       router.refresh();
     }
   };
@@ -150,11 +160,9 @@ export function PersonsWithoutUsersTable({
 
       if (!result.success) {
         toast.error(result.error || "Failed to create user account");
-        setIsCreating(false);
         return;
       }
 
-      // Store credentials and close confirmation dialog
       const personName = `${selectedPerson.firstName} ${selectedPerson.lastName}`;
       const creds = {
         email: result.data.email,
@@ -164,7 +172,6 @@ export function PersonsWithoutUsersTable({
 
       sessionStorage.setItem(NEW_USER_CREDS_STORAGE_KEY, JSON.stringify(creds));
       setSelectedPerson(null);
-
       setCredentials(creds);
       toast.success("User account created successfully!");
     } catch (error) {
@@ -173,7 +180,6 @@ export function PersonsWithoutUsersTable({
           ? error.message
           : "Failed to create user account",
       );
-      setIsCreating(false);
     } finally {
       setIsCreating(false);
     }
@@ -191,13 +197,12 @@ export function PersonsWithoutUsersTable({
     );
   };
 
-  const formatForSlack = (creds: UserCredentials) => {
-    return `New User Account Created
+  const formatForSlack = (creds: UserCredentials) =>
+    `New User Account Created
 Email: ${creds.email}
 Password: ${creds.password}
 
 Please change your password after first login.`;
-  };
 
   if (data.length === 0) {
     return (
@@ -213,108 +218,137 @@ Please change your password after first login.`;
     );
   }
 
+  const columns: ColumnDef<PersonWithoutUserDTO>[] = [
+    {
+      id: "employee",
+      accessorFn: (row) => `${row.firstName} ${row.lastName}`,
+      header: ({ column }) => (
+        <DataTableColumnHeader column={column} title="Employee" />
+      ),
+      cell: ({ row }) => {
+        const person = row.original;
+        return (
+          <div className="flex items-start gap-2">
+            <User className="text-muted-foreground mt-0.5 h-4 w-4 shrink-0" />
+            <div>
+              <div className="font-medium">
+                {person.firstName} {person.lastName}
+              </div>
+              {person.title && (
+                <div className="text-muted-foreground mt-0.5 flex items-center gap-1 text-xs">
+                  <Briefcase className="h-3 w-3" />
+                  {person.title}
+                </div>
+              )}
+              {person.employeeId && (
+                <div className="text-muted-foreground mt-0.5 font-mono text-xs">
+                  ID: {person.employeeId}
+                </div>
+              )}
+            </div>
+          </div>
+        );
+      },
+      meta: { label: "Employee" },
+    },
+    {
+      accessorKey: "email",
+      header: ({ column }) => (
+        <DataTableColumnHeader column={column} title="Email" />
+      ),
+      cell: ({ row }) => (
+        <div className="flex items-center gap-1.5">
+          <Mail className="text-muted-foreground h-3.5 w-3.5 shrink-0" />
+          <CopyableCodeCell value={row.original.email} label="email" />
+        </div>
+      ),
+      meta: { label: "Email" },
+    },
+    {
+      id: "organization",
+      accessorFn: (row) => row.orgUnit.name,
+      header: ({ column }) => (
+        <DataTableColumnHeader column={column} title="Organization" />
+      ),
+      cell: ({ row }) => (
+        <div className="flex items-center gap-1.5">
+          <Building2 className="text-muted-foreground h-3.5 w-3.5 shrink-0" />
+          <span className="text-sm">{row.original.orgUnit.name}</span>
+        </div>
+      ),
+      meta: { label: "Organization" },
+    },
+    {
+      id: "role",
+      header: "Role",
+      cell: () => <Badge variant="secondary">Not mapped</Badge>,
+      meta: { label: "Role" },
+    },
+    {
+      id: "actions",
+      enableSorting: false,
+      enableHiding: false,
+      cell: ({ row }) => (
+        <div className="flex items-center justify-end gap-2">
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => setPersonToLink(row.original)}
+          >
+            <Link2 className="mr-1.5 h-3.5 w-3.5" />
+            Link to Existing User
+          </Button>
+          <Button
+            size="sm"
+            variant="default"
+            onClick={() => setSelectedPerson(row.original)}
+          >
+            Create User Account
+          </Button>
+        </div>
+      ),
+    },
+  ];
+
   return (
     <>
-      <div className="space-y-4">
+      <div className="space-y-3">
         <div className="text-muted-foreground text-sm">
           Found {data.length} employee{data.length === 1 ? "" : "s"} without
           user accounts
         </div>
 
-        <ListSearchInput
-          controls={list}
-          placeholder="Search by name, email, title or organization…"
+        <DataTable
+          columns={columns}
+          data={filteredData}
+          showColumnToggle={false}
+          hasActiveFilters={filters.hasActiveFilters}
+          onResetFilters={filters.clearFilters}
+          emptyMessage="No matching employees."
+          toolbarSlot={
+            <TableToolbar
+              hasActiveFilters={filters.hasActiveFilters}
+              onResetFilters={filters.clearFilters}
+            >
+              <TableSearch
+                value={filters.searchTerm}
+                onChange={filters.setSearchTerm}
+                placeholder="Search by name, email, title or organization..."
+              />
+              {orgOptions.length > 1 && (
+                <TableFilterSelect
+                  value={filters.filters.org}
+                  onChange={(v) => filters.setFilter("org", v)}
+                  options={orgOptions}
+                  placeholder="Organization"
+                  allLabel="All organizations"
+                />
+              )}
+            </TableToolbar>
+          }
         />
-
-        <div className="rounded-md border">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Employee</TableHead>
-                <TableHead>Email</TableHead>
-                <TableHead>Organization</TableHead>
-                <TableHead>Role</TableHead>
-                <TableHead className="text-right">Action</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {list.matchCount === 0 ? (
-                <TableRow>
-                  <TableCell
-                    colSpan={5}
-                    className="text-muted-foreground py-8 text-center"
-                  >
-                    No matches.
-                  </TableCell>
-                </TableRow>
-              ) : null}
-              {list.pageRows.map((person) => (
-                <TableRow key={person.id}>
-                  <TableCell>
-                    <div className="flex items-start gap-2">
-                      <User className="text-muted-foreground mt-0.5 h-4 w-4" />
-                      <div>
-                        <div className="font-medium">
-                          {person.firstName} {person.lastName}
-                        </div>
-                        {person.title && (
-                          <div className="text-muted-foreground mt-0.5 flex items-center gap-1 text-xs">
-                            <Briefcase className="h-3 w-3" />
-                            {person.title}
-                          </div>
-                        )}
-                        {person.employeeId && (
-                          <div className="text-muted-foreground mt-0.5 text-xs">
-                            ID: {person.employeeId}
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    <div className="flex items-center gap-1.5">
-                      <Mail className="text-muted-foreground h-3.5 w-3.5" />
-                      <span className="font-mono text-sm">{person.email}</span>
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    <div className="flex items-center gap-1.5">
-                      <Building2 className="text-muted-foreground h-3.5 w-3.5" />
-                      <span className="text-sm">{person.orgUnit.name}</span>
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    <Badge variant="secondary">Not mapped</Badge>
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <div className="flex items-center justify-end gap-2">
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => handleLinkToUser(person)}
-                      >
-                        <Link2 className="mr-1.5 h-3.5 w-3.5" />
-                        Link to Existing User
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="default"
-                        onClick={() => handleCreateUser(person)}
-                      >
-                        Create User Account
-                      </Button>
-                    </div>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </div>
-
-        <ListFooter controls={list} />
       </div>
 
-      {/* Confirmation Dialog */}
       <AlertDialog
         open={!!selectedPerson}
         onOpenChange={(open) => !open && setSelectedPerson(null)}
@@ -347,7 +381,6 @@ Please change your password after first login.`;
         </AlertDialogContent>
       </AlertDialog>
 
-      {/* Credentials Display Dialog */}
       <Dialog open={!!credentials} onOpenChange={handleCredentialsOpenChange}>
         <DialogContent className="sm:max-w-[500px]">
           <DialogHeader>
@@ -359,7 +392,6 @@ Please change your password after first login.`;
           </DialogHeader>
 
           <div className="space-y-4 py-4">
-            {/* Email */}
             <div className="space-y-2">
               <Label htmlFor="email-display">Email</Label>
               <div className="flex gap-2">
@@ -385,7 +417,6 @@ Please change your password after first login.`;
               </div>
             </div>
 
-            {/* Password */}
             <div className="space-y-2">
               <Label htmlFor="password-display">Password</Label>
               <div className="flex gap-2">
@@ -415,7 +446,6 @@ Please change your password after first login.`;
               </p>
             </div>
 
-            {/* Copy for Slack/Teams */}
             <div className="space-y-2">
               <Label>Quick Actions</Label>
               <div className="flex gap-2">
@@ -425,8 +455,7 @@ Please change your password after first login.`;
                   className="flex-1"
                   onClick={() => {
                     if (credentials) {
-                      const message = formatForSlack(credentials);
-                      copyToClipboard(message, "both");
+                      copyToClipboard(formatForSlack(credentials), "both");
                     }
                   }}
                 >
@@ -454,7 +483,6 @@ Please change your password after first login.`;
         </DialogContent>
       </Dialog>
 
-      {/* Link to Existing User Dialog */}
       <LinkPersonToUserDialog
         person={personToLink}
         onClose={handleLinkDialogClose}

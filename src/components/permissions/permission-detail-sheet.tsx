@@ -17,7 +17,7 @@ import { getPermissionRolesAction } from "@/interface-adapters/controllers/permi
 import type { PermissionDTO } from "@/interface-adapters/presenters/permission.presenter";
 import type { RoleDTO } from "@/interface-adapters/presenters/role.presenter";
 
-import { PermissionKeyChip } from "./permission-key-chip";
+import { CopyableCodeCell } from "@/components/ui/data-table";
 
 interface PermissionDetailSheetProps {
   permission: PermissionDTO | null;
@@ -94,7 +94,10 @@ export function PermissionDetailSheet({
                 <h4 className="text-muted-foreground text-xs font-semibold tracking-wider uppercase">
                   Permission key
                 </h4>
-                <PermissionKeyChip name={permission.name} />
+                <CopyableCodeCell
+                  value={permission.name}
+                  label="permission key"
+                />
               </section>
 
               <section className="grid grid-cols-2 gap-3 text-sm">

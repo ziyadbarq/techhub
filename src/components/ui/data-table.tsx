@@ -1,25 +1,13 @@
 /**
  * Generic DataTable Component
  *
- * Reusable table component built with TanStack Table v9.
- * Supports pagination, sorting, filtering, row selection, and column visibility.
- *
- * @example
- * ```tsx
- * const columns: ColumnDef<User>[] = [
- *   {
- *     accessorKey: "name",
- *     header: "Name",
- *     cell: ({ row }) => row.getValue("name"),
- *   },
- * ];
- *
- * <DataTable
- *   columns={columns}
- *   data={users}
- *   // pagination prop is optional - defaults to pageSize: 10
- * />
- * ```
+ * Reusable table orchestrator built on TanStack Table v8.
+ * Composes modular sub-components under `./data-table/` (SRP / SOLID):
+ * - DataTableColumnHeader (hover-only sort indicator)
+ * - DataTablePagination (tabular-nums footer)
+ * - DataTableEmpty (icon + clear-filters CTA)
+ * - DataTableColumnToggle & TableToolbar
+ * - Shared cell primitives (CopyableCodeCell, EntityTitleCell, DateCell, StatusBadgeCell, NumericCell)
  */
 
 "use client";
@@ -33,7 +21,6 @@ import {
   getFilteredRowModel,
   getPaginationRowModel,
   useReactTable,
-  type Column,
   type ColumnDef,
   type SortingState,
   type ColumnFiltersState,
@@ -42,33 +29,10 @@ import {
   type FilterFn,
   type Row,
 } from "@tanstack/react-table";
-import {
-  ChevronDown,
-  ChevronLeft,
-  ChevronRight,
-  ChevronsLeft,
-  ChevronsRight,
-  ArrowUpDown,
-  ArrowUp,
-  ArrowDown,
-  ChevronsRight as ScrollIndicator,
-} from "lucide-react";
+import { ChevronsRight as ScrollIndicator, Search, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuCheckboxItem,
-  DropdownMenuContent,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import {
   Table,
   TableBody,
@@ -85,10 +49,44 @@ import {
   searchTerms,
 } from "@/components/ui/data-table-search";
 
-// Pagination constants following SOLID principles
-export const VALID_PAGE_SIZES = [10, 50, 100, 500] as const;
-export const DEFAULT_PAGE_SIZE = 10;
-export type ValidPageSize = (typeof VALID_PAGE_SIZES)[number];
+import { DataTableColumnHeader } from "./data-table/data-table-column-header";
+import { DataTableEmpty } from "./data-table/data-table-empty";
+import {
+  DataTablePagination,
+  DEFAULT_PAGE_SIZE,
+  VALID_PAGE_SIZES,
+  type ValidPageSize,
+} from "./data-table/data-table-pagination";
+import {
+  DataTableColumnToggle,
+  TableToolbar,
+} from "./data-table/data-table-toolbar";
+
+export {
+  DataTableColumnHeader,
+  DataTableEmpty,
+  DataTablePagination,
+  DataTableColumnToggle,
+  TableToolbar,
+  DEFAULT_PAGE_SIZE,
+  VALID_PAGE_SIZES,
+  type ValidPageSize,
+};
+export {
+  CopyableCodeCell,
+  EntityTitleCell,
+  DateCell,
+  StatusBadgeCell,
+  NumericCell,
+} from "./data-table/cells";
+
+const INTERACTIVE_SELECTOR =
+  'a, button, input, select, textarea, [role="button"], [role="menuitem"], [role="checkbox"], [data-row-click-ignore]';
+
+function isInteractiveTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof Element)) return false;
+  return Boolean(target.closest(INTERACTIVE_SELECTOR));
+}
 
 export interface DataTableProps<TData, TValue> {
   columns: ColumnDef<TData, TValue>[];
@@ -103,35 +101,34 @@ export interface DataTableProps<TData, TValue> {
     onPaginationChange?: (pagination: PaginationState) => void;
     manualPagination?: boolean;
   };
-  // Search: one box that finds a row by anything it shows (every column
-  // and the record's own text). On by default for tables that hold all
-  // their rows; off for server-paginated ones (they only hold one page).
-  // Pass false when the page has its own search.
+  /** Hide the pagination footer when all rows fit on a single page. */
+  hidePaginationIfSinglePage?: boolean;
+  // Built-in search (on by default for client-paginated tables without toolbarSlot)
   searchable?: boolean;
   searchPlaceholder?: string;
-  /** @deprecated The search covers every column; kept for old callers. */
-  searchKey?: string;
-  /** @deprecated The search always covers every column. */
-  globalFilter?: boolean;
   // Selection
   selectable?: boolean;
   onSelectionChange?: (selectedRows: TData[]) => void;
   // Column visibility
   showColumnToggle?: boolean;
   initialColumnVisibility?: VisibilityState;
-  // Loading state
+  // Loading & empty states
   loading?: boolean;
-  // Empty state
   emptyMessage?: string;
-  // Additional toolbar actions
+  hasActiveFilters?: boolean;
+  onResetFilters?: () => void;
+  // Additional toolbar actions & slots
   toolbarActions?: React.ReactNode;
-  // Expandable rows
+  presetFilters?: React.ReactNode;
+  toolbarSlot?: React.ReactNode;
+  filtersSlot?: React.ReactNode;
+  // Expandable & clickable rows
   renderExpandedRow?: (row: { original: TData }) => React.ReactNode | null;
-  // Makes rows clickable (e.g. to open a detail sheet)
   onRowClick?: (row: TData) => void;
-  // Custom className
+  // Layout & styling
+  stickyHeader?: boolean;
   className?: string;
-  // NEW: Controlled state support
+  // Controlled state support
   controlledState?: {
     sorting?: SortingState;
     columnFilters?: ColumnFiltersState;
@@ -144,17 +141,13 @@ export interface DataTableProps<TData, TValue> {
   onPaginationChange?: (pagination: PaginationState) => void;
   onColumnVisibilityChange?: (visibility: VisibilityState) => void;
   onRowSelectionChange?: (selection: Record<string, boolean>) => void;
-  // NEW: Preset filters slot
-  presetFilters?: React.ReactNode;
-  // NEW: Toolbar slots for advanced layouts
-  toolbarSlot?: React.ReactNode;
-  filtersSlot?: React.ReactNode;
 }
 
 export function DataTable<TData, TValue>({
   columns,
   data,
   pagination,
+  hidePaginationIfSinglePage = false,
   searchable,
   searchPlaceholder = "Search...",
   selectable = false,
@@ -163,9 +156,12 @@ export function DataTable<TData, TValue>({
   initialColumnVisibility,
   loading = false,
   emptyMessage = "No results.",
+  hasActiveFilters = false,
+  onResetFilters,
   toolbarActions,
   renderExpandedRow,
   onRowClick,
+  stickyHeader = false,
   className,
   controlledState,
   onSortingChange: onSortingChangeProp,
@@ -177,7 +173,6 @@ export function DataTable<TData, TValue>({
   toolbarSlot,
   filtersSlot,
 }: DataTableProps<TData, TValue>) {
-  // Use controlled state if provided, otherwise use internal state
   const [sorting, setSorting] = React.useState<SortingState>(
     controlledState?.sorting ?? [],
   );
@@ -200,12 +195,8 @@ export function DataTable<TData, TValue>({
       },
     );
 
-  // The server holds the rows and sends one page at a time.
   const isManual =
     pagination?.manualPagination ?? !!pagination?.onPaginationChange;
-  // The page is the parent's only when it says which page and listens for
-  // changes. Given just a page size, the table pages through on its own
-  // (it used to stay on the first page).
   const parentPagination: PaginationState | undefined =
     controlledState?.pagination ??
     (pagination?.pageIndex !== undefined &&
@@ -216,14 +207,12 @@ export function DataTable<TData, TValue>({
         }
       : undefined);
   const paginationState = parentPagination ?? internalPagination;
-  // A parent that only hears the page index can't change the page size.
   const canChangePageSize =
     !parentPagination ||
     !!onPaginationChangeProp ||
     !!pagination?.onPaginationChange;
   const showSearch = searchable ?? (!isManual && !toolbarSlot);
 
-  // Each row's searchable text, worked out once per row.
   const searchTextCache = React.useRef(new WeakMap<Row<TData>, string>());
   const searchRows: FilterFn<TData> = (row, _columnId, terms: string[]) => {
     let text = searchTextCache.current.get(row);
@@ -239,11 +228,9 @@ export function DataTable<TData, TValue>({
   searchRows.resolveFilterValue = (value) => searchTerms(value);
   searchRows.autoRemove = (terms?: string[]) => !terms || terms.length === 0;
 
-  // Track horizontal scroll availability for mobile indicator
   const tableContainerRef = React.useRef<HTMLDivElement>(null);
   const [showScrollIndicator, setShowScrollIndicator] = React.useState(false);
 
-  // Check if table needs horizontal scroll on mobile
   React.useEffect(() => {
     const checkScroll = () => {
       if (tableContainerRef.current) {
@@ -265,44 +252,36 @@ export function DataTable<TData, TValue>({
     getFilteredRowModel: getFilteredRowModel(),
     getPaginationRowModel: getPaginationRowModel(),
     onSortingChange: (updaterOrValue) => {
-      const newSorting =
+      const next =
         typeof updaterOrValue === "function"
           ? updaterOrValue(sorting)
           : updaterOrValue;
-      setSorting(newSorting);
-      if (onSortingChangeProp) {
-        onSortingChangeProp(newSorting);
-      }
+      setSorting(next);
+      onSortingChangeProp?.(next);
     },
     onColumnFiltersChange: (updaterOrValue) => {
-      const newFilters =
+      const next =
         typeof updaterOrValue === "function"
           ? updaterOrValue(columnFilters)
           : updaterOrValue;
-      setColumnFilters(newFilters);
-      if (onColumnFiltersChangeProp) {
-        onColumnFiltersChangeProp(newFilters);
-      }
+      setColumnFilters(next);
+      onColumnFiltersChangeProp?.(next);
     },
     onColumnVisibilityChange: (updaterOrValue) => {
-      const newVisibility =
+      const next =
         typeof updaterOrValue === "function"
           ? updaterOrValue(columnVisibility)
           : updaterOrValue;
-      setColumnVisibility(newVisibility);
-      if (onColumnVisibilityChangeProp) {
-        onColumnVisibilityChangeProp(newVisibility);
-      }
+      setColumnVisibility(next);
+      onColumnVisibilityChangeProp?.(next);
     },
     onRowSelectionChange: (updaterOrValue) => {
-      const newSelection =
+      const next =
         typeof updaterOrValue === "function"
           ? updaterOrValue(rowSelection)
           : updaterOrValue;
-      setRowSelection(newSelection);
-      if (onRowSelectionChangeProp) {
-        onRowSelectionChangeProp(newSelection);
-      }
+      setRowSelection(next);
+      onRowSelectionChangeProp?.(next);
     },
     onPaginationChange: (updaterOrValue) => {
       const next =
@@ -344,20 +323,22 @@ export function DataTable<TData, TValue>({
   });
 
   const showSkeleton = loading && data.length === 0;
+  const visibleColumns = table.getVisibleLeafColumns();
+  const visibleColumnCount = Math.max(1, visibleColumns.length);
 
-  // "Showing 11–20 of 44": the server's total when it pages, else the rows
-  // left after the search. Never "11 to 10" or "Page 1 of 0".
   const { pageIndex, pageSize } = table.getState().pagination;
   const pageCount = Math.max(1, table.getPageCount());
   const totalRows = isManual
     ? pagination?.total
     : table.getFilteredRowModel().rows.length;
   const searching = showSearch && searchTerms(globalFilterValue).length > 0;
+  const isFiltered = searching || hasActiveFilters;
+
   const resultsLabel =
     totalRows === undefined
       ? `${table.getRowModel().rows.length} on this page`
       : totalRows === 0
-        ? searching
+        ? isFiltered
           ? "No matches"
           : "No results"
         : `Showing ${pageIndex * pageSize + 1}–${Math.min(
@@ -367,7 +348,11 @@ export function DataTable<TData, TValue>({
             searching && !isManual ? ` (filtered from ${data.length})` : ""
           }`;
 
-  // Notify parent of selection changes
+  const handleReset = React.useCallback(() => {
+    if (globalFilterValue) setGlobalFilterValue("");
+    onResetFilters?.();
+  }, [globalFilterValue, onResetFilters]);
+
   React.useEffect(() => {
     if (onSelectionChange) {
       const selectedRows = table
@@ -377,65 +362,54 @@ export function DataTable<TData, TValue>({
     }
   }, [rowSelection, onSelectionChange, table]);
 
+  const showPagination =
+    !hidePaginationIfSinglePage ||
+    pageCount > 1 ||
+    (totalRows !== undefined && totalRows > VALID_PAGE_SIZES[0]);
+
   return (
-    <div className={cn("space-y-4", className)}>
-      {/* Toolbar */}
+    <div className={cn("space-y-3", className)}>
       {(showSearch || showColumnToggle || toolbarActions || toolbarSlot) && (
-        <div className="flex items-center justify-between gap-2">
-          {/* Custom toolbar slot takes priority if provided */}
+        <div className="flex flex-wrap items-center justify-between gap-2">
           {toolbarSlot ? (
             toolbarSlot
           ) : (
-            <div className="flex flex-1 items-center gap-2">
+            <div className="flex flex-1 flex-wrap items-center gap-2">
               {showSearch && (
-                <Input
-                  type="search"
-                  placeholder={searchPlaceholder}
-                  aria-label={searchPlaceholder}
-                  value={globalFilterValue}
-                  onChange={(event) => setGlobalFilterValue(event.target.value)}
-                  className="max-w-sm"
-                />
+                <div className="relative w-full max-w-sm">
+                  <Search className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2" />
+                  <Input
+                    type="search"
+                    placeholder={searchPlaceholder}
+                    aria-label={searchPlaceholder}
+                    value={globalFilterValue}
+                    onChange={(event) =>
+                      setGlobalFilterValue(event.target.value)
+                    }
+                    className="pr-8 pl-9"
+                  />
+                  {globalFilterValue && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-sm"
+                      onClick={() => setGlobalFilterValue("")}
+                      className="absolute top-1/2 right-1 h-7 w-7 -translate-y-1/2"
+                      aria-label="Clear search"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </Button>
+                  )}
+                </div>
               )}
               {toolbarActions}
             </div>
           )}
 
-          {showColumnToggle && (
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="outline" size="sm" className="ml-auto">
-                  Columns <ChevronDown className="ml-2 h-4 w-4" />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                {table
-                  .getAllColumns()
-                  .filter((column) => column.getCanHide())
-                  .map((column) => {
-                    const label =
-                      (column.columnDef.meta as { label?: string })?.label ||
-                      column.id;
-                    return (
-                      <DropdownMenuCheckboxItem
-                        key={column.id}
-                        className="capitalize"
-                        checked={column.getIsVisible()}
-                        onCheckedChange={(value) =>
-                          column.toggleVisibility(!!value)
-                        }
-                      >
-                        {label}
-                      </DropdownMenuCheckboxItem>
-                    );
-                  })}
-              </DropdownMenuContent>
-            </DropdownMenu>
-          )}
+          {showColumnToggle && <DataTableColumnToggle table={table} />}
         </div>
       )}
 
-      {/* Preset Filters Slot */}
       {(presetFilters || filtersSlot) && (
         <div className="flex flex-wrap gap-2">
           {presetFilters}
@@ -443,44 +417,48 @@ export function DataTable<TData, TValue>({
         </div>
       )}
 
-      {/* Table */}
       <div className="relative">
         <div
           ref={tableContainerRef}
-          className="overflow-x-auto rounded-md border"
+          className={cn(
+            "surface-card overflow-x-auto rounded-lg border",
+            stickyHeader && "max-h-[70vh] overflow-y-auto",
+          )}
         >
           <Table>
-            <TableHeader>
+            <TableHeader
+              className={cn(
+                stickyHeader && "bg-card/95 sticky top-0 z-10 backdrop-blur-sm",
+              )}
+            >
               {table.getHeaderGroups().map((headerGroup) => (
-                <TableRow key={headerGroup.id}>
-                  {headerGroup.headers.map((header) => {
-                    return (
-                      <TableHead key={header.id}>
-                        {header.isPlaceholder
-                          ? null
-                          : flexRender(
-                              header.column.columnDef.header,
-                              header.getContext(),
-                            )}
-                      </TableHead>
-                    );
-                  })}
+                <TableRow key={headerGroup.id} className="hover:bg-transparent">
+                  {headerGroup.headers.map((header) => (
+                    <TableHead key={header.id}>
+                      {header.isPlaceholder
+                        ? null
+                        : flexRender(
+                            header.column.columnDef.header,
+                            header.getContext(),
+                          )}
+                    </TableHead>
+                  ))}
                 </TableRow>
               ))}
             </TableHeader>
             <TableBody>
               {showSkeleton ? (
-                Array.from({ length: pagination?.pageSize ?? 5 }).map(
-                  (_, i) => (
-                    <TableRow key={i}>
-                      {columns.map((_, j) => (
-                        <TableCell key={j}>
-                          <Skeleton className="h-6 w-full" />
-                        </TableCell>
-                      ))}
-                    </TableRow>
-                  ),
-                )
+                Array.from({
+                  length: Math.min(pagination?.pageSize ?? 5, 10),
+                }).map((_, i) => (
+                  <TableRow key={i}>
+                    {visibleColumns.map((col) => (
+                      <TableCell key={col.id}>
+                        <Skeleton className="h-5 w-full" />
+                      </TableCell>
+                    ))}
+                  </TableRow>
+                ))
               ) : table.getRowModel().rows?.length ? (
                 table.getRowModel().rows.map((row) => (
                   <React.Fragment key={row.id}>
@@ -488,7 +466,12 @@ export function DataTable<TData, TValue>({
                       data-state={row.getIsSelected() && "selected"}
                       className={onRowClick ? "cursor-pointer" : undefined}
                       onClick={
-                        onRowClick ? () => onRowClick(row.original) : undefined
+                        onRowClick
+                          ? (event) => {
+                              if (isInteractiveTarget(event.target)) return;
+                              onRowClick(row.original);
+                            }
+                          : undefined
                       }
                     >
                       {row.getVisibleCells().map((cell) => (
@@ -502,7 +485,7 @@ export function DataTable<TData, TValue>({
                     </TableRow>
                     {renderExpandedRow && renderExpandedRow(row) && (
                       <TableRow>
-                        <TableCell colSpan={columns.length} className="p-0">
+                        <TableCell colSpan={visibleColumnCount} className="p-0">
                           {renderExpandedRow(row)}
                         </TableCell>
                       </TableRow>
@@ -510,12 +493,17 @@ export function DataTable<TData, TValue>({
                   </React.Fragment>
                 ))
               ) : (
-                <TableRow>
-                  <TableCell
-                    colSpan={columns.length}
-                    className="h-24 text-center"
-                  >
-                    {emptyMessage}
+                <TableRow className="hover:bg-transparent">
+                  <TableCell colSpan={visibleColumnCount} className="p-0">
+                    <DataTableEmpty
+                      message={emptyMessage}
+                      filtered={isFiltered}
+                      onResetFilters={
+                        isFiltered && (globalFilterValue || onResetFilters)
+                          ? handleReset
+                          : undefined
+                      }
+                    />
                   </TableCell>
                 </TableRow>
               )}
@@ -524,12 +512,11 @@ export function DataTable<TData, TValue>({
         </div>
 
         {loading && data.length > 0 && (
-          <div className="bg-background/80 pointer-events-none absolute inset-0 flex items-center justify-center">
+          <div className="bg-background/80 pointer-events-none absolute inset-0 flex items-center justify-center rounded-lg">
             <div className="text-muted-foreground text-sm">Loading…</div>
           </div>
         )}
 
-        {/* Horizontal Scroll Indicator (Mobile) */}
         {showScrollIndicator && (
           <div className="pointer-events-none absolute top-0 right-0 flex h-full items-center pr-2 md:hidden">
             <div className="bg-background/80 flex items-center rounded-full p-1 shadow-lg backdrop-blur-sm">
@@ -539,129 +526,16 @@ export function DataTable<TData, TValue>({
         )}
       </div>
 
-      {/* Pagination */}
-      <div className="flex items-center justify-between px-2">
-        <div className="text-muted-foreground flex-1 text-sm">
-          {selectable ? (
-            <span>
-              {table.getFilteredSelectedRowModel().rows.length} of{" "}
-              {table.getFilteredRowModel().rows.length} row(s) selected.
-            </span>
-          ) : (
-            <span>{resultsLabel}</span>
-          )}
-        </div>
-        <div className="flex items-center space-x-6 lg:space-x-8">
-          <div
-            className={cn(
-              "flex items-center space-x-2",
-              !canChangePageSize && "hidden",
-            )}
-          >
-            <p className="text-sm font-medium">Rows per page</p>
-            <Select
-              value={`${table.getState().pagination.pageSize}`}
-              onValueChange={(value) => {
-                table.setPageSize(Number(value));
-              }}
-            >
-              <SelectTrigger
-                aria-label="Rows per page"
-                className="h-8 w-[4.75rem] gap-1 px-2.5 py-0 shadow-none [&>svg]:size-3.5 [&>svg]:shrink-0"
-              >
-                <SelectValue
-                  placeholder={table.getState().pagination.pageSize}
-                />
-              </SelectTrigger>
-              <SelectContent side="top" align="end">
-                {VALID_PAGE_SIZES.map((pageSize) => (
-                  <SelectItem key={pageSize} value={`${pageSize}`}>
-                    {pageSize}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="flex w-[100px] items-center justify-center text-sm font-medium">
-            Page {pageIndex + 1} of {pageCount}
-          </div>
-          <div className="flex items-center space-x-2">
-            <Button
-              variant="outline"
-              size="icon-sm"
-              onClick={() => table.setPageIndex(0)}
-              disabled={!table.getCanPreviousPage()}
-            >
-              <span className="sr-only">Go to first page</span>
-              <ChevronsLeft className="h-4 w-4" />
-            </Button>
-            <Button
-              variant="outline"
-              size="icon-sm"
-              onClick={() => table.previousPage()}
-              disabled={!table.getCanPreviousPage()}
-            >
-              <span className="sr-only">Go to previous page</span>
-              <ChevronLeft className="h-4 w-4" />
-            </Button>
-            <Button
-              variant="outline"
-              size="icon-sm"
-              onClick={() => table.nextPage()}
-              disabled={!table.getCanNextPage()}
-            >
-              <span className="sr-only">Go to next page</span>
-              <ChevronRight className="h-4 w-4" />
-            </Button>
-            <Button
-              variant="outline"
-              size="icon-sm"
-              onClick={() => table.setPageIndex(table.getPageCount() - 1)}
-              disabled={!table.getCanNextPage()}
-            >
-              <span className="sr-only">Go to last page</span>
-              <ChevronsRight className="h-4 w-4" />
-            </Button>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-/**
- * Helper component for sortable column headers
- */
-export function DataTableColumnHeader<TData, TValue>({
-  column,
-  title,
-  className,
-}: {
-  column: Column<TData, TValue>;
-  title: string;
-  className?: string;
-}) {
-  if (!column.getCanSort()) {
-    return <div className={className}>{title}</div>;
-  }
-
-  return (
-    <div className={cn("group flex items-center space-x-2", className)}>
-      <Button
-        variant="ghost"
-        size="sm"
-        className="data-[state=open]:bg-accent -ml-3 h-8"
-        onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
-      >
-        <span>{title}</span>
-        {column.getIsSorted() === "desc" ? (
-          <ArrowDown className="ml-2 h-4 w-4" />
-        ) : column.getIsSorted() === "asc" ? (
-          <ArrowUp className="ml-2 h-4 w-4" />
-        ) : (
-          <ArrowUpDown className="ml-2 h-4 w-4 opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100" />
-        )}
-      </Button>
+      {showPagination && (
+        <DataTablePagination
+          table={table}
+          selectable={selectable}
+          resultsLabel={resultsLabel}
+          canChangePageSize={canChangePageSize}
+          pageIndex={pageIndex}
+          pageCount={pageCount}
+        />
+      )}
     </div>
   );
 }

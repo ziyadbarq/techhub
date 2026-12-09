@@ -114,9 +114,7 @@ export function VendorWarrantiesTab({
       ),
       cell: ({ row }) => {
         const status = row.getValue("status") as
-          | "active"
-          | "expiring_soon"
-          | "expired";
+          "active" | "expiring_soon" | "expired";
         switch (status) {
           case "active":
             return (
@@ -234,7 +232,6 @@ export function VendorWarrantiesTab({
             data={warranties}
             loading={loading}
             searchable
-            searchKey="assetTag"
             searchPlaceholder="Search warranties..."
             emptyMessage="No warranties found."
             pagination={{

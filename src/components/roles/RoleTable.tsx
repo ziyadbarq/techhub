@@ -1,8 +1,8 @@
 /**
  * Roles Table Component
  *
- * Advanced data table for roles using TanStack Table.
- * Features: sorting, filtering, pagination, actions (edit, delete, assign permissions).
+ * Data table for roles using TanStack Table.
+ * Features: sorting, search, status facet filter, copyable role key, and standardized actions.
  */
 
 "use client";
@@ -10,22 +10,22 @@
 
 import * as React from "react";
 import { type ColumnDef } from "@tanstack/react-table";
-import { MoreHorizontal, Trash2, Pencil, Shield, Copy } from "lucide-react";
-import { format } from "date-fns";
+import { Shield, Copy, Lock } from "lucide-react";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
 
-import { DataTable, DataTableColumnHeader } from "@/components/ui/data-table";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+  CopyableCodeCell,
+  DataTable,
+  DataTableColumnHeader,
+  DateCell,
+  EntityTitleCell,
+  StatusBadgeCell,
+  TableToolbar,
+} from "@/components/ui/data-table";
+import { Badge } from "@/components/ui/badge";
+import { TableFilterSelect } from "@/components/ui/table-filter-select";
+import { TableSearch } from "@/components/ui/table-search";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -36,7 +36,8 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-
+import { buildActionsColumn } from "@/lib/table-utils";
+import { useTableFilters } from "@/hooks/use-table-filters";
 import type { RoleDTO } from "@/interface-adapters/presenters/role.presenter";
 import { deleteRoleAction } from "@/interface-adapters/controllers/role.controller";
 
@@ -45,6 +46,12 @@ interface RoleTableProps {
   loading?: boolean;
   onRefresh: () => void;
 }
+
+const STATUS_OPTIONS = [
+  { value: "system", label: "System" },
+  { value: "active", label: "Active" },
+  { value: "inactive", label: "Inactive" },
+];
 
 export function RoleTable({
   data,
@@ -56,6 +63,11 @@ export function RoleTable({
   const [roleToDelete, setRoleToDelete] = React.useState<RoleDTO | null>(null);
   const [isDeleting, setIsDeleting] = React.useState(false);
 
+  const filters = useTableFilters({
+    initialFilters: { status: "all" },
+    searchConfig: { debounceMs: 250 },
+  });
+
   const handleDelete = async (role: RoleDTO) => {
     setIsDeleting(true);
     try {
@@ -66,7 +78,7 @@ export function RoleTable({
       } else {
         toast.error(result.error);
       }
-    } catch (_error) {
+    } catch {
       toast.error("Failed to delete role");
     } finally {
       setIsDeleting(false);
@@ -75,23 +87,28 @@ export function RoleTable({
     }
   };
 
-  const getStatusBadge = (isActive: boolean, isSystem: boolean) => {
-    if (isSystem) {
-      return (
-        <Badge variant="outline" className="border-barq-yellow text-brand-text">
-          System
-        </Badge>
+  const filteredData = React.useMemo(() => {
+    const term = filters.debouncedSearchTerm.toLowerCase();
+    return data.filter((role) => {
+      if (filters.filters.status === "system" && !role.isSystem) return false;
+      if (
+        filters.filters.status === "active" &&
+        (role.isSystem || !role.isActive)
+      ) {
+        return false;
+      }
+      if (
+        filters.filters.status === "inactive" &&
+        (role.isSystem || role.isActive)
+      ) {
+        return false;
+      }
+      if (!term) return true;
+      return [role.displayName, role.name, role.description ?? ""].some((v) =>
+        v.toLowerCase().includes(term),
       );
-    }
-    if (isActive) {
-      return (
-        <Badge variant="default" className="bg-success text-white">
-          Active
-        </Badge>
-      );
-    }
-    return <Badge variant="outline">Inactive</Badge>;
-  };
+    });
+  }, [data, filters.debouncedSearchTerm, filters.filters.status]);
 
   const columns: ColumnDef<RoleDTO>[] = [
     {
@@ -99,145 +116,129 @@ export function RoleTable({
       header: ({ column }) => (
         <DataTableColumnHeader column={column} title="Role" />
       ),
-      cell: ({ row }) => {
-        const displayName = row.getValue("displayName") as string;
-        const name = row.original.name;
-        return (
-          <div className="flex flex-col gap-1">
-            <span className="font-medium">{displayName}</span>
-            <span className="text-muted-foreground font-mono text-xs">
-              {name}
-            </span>
-          </div>
-        );
-      },
-      meta: {
-        label: "Role",
-      },
+      cell: ({ row }) => (
+        <EntityTitleCell
+          title={row.original.displayName}
+          subtitle={row.original.description}
+        />
+      ),
+      meta: { label: "Role" },
     },
     {
-      accessorKey: "description",
-      header: "Description",
-      cell: ({ row }) => {
-        const description = row.getValue("description") as string | undefined;
-        return (
-          <span className="text-muted-foreground line-clamp-2 text-sm">
-            {description || "-"}
-          </span>
-        );
-      },
-      meta: {
-        label: "Description",
-      },
+      accessorKey: "name",
+      header: ({ column }) => (
+        <DataTableColumnHeader column={column} title="Role Key" />
+      ),
+      cell: ({ row }) => (
+        <CopyableCodeCell value={row.original.name} label="role key" />
+      ),
+      meta: { label: "Role Key" },
     },
     {
       accessorKey: "isSystem",
       header: ({ column }) => (
         <DataTableColumnHeader column={column} title="Status" />
       ),
-      cell: ({ row }) =>
-        getStatusBadge(row.original.isActive, row.getValue("isSystem")),
-      filterFn: (row, id, value) => {
-        return value.includes(row.getValue(id));
+      cell: ({ row }) => {
+        const { isSystem, isActive } = row.original;
+        if (isSystem) {
+          return (
+            <Badge
+              variant="outline"
+              className="text-muted-foreground gap-1 font-normal"
+            >
+              <Lock className="h-3 w-3" />
+              System
+            </Badge>
+          );
+        }
+        return <StatusBadgeCell status={isActive ? "active" : "inactive"} />;
       },
-      meta: {
-        label: "Status",
-      },
+      meta: { label: "Status" },
     },
     {
       accessorKey: "createdAt",
       header: ({ column }) => (
         <DataTableColumnHeader column={column} title="Created" />
       ),
-      cell: ({ row }) => {
-        const date = new Date(row.getValue("createdAt"));
-        return (
-          <span className="text-muted-foreground text-sm">
-            {format(date, "MMM d, yyyy")}
-          </span>
-        );
-      },
-      meta: {
-        label: "Created",
-      },
+      cell: ({ row }) => <DateCell value={row.original.createdAt} />,
+      meta: { label: "Created" },
     },
-    {
-      id: "actions",
-      cell: ({ row }) => {
-        const role = row.original;
-        const isSystem = role.isSystem;
-
-        return (
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon-sm">
-                <span className="sr-only">Open menu</span>
-                <MoreHorizontal className="h-4 w-4" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuLabel>Actions</DropdownMenuLabel>
-              <DropdownMenuItem
-                onClick={() =>
-                  router.push(`/admin/roles/${encodeURIComponent(role.name)}`)
-                }
-              >
-                <Pencil className="mr-2 h-4 w-4" />
-                Edit
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                onClick={() =>
-                  router.push(
-                    `/admin/roles/${encodeURIComponent(role.name)}/permissions`,
-                  )
-                }
-              >
-                <Shield className="mr-2 h-4 w-4" />
-                Manage Permissions
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                onClick={() =>
-                  router.push(
-                    `/admin/roles/new?clone=${encodeURIComponent(role.name)}`,
-                  )
-                }
-              >
-                <Copy className="mr-2 h-4 w-4" />
-                Clone Role
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem
-                onClick={() => {
-                  setRoleToDelete(role);
-                  setDeleteDialogOpen(true);
-                }}
-                disabled={isSystem}
-                className="text-destructive focus:text-destructive"
-              >
-                <Trash2 className="mr-2 h-4 w-4" />
-                Delete
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        );
+    buildActionsColumn<RoleDTO>([
+      {
+        type: "edit",
+        label: "Edit",
+        onClick: (role) =>
+          router.push(`/admin/roles/${encodeURIComponent(role.name)}`),
       },
-    },
+      {
+        type: "custom",
+        label: "Manage Permissions",
+        icon: Shield,
+        onClick: (role) =>
+          router.push(
+            `/admin/roles/${encodeURIComponent(role.name)}/permissions`,
+          ),
+      },
+      {
+        type: "custom",
+        label: "Clone Role",
+        icon: Copy,
+        onClick: (role) =>
+          router.push(
+            `/admin/roles/new?clone=${encodeURIComponent(role.name)}`,
+          ),
+      },
+      {
+        type: "delete",
+        label: "Delete",
+        variant: "destructive",
+        separator: true,
+        disabled: (role) => role.isSystem,
+        onClick: (role) => {
+          setRoleToDelete(role);
+          setDeleteDialogOpen(true);
+        },
+      },
+    ]),
   ];
 
   return (
     <>
       <DataTable
         columns={columns}
-        data={data}
+        data={filteredData}
         loading={loading}
-        searchable
-        searchKey="displayName"
-        searchPlaceholder="Search roles..."
         showColumnToggle
+        initialColumnVisibility={{ createdAt: false }}
+        hasActiveFilters={filters.hasActiveFilters}
+        onResetFilters={filters.clearFilters}
         emptyMessage="No roles found. Create one to get started!"
+        onRowClick={(role) =>
+          router.push(`/admin/roles/${encodeURIComponent(role.name)}`)
+        }
+        toolbarSlot={
+          <TableToolbar
+            hasActiveFilters={filters.hasActiveFilters}
+            onResetFilters={filters.clearFilters}
+          >
+            <TableSearch
+              value={filters.searchTerm}
+              onChange={filters.setSearchTerm}
+              placeholder="Search roles..."
+              loading={loading}
+            />
+            <TableFilterSelect
+              value={filters.filters.status}
+              onChange={(v) => filters.setFilter("status", v)}
+              options={STATUS_OPTIONS}
+              placeholder="Status"
+              allLabel="All statuses"
+            />
+          </TableToolbar>
+        }
       />
 
-      {/* Delete Dialog */}
       <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>

@@ -150,7 +150,6 @@ export function CIClassesTable({
         data={data}
         selectable
         searchable
-        globalFilter
         searchPlaceholder="Search CI classes..."
         emptyMessage="No CI classes found."
         pagination={{ pageSize: 10 }}

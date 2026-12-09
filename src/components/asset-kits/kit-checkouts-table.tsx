@@ -125,7 +125,6 @@ export function KitCheckoutsTable({
       data={data}
       loading={loading}
       searchable
-      searchKey="kitName"
       searchPlaceholder="Filter by kit name..."
       emptyMessage="No checkouts found."
       controlledState={{ columnVisibility: visibility }}

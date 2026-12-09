@@ -1,7 +1,11 @@
 "use client";
+"use no memo";
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import type { ColumnDef } from "@tanstack/react-table";
+
+import { DataTable, DataTableColumnHeader } from "@/components/ui/data-table";
 
 import { Button, Card, confirm, Select } from "@/components/design";
 
@@ -106,52 +110,51 @@ export function WatcherSubscriptionsClient({
         ) : null}
       </Card>
 
-      <Card className="overflow-hidden p-0">
-        <div className="overflow-x-auto">
-          <table className="min-w-full text-left">
-            <thead className="border-b border-[var(--color-hairline-soft)] bg-[var(--color-surface-soft)]">
-              <tr className="text-micro-uppercase text-stone">
-                <th className="px-5 py-3">Form</th>
-                <th className="px-5 py-3">Role</th>
-                <th className="px-5 py-3"></th>
-              </tr>
-            </thead>
-            <tbody>
-              {list.map((s) => (
-                <tr
-                  key={s.id}
-                  className="border-b border-[var(--color-hairline-soft)] last:border-0"
-                >
-                  <td className="text-body-sm-medium text-ink px-5 py-3">
-                    {s.form.name}
-                  </td>
-                  <td className="text-body-sm text-slate px-5 py-3">
-                    {s.role.name}
-                  </td>
-                  <td className="px-5 py-3 text-right">
-                    <button
-                      onClick={() => remove(s.id)}
-                      className="text-body-sm-medium text-[var(--color-coral-dark)] hover:underline"
-                    >
-                      Remove
-                    </button>
-                  </td>
-                </tr>
-              ))}
-              {list.length === 0 ? (
-                <tr>
-                  <td
-                    colSpan={3}
-                    className="text-body-md text-stone px-5 py-12 text-center"
+      <DataTable
+        columns={
+          [
+            {
+              id: "form",
+              accessorFn: (s) => s.form.name,
+              header: ({ column }) => (
+                <DataTableColumnHeader column={column} title="Form" />
+              ),
+              cell: ({ row }) => (
+                <span className="font-medium">{row.original.form.name}</span>
+              ),
+            },
+            {
+              id: "role",
+              accessorFn: (s) => s.role.name,
+              header: ({ column }) => (
+                <DataTableColumnHeader column={column} title="Role" />
+              ),
+            },
+            {
+              id: "actions",
+              enableSorting: false,
+              enableHiding: false,
+              cell: ({ row }) => (
+                <div className="text-right">
+                  <button
+                    type="button"
+                    onClick={() => remove(row.original.id)}
+                    className="text-body-sm-medium text-[var(--color-coral-dark)] hover:underline"
                   >
-                    No subscriptions yet.
-                  </td>
-                </tr>
-              ) : null}
-            </tbody>
-          </table>
-        </div>
-      </Card>
+                    Remove
+                  </button>
+                </div>
+              ),
+            },
+          ] satisfies ColumnDef<Subscription>[]
+        }
+        data={list}
+        searchable
+        searchPlaceholder="Search subscriptions..."
+        showColumnToggle={false}
+        hidePaginationIfSinglePage
+        emptyMessage="No subscriptions yet."
+      />
     </div>
   );
 }

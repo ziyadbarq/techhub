@@ -140,7 +140,6 @@ export function CIRelationshipsTable({
         data={data}
         loading={loading}
         searchable
-        globalFilter
         searchPlaceholder="Search relationships..."
         emptyMessage="No relationships found"
         controlledState={{ columnVisibility: visibility }}

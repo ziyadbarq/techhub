@@ -271,7 +271,6 @@ export function WarrantiesTable({
         data={data}
         loading={loading}
         searchable
-        searchKey="policyReference"
         searchPlaceholder="Search warranties..."
         selectable
         onSelectionChange={_setSelectedRows}

@@ -1,6 +1,10 @@
 "use client";
+"use no memo";
 
 import { useState } from "react";
+import type { ColumnDef } from "@tanstack/react-table";
+import { AlertTriangle, ChevronDown, ChevronRight } from "lucide-react";
+
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import {
@@ -8,14 +12,49 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
-import { ScrollArea } from "@/components/ui/scroll-area";
-import { AlertTriangle, ChevronDown, ChevronRight } from "lucide-react";
+import {
+  CopyableCodeCell,
+  DataTable,
+  DataTableColumnHeader,
+} from "@/components/ui/data-table";
 import type { CompletedWarningJobDto } from "@/interface-adapters/controllers/worker-status.controller";
 import {
   formatAbsoluteTime,
   formatRelativeTime,
   getQueueMeta,
 } from "./worker-helpers";
+
+type WarningErrorRow = CompletedWarningJobDto["errors"][number];
+
+const warningColumns: ColumnDef<WarningErrorRow>[] = [
+  {
+    accessorKey: "label",
+    header: ({ column }) => (
+      <DataTableColumnHeader column={column} title="Record / Email" />
+    ),
+    cell: ({ row }) => (
+      <span className="text-xs font-medium">{row.original.label}</span>
+    ),
+  },
+  {
+    accessorKey: "identifier",
+    header: ({ column }) => (
+      <DataTableColumnHeader column={column} title="Identifier" />
+    ),
+    cell: ({ row }) => (
+      <CopyableCodeCell value={row.original.identifier} label="identifier" />
+    ),
+  },
+  {
+    accessorKey: "error",
+    header: "Error Reason",
+    cell: ({ row }) => (
+      <span className="text-xs text-rose-600 dark:text-rose-400">
+        {row.original.error}
+      </span>
+    ),
+  },
+];
 
 export function PartialWarningsSection({
   warnings,
@@ -109,38 +148,15 @@ export function PartialWarningsSection({
 
                 <CollapsibleContent>
                   <div className="border-t px-4 pt-3 pb-4">
-                    <ScrollArea className="max-h-72 rounded-lg border">
-                      <table className="w-full text-left text-xs">
-                        <thead className="bg-muted/40 text-muted-foreground sticky top-0 border-b">
-                          <tr>
-                            <th className="px-3 py-2 font-medium">
-                              Record / Email
-                            </th>
-                            <th className="px-3 py-2 font-medium">
-                              Identifier
-                            </th>
-                            <th className="px-3 py-2 font-medium">
-                              Error Reason
-                            </th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y">
-                          {run.errors.map((err, idx) => (
-                            <tr key={`${err.identifier}-${idx}`}>
-                              <td className="px-3 py-2 font-medium">
-                                {err.label}
-                              </td>
-                              <td className="text-muted-foreground px-3 py-2 font-mono">
-                                {err.identifier}
-                              </td>
-                              <td className="px-3 py-2 text-rose-600 dark:text-rose-400">
-                                {err.error}
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </ScrollArea>
+                    <DataTable
+                      columns={warningColumns}
+                      data={run.errors}
+                      showColumnToggle={false}
+                      stickyHeader
+                      hidePaginationIfSinglePage
+                      searchPlaceholder="Search warnings..."
+                      emptyMessage="No record warnings."
+                    />
                   </div>
                 </CollapsibleContent>
               </Card>

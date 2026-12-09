@@ -290,7 +290,6 @@ export function VendorContractsTab({
             data={contracts}
             loading={loading}
             searchable
-            searchKey="name"
             searchPlaceholder="Search contracts..."
             emptyMessage="No contracts found."
             pagination={{

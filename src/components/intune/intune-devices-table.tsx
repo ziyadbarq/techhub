@@ -1,29 +1,28 @@
-"use no memo";
 "use client";
+"use no memo";
 
 /**
  * Intune Devices Table
  *
- * Data table component for displaying Intune devices.
- * Supports row selection for bulk operations.
+ * Server-paginated data table for Intune devices using shared table builders.
  */
 
 import { useMemo } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import type { ColumnDef, PaginationState } from "@tanstack/react-table";
-import { MoreHorizontal, ExternalLink, Laptop, Monitor } from "lucide-react";
-import { DataTable, DataTableColumnHeader } from "@/components/ui/data-table";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
+import { Copy, ExternalLink, Laptop, Monitor } from "lucide-react";
+import { toast } from "sonner";
+
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+  CopyableCodeCell,
+  DataTable,
+  DataTableColumnHeader,
+  DateCell,
+  EntityTitleCell,
+} from "@/components/ui/data-table";
+import { Badge } from "@/components/ui/badge";
+import { buildActionsColumn, buildSelectColumn } from "@/lib/table-utils";
 import type { IntuneDeviceDTO } from "@/interface-adapters/dtos/generated/intune-device.dto";
 import {
   getComplianceStateLabel,
@@ -32,14 +31,12 @@ import {
   getOwnershipTypeColor,
 } from "@/interface-adapters/presenters/intune-device.presenter";
 import { useColumnVisibilityEnhanced } from "@/hooks";
-import { formatDate } from "@/lib/utils/date-format";
 
 interface IntuneDevicesTableProps {
   devices: IntuneDeviceDTO[];
   isLoading?: boolean;
   selectable?: boolean;
   onSelectionChange?: (selectedDevices: IntuneDeviceDTO[]) => void;
-  // Pagination props
   totalPages: number;
   currentPage: number;
   pageSize: number;
@@ -56,54 +53,11 @@ export function IntuneDevicesTable({
   pageSize,
   onPaginationChange,
 }: IntuneDevicesTableProps) {
+  const router = useRouter();
+
   const columns = useMemo<ColumnDef<IntuneDeviceDTO>[]>(
     () => [
-      // Selection column (conditionally added)
-      ...(selectable
-        ? [
-            {
-              id: "select",
-              header: ({
-                table,
-              }: {
-                table: {
-                  getIsAllPageRowsSelected: () => boolean;
-                  getIsSomePageRowsSelected: () => boolean;
-                  toggleAllPageRowsSelected: (value?: boolean) => void;
-                };
-              }) => (
-                <Checkbox
-                  checked={
-                    table.getIsAllPageRowsSelected() ||
-                    (table.getIsSomePageRowsSelected() && "indeterminate")
-                  }
-                  onCheckedChange={(value) =>
-                    table.toggleAllPageRowsSelected(!!value)
-                  }
-                  aria-label="Select all"
-                />
-              ),
-              cell: ({
-                row,
-              }: {
-                row: {
-                  getIsSelected: () => boolean;
-                  toggleSelected: (value?: boolean) => void;
-                  getCanSelect: () => boolean;
-                };
-              }) => (
-                <Checkbox
-                  checked={row.getIsSelected()}
-                  onCheckedChange={(value) => row.toggleSelected(!!value)}
-                  aria-label="Select row"
-                  disabled={!row.getCanSelect()}
-                />
-              ),
-              enableSorting: false,
-              enableHiding: false,
-            } as ColumnDef<IntuneDeviceDTO>,
-          ]
-        : []),
+      ...(selectable ? [buildSelectColumn<IntuneDeviceDTO>()] : []),
       {
         accessorKey: "deviceName",
         header: ({ column }) => (
@@ -111,15 +65,13 @@ export function IntuneDevicesTable({
         ),
         cell: ({ row }) => {
           const device = row.original;
-          const isWindows = device.operatingSystem
-            ?.toLowerCase()
-            .includes("windows");
+          const isMac = device.operatingSystem?.toLowerCase().includes("mac");
           return (
             <div className="flex items-center gap-2">
-              {isWindows ? (
-                <Monitor className="text-muted-foreground h-4 w-4" />
+              {isMac ? (
+                <Laptop className="text-muted-foreground h-4 w-4 shrink-0" />
               ) : (
-                <Laptop className="text-muted-foreground h-4 w-4" />
+                <Monitor className="text-muted-foreground h-4 w-4 shrink-0" />
               )}
               <Link
                 href={`/intune/devices/${device.id}`}
@@ -130,6 +82,7 @@ export function IntuneDevicesTable({
             </div>
           );
         },
+        meta: { label: "Device Name" },
       },
       {
         accessorKey: "serialNumber",
@@ -137,32 +90,25 @@ export function IntuneDevicesTable({
           <DataTableColumnHeader column={column} title="Serial Number" />
         ),
         cell: ({ row }) => (
-          <span className="font-mono text-sm">
-            {row.getValue("serialNumber") ?? "-"}
-          </span>
+          <CopyableCodeCell
+            value={row.original.serialNumber}
+            label="serial number"
+          />
         ),
-        meta: {
-          label: "Serial Number",
-          hiddenByDefault: true,
-        },
+        meta: { label: "Serial Number", hiddenByDefault: true },
       },
       {
         accessorKey: "operatingSystem",
         header: ({ column }) => (
           <DataTableColumnHeader column={column} title="OS" />
         ),
-        cell: ({ row }) => {
-          const os = row.getValue("operatingSystem") as string | null;
-          const version = row.original.osVersion;
-          return (
-            <div className="flex flex-col">
-              <span>{os ?? "-"}</span>
-              {version && (
-                <span className="text-muted-foreground text-xs">{version}</span>
-              )}
-            </div>
-          );
-        },
+        cell: ({ row }) => (
+          <EntityTitleCell
+            title={row.original.operatingSystem ?? "—"}
+            subtitle={row.original.osVersion}
+          />
+        ),
+        meta: { label: "OS" },
       },
       {
         accessorKey: "complianceState",
@@ -170,18 +116,14 @@ export function IntuneDevicesTable({
           <DataTableColumnHeader column={column} title="Compliance" />
         ),
         cell: ({ row }) => {
-          const state = row.getValue(
-            "complianceState",
-          ) as IntuneDeviceDTO["complianceState"];
+          const state = row.original.complianceState;
           return (
             <Badge variant={getComplianceStateColor(state)}>
               {getComplianceStateLabel(state)}
             </Badge>
           );
         },
-        filterFn: (row, id, value) => {
-          return value.includes(row.getValue(id));
-        },
+        meta: { label: "Compliance" },
       },
       {
         accessorKey: "ownershipType",
@@ -189,38 +131,30 @@ export function IntuneDevicesTable({
           <DataTableColumnHeader column={column} title="Ownership" />
         ),
         cell: ({ row }) => {
-          const type = row.getValue(
-            "ownershipType",
-          ) as IntuneDeviceDTO["ownershipType"];
+          const type = row.original.ownershipType;
           return (
             <Badge variant={getOwnershipTypeColor(type)}>
               {getOwnershipTypeLabel(type)}
             </Badge>
           );
         },
-        filterFn: (row, id, value) => {
-          return value.includes(row.getValue(id));
-        },
+        meta: { label: "Ownership" },
       },
       {
         accessorKey: "userDisplayName",
         header: ({ column }) => (
           <DataTableColumnHeader column={column} title="Assigned User" />
         ),
-        cell: ({ row }) => {
-          const name = row.getValue("userDisplayName") as string | null;
-          const email = row.original.userPrincipalName;
-          return name ? (
-            <div className="flex flex-col">
-              <span>{name}</span>
-              {email && (
-                <span className="text-muted-foreground text-xs">{email}</span>
-              )}
-            </div>
+        cell: ({ row }) =>
+          row.original.userDisplayName ? (
+            <EntityTitleCell
+              title={row.original.userDisplayName}
+              subtitle={row.original.userPrincipalName}
+            />
           ) : (
-            <span className="text-muted-foreground">-</span>
-          );
-        },
+            <span className="text-muted-foreground">—</span>
+          ),
+        meta: { label: "Assigned User" },
       },
       {
         accessorKey: "linkedAssetTag",
@@ -228,87 +162,64 @@ export function IntuneDevicesTable({
           <DataTableColumnHeader column={column} title="Linked Asset" />
         ),
         cell: ({ row }) => {
-          const assetTag = row.original.linkedAssetTag;
-          const assetId = row.original.linkedAssetId;
-          if (!assetTag || !assetId) {
-            return <span className="text-muted-foreground">Not linked</span>;
+          const { linkedAssetTag, linkedAssetId } = row.original;
+          if (!linkedAssetTag || !linkedAssetId) {
+            return (
+              <span className="text-muted-foreground text-sm">Not linked</span>
+            );
           }
           return (
             <Link
-              href={`/assets/${assetTag}`}
+              href={`/assets/${encodeURIComponent(linkedAssetTag)}`}
               className="text-primary hover:underline"
             >
-              {assetTag}
+              {linkedAssetTag}
             </Link>
           );
         },
-        meta: {
-          label: "Linked Asset",
-          hiddenByDefault: true,
-        },
+        meta: { label: "Linked Asset", hiddenByDefault: true },
       },
       {
         accessorKey: "lastSyncDateTime",
         header: ({ column }) => (
           <DataTableColumnHeader column={column} title="Last Sync" />
         ),
-        cell: ({ row }) => {
-          const date = row.getValue("lastSyncDateTime") as string | null;
-          if (!date) return <span className="text-muted-foreground">-</span>;
-          return <span className="text-sm">{formatDate(date)}</span>;
-        },
-        meta: {
-          label: "Last Sync",
-          hiddenByDefault: true,
-        },
+        cell: ({ row }) => <DateCell value={row.original.lastSyncDateTime} />,
+        meta: { label: "Last Sync", hiddenByDefault: true },
       },
-      {
-        id: "actions",
-        cell: ({ row }) => {
-          const device = row.original;
-          return (
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="ghost" className="h-8 w-8 p-0">
-                  <span className="sr-only">Open menu</span>
-                  <MoreHorizontal className="h-4 w-4" />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuLabel>Actions</DropdownMenuLabel>
-                <DropdownMenuItem asChild>
-                  <Link href={`/intune/devices/${device.id}`}>
-                    <ExternalLink className="mr-2 h-4 w-4" />
-                    View Details
-                  </Link>
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem
-                  onClick={() =>
-                    navigator.clipboard.writeText(device.intuneDeviceId)
-                  }
-                >
-                  Copy Intune ID
-                </DropdownMenuItem>
-                {device.serialNumber && (
-                  <DropdownMenuItem
-                    onClick={() =>
-                      navigator.clipboard.writeText(device.serialNumber!)
-                    }
-                  >
-                    Copy Serial Number
-                  </DropdownMenuItem>
-                )}
-              </DropdownMenuContent>
-            </DropdownMenu>
-          );
+      buildActionsColumn<IntuneDeviceDTO>([
+        {
+          type: "custom",
+          label: "View Details",
+          icon: ExternalLink,
+          onClick: (device) => router.push(`/intune/devices/${device.id}`),
         },
-      },
+        {
+          type: "custom",
+          label: "Copy Intune ID",
+          icon: Copy,
+          separator: true,
+          onClick: async (device) => {
+            await navigator.clipboard.writeText(device.intuneDeviceId);
+            toast.success("Intune ID copied");
+          },
+        },
+        {
+          type: "custom",
+          label: "Copy Serial Number",
+          icon: Copy,
+          hidden: (device) => !device.serialNumber,
+          onClick: async (device) => {
+            if (!device.serialNumber) return;
+            await navigator.clipboard.writeText(device.serialNumber);
+            toast.success("Serial number copied");
+          },
+        },
+      ]),
     ],
-    [selectable],
+    [selectable, router],
   );
 
-  // Column visibility with persistence
   const { visibility, onVisibilityChange } =
     useColumnVisibilityEnhanced<IntuneDeviceDTO>({
       storageKey: "intune-devices-table-columns",
@@ -325,6 +236,7 @@ export function IntuneDevicesTable({
       showColumnToggle
       initialColumnVisibility={visibility}
       onColumnVisibilityChange={onVisibilityChange}
+      onRowClick={(device) => router.push(`/intune/devices/${device.id}`)}
       pagination={{
         pageSize,
         pageIndex: currentPage - 1,
@@ -332,6 +244,7 @@ export function IntuneDevicesTable({
         onPaginationChange,
         manualPagination: true,
       }}
+      emptyMessage="No Intune devices found."
     />
   );
 }

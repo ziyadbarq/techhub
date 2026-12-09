@@ -1,6 +1,9 @@
 "use client";
+"use no memo";
 
 import { useEffect, useState } from "react";
+import type { ColumnDef } from "@tanstack/react-table";
+import { DataTable, DataTableColumnHeader } from "@/components/ui/data-table";
 import {
   Card,
   CardContent,
@@ -168,46 +171,68 @@ export function OciResourceInventoryReport() {
         )}
       </CardHeader>
       <CardContent>
-        {data && data.items.length > 0 ? (
-          <div className="overflow-x-auto">
-            <table className="w-full">
-              <thead>
-                <tr className="border-b">
-                  <th className="p-2 text-left font-medium">Resource</th>
-                  <th className="p-2 text-left font-medium">Type</th>
-                  <th className="p-2 text-left font-medium">Region</th>
-                  <th className="p-2 text-left font-medium">Compartment</th>
-                  <th className="p-2 text-center font-medium">Environment</th>
-                  <th className="p-2 text-center font-medium">State</th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.items.map((item, index) => (
-                  <tr key={index} className="border-b last:border-0">
-                    <td className="p-2 font-medium">{item.ciName}</td>
-                    <td className="p-2 text-sm">{item.ciClassName}</td>
-                    <td className="p-2 text-sm">{item.region ?? "-"}</td>
-                    <td className="p-2 text-sm">{item.compartment ?? "-"}</td>
-                    <td className="p-2 text-center">
-                      <span className="rounded bg-slate-100 px-2 py-0.5 text-xs dark:bg-slate-800">
-                        {item.environment}
-                      </span>
-                    </td>
-                    <td className="p-2 text-center">
-                      <span className="rounded bg-slate-100 px-2 py-0.5 text-xs dark:bg-slate-800">
-                        {item.lifecycleState}
-                      </span>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        ) : (
-          <div className="text-muted-foreground flex h-32 items-center justify-center">
-            No OCI resources found. Run an OCI sync to populate data.
-          </div>
-        )}
+        <DataTable
+          columns={
+            [
+              {
+                accessorKey: "ciName",
+                header: ({ column }) => (
+                  <DataTableColumnHeader column={column} title="Resource" />
+                ),
+                cell: ({ row }) => (
+                  <span className="font-medium">{row.original.ciName}</span>
+                ),
+              },
+              {
+                accessorKey: "ciClassName",
+                header: ({ column }) => (
+                  <DataTableColumnHeader column={column} title="Type" />
+                ),
+              },
+              {
+                accessorKey: "region",
+                header: ({ column }) => (
+                  <DataTableColumnHeader column={column} title="Region" />
+                ),
+                cell: ({ row }) => row.original.region ?? "—",
+              },
+              {
+                accessorKey: "compartment",
+                header: ({ column }) => (
+                  <DataTableColumnHeader column={column} title="Compartment" />
+                ),
+                cell: ({ row }) => row.original.compartment ?? "—",
+              },
+              {
+                accessorKey: "environment",
+                header: ({ column }) => (
+                  <DataTableColumnHeader column={column} title="Environment" />
+                ),
+                cell: ({ row }) => (
+                  <span className="rounded bg-slate-100 px-2 py-0.5 text-xs dark:bg-slate-800">
+                    {row.original.environment}
+                  </span>
+                ),
+              },
+              {
+                accessorKey: "lifecycleState",
+                header: ({ column }) => (
+                  <DataTableColumnHeader column={column} title="State" />
+                ),
+                cell: ({ row }) => (
+                  <span className="rounded bg-slate-100 px-2 py-0.5 text-xs dark:bg-slate-800">
+                    {row.original.lifecycleState}
+                  </span>
+                ),
+              },
+            ] satisfies ColumnDef<NonNullable<typeof data>["items"][number]>[]
+          }
+          data={data?.items ?? []}
+          showColumnToggle={false}
+          hidePaginationIfSinglePage
+          searchPlaceholder="Search OCI resources..."
+          emptyMessage="No OCI resources found. Run an OCI sync to populate data."
+        />
       </CardContent>
     </Card>
   );

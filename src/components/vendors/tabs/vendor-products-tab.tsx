@@ -236,7 +236,6 @@ export function VendorProductsTab({
               data={assetModels}
               loading={loadingModels}
               searchable
-              searchKey="name"
               searchPlaceholder="Search models..."
               emptyMessage="No asset models found."
               pagination={{
@@ -265,7 +264,6 @@ export function VendorProductsTab({
               data={licenseProducts}
               loading={loadingLicenses}
               searchable
-              searchKey="name"
               searchPlaceholder="Search license products..."
               emptyMessage="No license products found."
               pagination={{

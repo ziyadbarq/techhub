@@ -1,25 +1,23 @@
 /**
  * Service Health History Table Component
  *
- * Displays health status change history for a service
+ * Displays health status change history for a service using DataTable.
  */
 
 "use client";
 "use no memo";
 
 import * as React from "react";
-import { format } from "date-fns";
+import type { ColumnDef } from "@tanstack/react-table";
 import { History } from "lucide-react";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+  DataTable,
+  DataTableColumnHeader,
+  DateCell,
+  NumericCell,
+} from "@/components/ui/data-table";
 import { Badge } from "@/components/ui/badge";
 import { ServiceHealthBadge } from "./service-health-badge";
 import type { ServiceHealthHistoryDTO } from "@/interface-adapters/presenters/service.presenter";
@@ -28,43 +26,158 @@ interface ServiceHealthHistoryTableProps {
   histories: ServiceHealthHistoryDTO[];
 }
 
+function getStatusChangeBadge(isImprovement: boolean, isDegradation: boolean) {
+  if (isImprovement) {
+    return (
+      <Badge variant="outline" className="bg-success/10 text-success">
+        Improved
+      </Badge>
+    );
+  }
+  if (isDegradation) {
+    return (
+      <Badge variant="outline" className="bg-destructive/10 text-destructive">
+        Degraded
+      </Badge>
+    );
+  }
+  return (
+    <Badge variant="outline" className="bg-muted">
+      No Change
+    </Badge>
+  );
+}
+
+const columns: ColumnDef<ServiceHealthHistoryDTO>[] = [
+  {
+    accessorKey: "checkTimestamp",
+    header: ({ column }) => (
+      <DataTableColumnHeader column={column} title="Timestamp" />
+    ),
+    cell: ({ row }) => (
+      <DateCell value={row.original.checkTimestamp} includeTime />
+    ),
+    meta: { label: "Timestamp" },
+  },
+  {
+    accessorKey: "previousStatus",
+    header: "Previous Status",
+    cell: ({ row }) => (
+      <ServiceHealthBadge
+        status={row.original.previousStatus}
+        showIcon={false}
+      />
+    ),
+    meta: { label: "Previous Status" },
+  },
+  {
+    accessorKey: "newStatus",
+    header: "New Status",
+    cell: ({ row }) => (
+      <ServiceHealthBadge status={row.original.newStatus} showIcon={false} />
+    ),
+    meta: { label: "New Status" },
+  },
+  {
+    id: "change",
+    header: "Change",
+    cell: ({ row }) =>
+      getStatusChangeBadge(
+        row.original.isImprovement,
+        row.original.isDegradation,
+      ),
+    meta: { label: "Change" },
+  },
+  {
+    accessorKey: "responseTime",
+    header: ({ column }) => (
+      <DataTableColumnHeader
+        column={column}
+        title="Response Time"
+        align="right"
+      />
+    ),
+    cell: ({ row }) => (
+      <NumericCell
+        value={
+          row.original.responseTime !== null
+            ? `${row.original.responseTime}ms`
+            : null
+        }
+        className="font-mono"
+      />
+    ),
+    meta: { label: "Response Time" },
+  },
+  {
+    accessorKey: "statusCode",
+    header: ({ column }) => (
+      <DataTableColumnHeader column={column} title="Status Code" />
+    ),
+    cell: ({ row }) =>
+      row.original.statusCode !== null ? (
+        <Badge
+          variant={
+            row.original.statusCode >= 200 && row.original.statusCode < 300
+              ? "outline"
+              : "destructive"
+          }
+        >
+          {row.original.statusCode}
+        </Badge>
+      ) : (
+        <span className="text-muted-foreground text-sm">—</span>
+      ),
+    meta: { label: "Status Code" },
+  },
+  {
+    accessorKey: "checkDuration",
+    header: ({ column }) => (
+      <DataTableColumnHeader column={column} title="Duration" align="right" />
+    ),
+    cell: ({ row }) => (
+      <NumericCell
+        value={
+          row.original.checkDuration !== null
+            ? `${row.original.checkDuration}ms`
+            : null
+        }
+        className="font-mono"
+      />
+    ),
+    meta: { label: "Duration" },
+  },
+  {
+    accessorKey: "triggeredBy",
+    header: ({ column }) => (
+      <DataTableColumnHeader column={column} title="Triggered By" />
+    ),
+    cell: ({ row }) => (
+      <span className="text-sm">{row.original.triggeredBy || "Automated"}</span>
+    ),
+    meta: { label: "Triggered By" },
+  },
+  {
+    accessorKey: "errorMessage",
+    header: "Error",
+    cell: ({ row }) =>
+      row.original.errorMessage ? (
+        <span
+          className="text-destructive block max-w-xs truncate text-xs"
+          title={row.original.errorMessage}
+        >
+          {row.original.errorMessage}
+        </span>
+      ) : (
+        <span className="text-muted-foreground text-sm">—</span>
+      ),
+    meta: { label: "Error" },
+  },
+];
+
 export function ServiceHealthHistoryTable({
   histories,
 }: ServiceHealthHistoryTableProps) {
-  const formatDateTime = (dateString: string) => {
-    return format(new Date(dateString), "MMM d, yyyy HH:mm:ss");
-  };
-
-  const formatMs = (value: number | null) => {
-    if (value === null) return "—";
-    return `${value}ms`;
-  };
-
-  const getStatusChangeBadge = (
-    isImprovement: boolean,
-    isDegradation: boolean,
-  ) => {
-    if (isImprovement) {
-      return (
-        <Badge variant="outline" className="bg-success/10 text-success">
-          Improved
-        </Badge>
-      );
-    }
-    if (isDegradation) {
-      return (
-        <Badge variant="outline" className="bg-destructive/10 text-destructive">
-          Degraded
-        </Badge>
-      );
-    }
-    return (
-      <Badge variant="outline" className="bg-muted">
-        No Change
-      </Badge>
-    );
-  };
-
   return (
     <Card>
       <CardHeader>
@@ -74,95 +187,14 @@ export function ServiceHealthHistoryTable({
         </CardTitle>
       </CardHeader>
       <CardContent>
-        {histories.length === 0 ? (
-          <p className="text-muted-foreground text-sm">
-            No health history records found
-          </p>
-        ) : (
-          <div className="overflow-x-auto">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Timestamp</TableHead>
-                  <TableHead>Previous Status</TableHead>
-                  <TableHead>New Status</TableHead>
-                  <TableHead>Change</TableHead>
-                  <TableHead>Response Time</TableHead>
-                  <TableHead>Status Code</TableHead>
-                  <TableHead>Duration</TableHead>
-                  <TableHead>Triggered By</TableHead>
-                  <TableHead>Error</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {histories.map((history) => (
-                  <TableRow key={history.id}>
-                    <TableCell className="font-mono text-xs">
-                      {formatDateTime(history.checkTimestamp)}
-                    </TableCell>
-                    <TableCell>
-                      <ServiceHealthBadge
-                        status={history.previousStatus}
-                        showIcon={false}
-                      />
-                    </TableCell>
-                    <TableCell>
-                      <ServiceHealthBadge
-                        status={history.newStatus}
-                        showIcon={false}
-                      />
-                    </TableCell>
-                    <TableCell>
-                      {getStatusChangeBadge(
-                        history.isImprovement,
-                        history.isDegradation,
-                      )}
-                    </TableCell>
-                    <TableCell className="font-mono text-sm">
-                      {formatMs(history.responseTime)}
-                    </TableCell>
-                    <TableCell>
-                      {history.statusCode !== null ? (
-                        <Badge
-                          variant={
-                            history.statusCode >= 200 &&
-                            history.statusCode < 300
-                              ? "outline"
-                              : "destructive"
-                          }
-                        >
-                          {history.statusCode}
-                        </Badge>
-                      ) : (
-                        "—"
-                      )}
-                    </TableCell>
-                    <TableCell className="font-mono text-sm">
-                      {history.checkDuration !== null
-                        ? `${history.checkDuration}ms`
-                        : "—"}
-                    </TableCell>
-                    <TableCell className="text-sm">
-                      {history.triggeredBy || "Automated"}
-                    </TableCell>
-                    <TableCell>
-                      {history.errorMessage ? (
-                        <span
-                          className="text-destructive max-w-xs truncate text-xs"
-                          title={history.errorMessage}
-                        >
-                          {history.errorMessage}
-                        </span>
-                      ) : (
-                        "—"
-                      )}
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
-        )}
+        <DataTable
+          columns={columns}
+          data={histories}
+          showColumnToggle
+          hidePaginationIfSinglePage
+          searchPlaceholder="Search health history..."
+          emptyMessage="No health history records found."
+        />
       </CardContent>
     </Card>
   );

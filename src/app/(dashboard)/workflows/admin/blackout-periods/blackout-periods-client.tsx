@@ -1,7 +1,15 @@
 "use client";
+"use no memo";
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import type { ColumnDef } from "@tanstack/react-table";
+
+import {
+  DataTable,
+  DataTableColumnHeader,
+  DateCell,
+} from "@/components/ui/data-table";
 
 import {
   Badge,
@@ -134,74 +142,89 @@ export function BlackoutPeriodsClient({ initial }: { initial: Period[] }) {
         </div>
       </Card>
 
-      <Card className="overflow-hidden p-0">
-        <div className="overflow-x-auto">
-          <table className="min-w-full text-left">
-            <thead className="border-b border-[var(--color-hairline-soft)] bg-[var(--color-surface-soft)]">
-              <tr className="text-micro-uppercase text-stone">
-                <th className="px-5 py-3">Name</th>
-                <th className="px-5 py-3">Starts</th>
-                <th className="px-5 py-3">Ends</th>
-                <th className="px-5 py-3">Behavior</th>
-                <th className="px-5 py-3">Reason</th>
-                <th className="px-5 py-3"></th>
-              </tr>
-            </thead>
-            <tbody>
-              {list.map((p) => (
-                <tr
-                  key={p.id}
-                  className="border-b border-[var(--color-hairline-soft)] last:border-0"
+      <DataTable
+        columns={
+          [
+            {
+              accessorKey: "name",
+              header: ({ column }) => (
+                <DataTableColumnHeader column={column} title="Name" />
+              ),
+              cell: ({ row }) => (
+                <span className="font-medium">{row.original.name}</span>
+              ),
+            },
+            {
+              accessorKey: "startsAt",
+              header: ({ column }) => (
+                <DataTableColumnHeader column={column} title="Starts" />
+              ),
+              cell: ({ row }) => (
+                <DateCell value={row.original.startsAt} includeTime />
+              ),
+            },
+            {
+              accessorKey: "endsAt",
+              header: ({ column }) => (
+                <DataTableColumnHeader column={column} title="Ends" />
+              ),
+              cell: ({ row }) => (
+                <DateCell value={row.original.endsAt} includeTime />
+              ),
+            },
+            {
+              accessorKey: "behavior",
+              header: ({ column }) => (
+                <DataTableColumnHeader column={column} title="Behavior" />
+              ),
+              cell: ({ row }) => (
+                <Badge
+                  tone={
+                    row.original.behavior === "BLOCK"
+                      ? "danger"
+                      : row.original.behavior === "WARN"
+                        ? "yellow"
+                        : "neutral"
+                  }
                 >
-                  <td className="text-body-sm-medium text-ink px-5 py-3">
-                    {p.name}
-                  </td>
-                  <td className="text-body-sm text-stone px-5 py-3">
-                    {new Date(p.startsAt).toLocaleString()}
-                  </td>
-                  <td className="text-body-sm text-stone px-5 py-3">
-                    {new Date(p.endsAt).toLocaleString()}
-                  </td>
-                  <td className="px-5 py-3">
-                    <Badge
-                      tone={
-                        p.behavior === "BLOCK"
-                          ? "danger"
-                          : p.behavior === "WARN"
-                            ? "yellow"
-                            : "neutral"
-                      }
-                    >
-                      {p.behavior}
-                    </Badge>
-                  </td>
-                  <td className="text-body-sm text-slate px-5 py-3">
-                    {p.reason ?? "—"}
-                  </td>
-                  <td className="px-5 py-3 text-right">
-                    <button
-                      onClick={() => remove(p.id)}
-                      className="text-body-sm-medium text-[var(--color-coral-dark)] hover:underline"
-                    >
-                      Delete
-                    </button>
-                  </td>
-                </tr>
-              ))}
-              {list.length === 0 ? (
-                <tr>
-                  <td
-                    colSpan={6}
-                    className="text-body-md text-stone px-5 py-12 text-center"
+                  {row.original.behavior}
+                </Badge>
+              ),
+            },
+            {
+              accessorKey: "reason",
+              header: "Reason",
+              cell: ({ row }) => (
+                <span className="text-muted-foreground text-sm">
+                  {row.original.reason ?? "—"}
+                </span>
+              ),
+            },
+            {
+              id: "actions",
+              enableSorting: false,
+              enableHiding: false,
+              cell: ({ row }) => (
+                <div className="text-right">
+                  <button
+                    type="button"
+                    onClick={() => remove(row.original.id)}
+                    className="text-body-sm-medium text-[var(--color-coral-dark)] hover:underline"
                   >
-                    No periods yet.
-                  </td>
-                </tr>
-              ) : null}
-            </tbody>
-          </table>
-        </div>
-      </Card>
+                    Delete
+                  </button>
+                </div>
+              ),
+            },
+          ] satisfies ColumnDef<Period>[]
+        }
+        data={list}
+        searchable
+        searchPlaceholder="Search blackout periods..."
+        showColumnToggle={false}
+        hidePaginationIfSinglePage
+        emptyMessage="No periods yet."
+      />
     </div>
   );
 }

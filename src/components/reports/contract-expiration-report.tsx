@@ -1,6 +1,15 @@
 "use client";
+"use no memo";
 
 import { useEffect, useState } from "react";
+import type { ColumnDef } from "@tanstack/react-table";
+import {
+  CopyableCodeCell,
+  DataTable,
+  DataTableColumnHeader,
+  DateCell,
+  NumericCell,
+} from "@/components/ui/data-table";
 import {
   Card,
   CardContent,
@@ -13,7 +22,7 @@ import { Download, FileText } from "lucide-react";
 import { getContractExpirationReportAction } from "@/interface-adapters/controllers/reports.controller";
 import { toast } from "sonner";
 import { arrayToCSV, downloadCSV } from "@/lib/csv-export";
-import { formatDate, formatDateISO } from "@/lib/utils/date-format";
+import { formatDateISO } from "@/lib/utils/date-format";
 
 interface ContractExpirationItem {
   [key: string]: string | number | boolean | null | undefined;
@@ -188,68 +197,122 @@ export function ContractExpirationReport() {
         )}
       </CardHeader>
       <CardContent>
-        {data && data.items.length > 0 ? (
-          <div className="overflow-x-auto">
-            <table className="w-full">
-              <thead>
-                <tr className="border-b">
-                  <th className="p-2 text-left font-medium">Contract</th>
-                  <th className="p-2 text-left font-medium">Number</th>
-                  <th className="p-2 text-left font-medium">Start</th>
-                  <th className="p-2 text-left font-medium">End</th>
-                  <th className="p-2 text-right font-medium">Expiry</th>
-                  <th className="p-2 text-center font-medium">Renewal</th>
-                  <th className="p-2 text-right font-medium">Value (SAR)</th>
-                  <th className="p-2 text-center font-medium">Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.items.map((item, index) => (
-                  <tr key={index} className="border-b last:border-0">
-                    <td className="p-2 font-medium">{item.contractName}</td>
-                    <td className="p-2 font-mono text-sm">
-                      {item.contractNumber ?? "-"}
-                    </td>
-                    <td className="p-2">{formatDate(item.startDate)}</td>
-                    <td className="p-2">
-                      {item.endDate ? formatDate(item.endDate) : "No end date"}
-                    </td>
-                    <td className="p-2 text-right">
-                      {item.daysUntilExpiry !== null
-                        ? item.daysUntilExpiry < 0
-                          ? `${Math.abs(item.daysUntilExpiry)}d ago`
-                          : `${item.daysUntilExpiry}d`
-                        : "-"}
-                    </td>
-                    <td className="p-2 text-center">
-                      {item.autoRenew ? (
-                        <span className="text-xs text-green-600 dark:text-green-400">
-                          Auto
-                        </span>
-                      ) : (
-                        <span className="text-muted-foreground text-xs">
-                          Manual
-                        </span>
-                      )}
-                    </td>
-                    <td className="p-2 text-right">
-                      {item.totalValueSar !== null
-                        ? item.totalValueSar.toLocaleString()
-                        : "-"}
-                    </td>
-                    <td className="p-2 text-center">
-                      {getStatusBadge(item.status)}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        ) : (
-          <div className="text-muted-foreground flex h-32 items-center justify-center">
-            No contracts found
-          </div>
-        )}
+        <DataTable
+          columns={
+            [
+              {
+                accessorKey: "contractName",
+                header: ({ column }) => (
+                  <DataTableColumnHeader column={column} title="Contract" />
+                ),
+                cell: ({ row }) => (
+                  <span className="font-medium">
+                    {row.original.contractName}
+                  </span>
+                ),
+              },
+              {
+                accessorKey: "contractNumber",
+                header: ({ column }) => (
+                  <DataTableColumnHeader column={column} title="Number" />
+                ),
+                cell: ({ row }) => (
+                  <CopyableCodeCell
+                    value={row.original.contractNumber}
+                    label="contract number"
+                  />
+                ),
+              },
+              {
+                accessorKey: "startDate",
+                header: ({ column }) => (
+                  <DataTableColumnHeader column={column} title="Start" />
+                ),
+                cell: ({ row }) => <DateCell value={row.original.startDate} />,
+              },
+              {
+                accessorKey: "endDate",
+                header: ({ column }) => (
+                  <DataTableColumnHeader column={column} title="End" />
+                ),
+                cell: ({ row }) =>
+                  row.original.endDate ? (
+                    <DateCell value={row.original.endDate} />
+                  ) : (
+                    <span className="text-muted-foreground text-sm">
+                      No end date
+                    </span>
+                  ),
+              },
+              {
+                accessorKey: "daysUntilExpiry",
+                header: ({ column }) => (
+                  <DataTableColumnHeader
+                    column={column}
+                    title="Expiry"
+                    align="right"
+                  />
+                ),
+                cell: ({ row }) => (
+                  <NumericCell
+                    value={
+                      row.original.daysUntilExpiry !== null
+                        ? row.original.daysUntilExpiry < 0
+                          ? `${Math.abs(row.original.daysUntilExpiry)}d ago`
+                          : `${row.original.daysUntilExpiry}d`
+                        : null
+                    }
+                  />
+                ),
+              },
+              {
+                accessorKey: "autoRenew",
+                header: "Renewal",
+                cell: ({ row }) =>
+                  row.original.autoRenew ? (
+                    <span className="text-xs text-green-600 dark:text-green-400">
+                      Auto
+                    </span>
+                  ) : (
+                    <span className="text-muted-foreground text-xs">
+                      Manual
+                    </span>
+                  ),
+              },
+              {
+                accessorKey: "totalValueSar",
+                header: ({ column }) => (
+                  <DataTableColumnHeader
+                    column={column}
+                    title="Value (SAR)"
+                    align="right"
+                  />
+                ),
+                cell: ({ row }) => (
+                  <NumericCell
+                    value={
+                      row.original.totalValueSar !== null
+                        ? row.original.totalValueSar.toLocaleString()
+                        : null
+                    }
+                  />
+                ),
+              },
+              {
+                accessorKey: "status",
+                header: ({ column }) => (
+                  <DataTableColumnHeader column={column} title="Status" />
+                ),
+                cell: ({ row }) => getStatusBadge(row.original.status),
+              },
+            ] satisfies ColumnDef<NonNullable<typeof data>["items"][number]>[]
+          }
+          data={data?.items ?? []}
+          showColumnToggle={false}
+          hidePaginationIfSinglePage
+          searchPlaceholder="Search contracts..."
+          emptyMessage="No contracts found."
+        />
       </CardContent>
     </Card>
   );

@@ -1,7 +1,15 @@
 "use client";
+"use no memo";
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import type { ColumnDef } from "@tanstack/react-table";
+
+import {
+  CopyableCodeCell,
+  DataTable,
+  DataTableColumnHeader,
+} from "@/components/ui/data-table";
 
 import {
   Badge,
@@ -186,70 +194,90 @@ export function OutcomeCodesClient({
         </div>
       </Card>
 
-      <Card className="overflow-hidden p-0">
-        <div className="overflow-x-auto">
-          <table className="min-w-full text-left">
-            <thead className="border-b border-[var(--color-hairline-soft)] bg-[var(--color-surface-soft)]">
-              <tr className="text-micro-uppercase text-stone">
-                <th className="px-5 py-3">Key</th>
-                <th className="px-5 py-3">Label</th>
-                <th className="px-5 py-3">Generic outcome</th>
-                <th className="px-5 py-3">Form scope</th>
-                <th className="px-5 py-3">Status</th>
-                <th className="px-5 py-3"></th>
-              </tr>
-            </thead>
-            <tbody>
-              {list.map((c) => (
-                <tr
-                  key={c.id}
-                  className="border-b border-[var(--color-hairline-soft)] last:border-0"
-                >
-                  <td className="text-caption text-charcoal px-5 py-3 font-mono">
-                    {c.key}
-                  </td>
-                  <td className="text-body-sm-medium text-ink px-5 py-3">
-                    {c.label}
-                  </td>
-                  <td className="text-caption text-slate px-5 py-3 font-mono">
-                    {c.genericOutcome}
-                  </td>
-                  <td className="text-body-sm text-slate px-5 py-3">
-                    {c.form?.name ?? "All forms"}
-                  </td>
-                  <td className="px-5 py-3">
-                    {c.isActive ? (
-                      <Badge tone="success">Active</Badge>
-                    ) : (
-                      <Badge tone="neutral">Inactive</Badge>
-                    )}
-                  </td>
-                  <td className="px-5 py-3 text-right">
-                    {c.isActive ? (
-                      <button
-                        onClick={() => deactivate(c.id)}
-                        className="text-body-sm-medium text-[var(--color-coral-dark)] hover:underline"
-                      >
-                        Deactivate
-                      </button>
-                    ) : null}
-                  </td>
-                </tr>
-              ))}
-              {list.length === 0 ? (
-                <tr>
-                  <td
-                    colSpan={6}
-                    className="text-body-md text-stone px-5 py-12 text-center"
-                  >
-                    No outcome codes yet.
-                  </td>
-                </tr>
-              ) : null}
-            </tbody>
-          </table>
-        </div>
-      </Card>
+      <DataTable
+        columns={
+          [
+            {
+              accessorKey: "key",
+              header: ({ column }) => (
+                <DataTableColumnHeader column={column} title="Key" />
+              ),
+              cell: ({ row }) => (
+                <CopyableCodeCell
+                  value={row.original.key}
+                  label="outcome key"
+                />
+              ),
+            },
+            {
+              accessorKey: "label",
+              header: ({ column }) => (
+                <DataTableColumnHeader column={column} title="Label" />
+              ),
+              cell: ({ row }) => (
+                <span className="font-medium">{row.original.label}</span>
+              ),
+            },
+            {
+              accessorKey: "genericOutcome",
+              header: ({ column }) => (
+                <DataTableColumnHeader
+                  column={column}
+                  title="Generic outcome"
+                />
+              ),
+              cell: ({ row }) => (
+                <span className="text-muted-foreground font-mono text-xs">
+                  {row.original.genericOutcome}
+                </span>
+              ),
+            },
+            {
+              id: "form",
+              accessorFn: (c) => c.form?.name ?? "All forms",
+              header: ({ column }) => (
+                <DataTableColumnHeader column={column} title="Form scope" />
+              ),
+            },
+            {
+              accessorKey: "isActive",
+              header: ({ column }) => (
+                <DataTableColumnHeader column={column} title="Status" />
+              ),
+              cell: ({ row }) =>
+                row.original.isActive ? (
+                  <Badge tone="success">Active</Badge>
+                ) : (
+                  <Badge tone="neutral">Inactive</Badge>
+                ),
+            },
+            {
+              id: "actions",
+              enableSorting: false,
+              enableHiding: false,
+              cell: ({ row }) => (
+                <div className="text-right">
+                  {row.original.isActive ? (
+                    <button
+                      type="button"
+                      onClick={() => deactivate(row.original.id)}
+                      className="text-body-sm-medium text-[var(--color-coral-dark)] hover:underline"
+                    >
+                      Deactivate
+                    </button>
+                  ) : null}
+                </div>
+              ),
+            },
+          ] satisfies ColumnDef<Code>[]
+        }
+        data={list}
+        searchable
+        searchPlaceholder="Search outcome codes..."
+        showColumnToggle={false}
+        hidePaginationIfSinglePage
+        emptyMessage="No outcome codes yet."
+      />
     </div>
   );
 }

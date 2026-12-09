@@ -227,7 +227,6 @@ export function VendorAssetsTab({
             data={assets}
             loading={loading}
             searchable
-            searchKey="assetTag"
             searchPlaceholder="Search assets..."
             emptyMessage="No assets found."
             pagination={{

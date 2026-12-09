@@ -282,7 +282,6 @@ export function VendorServicesTab({
               data={services}
               loading={loadingServices}
               searchable
-              searchKey="name"
               searchPlaceholder="Search services..."
               emptyMessage="No services found."
               pagination={{
@@ -311,7 +310,6 @@ export function VendorServicesTab({
               data={disposals}
               loading={loadingDisposals}
               searchable
-              searchKey="assetTag"
               searchPlaceholder="Search disposals..."
               emptyMessage="No disposals found."
               pagination={{

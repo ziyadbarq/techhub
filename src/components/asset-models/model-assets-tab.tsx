@@ -4,6 +4,7 @@
  */
 
 "use client";
+"use no memo";
 
 import Link from "next/link";
 import { format } from "date-fns";

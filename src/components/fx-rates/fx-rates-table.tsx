@@ -177,7 +177,6 @@ export function FxRatesTable({
         columns={allColumns}
         data={data}
         loading={loading}
-        searchKey="currency"
         searchPlaceholder="Search currencies..."
         initialColumnVisibility={visibility}
         onColumnVisibilityChange={onVisibilityChange}

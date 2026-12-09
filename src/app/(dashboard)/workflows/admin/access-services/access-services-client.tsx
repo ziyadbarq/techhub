@@ -1,12 +1,15 @@
 "use client";
+"use no memo";
 
 import { useState, useTransition, useEffect } from "react";
+import type { ColumnDef } from "@tanstack/react-table";
 
 import {
-  ListFooter,
-  ListSearchInput,
-  useListControls,
-} from "@/components/ui/list-controls";
+  CopyableCodeCell,
+  DataTable,
+  DataTableColumnHeader,
+  StatusBadgeCell,
+} from "@/components/ui/data-table";
 import { toast } from "sonner";
 import type { AccessServiceData } from "@/core/repositories/workflow/access-service.repository.interface";
 import type { AccessServiceRole } from "@/generated/prisma";
@@ -41,28 +44,6 @@ const ROLE_LABELS: Record<AccessServiceRole, string> = {
   IMPLEMENTER: "Implementer",
 };
 
-function Badge({ active }: { active: boolean }) {
-  return (
-    <span
-      className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${
-        active ? "bg-green-100 text-green-800" : "bg-gray-100 text-gray-600"
-      }`}
-    >
-      {active ? "Active" : "Inactive"}
-    </span>
-  );
-}
-
-/** A service is found by its name, slug, or the people on it. */
-function serviceSearchText(svc: AccessServiceData) {
-  return [
-    svc.name,
-    svc.slug,
-    svc.isActive ? "active" : "inactive",
-    (svc.assignees ?? []).map((a) => [a.userName, a.userEmail]),
-  ];
-}
-
 /** People who already have an account go by user id; the rest by person id. */
 function toAssignee(user: ActiveUserOption, role: AccessServiceRole) {
   return user.userId
@@ -89,7 +70,6 @@ function slugify(value: string): string {
 export function AccessServicesClient({ initialServices, can }: Props) {
   const [services, setServices] =
     useState<AccessServiceData[]>(initialServices);
-  const list = useListControls(services, { text: serviceSearchText });
   const [editingService, setEditingService] =
     useState<AccessServiceData | null>(null);
   const [showForm, setShowForm] = useState(false);
@@ -460,79 +440,85 @@ export function AccessServicesClient({ initialServices, can }: Props) {
       )}
 
       {/* Service Table */}
-      {services.length > 0 ? (
-        <ListSearchInput
-          controls={list}
-          placeholder="Search services, slugs or people…"
-        />
-      ) : null}
-      <div className="overflow-hidden rounded-lg border">
-        <table className="w-full text-sm">
-          <thead className="bg-muted/50">
-            <tr>
-              <th className="px-4 py-3 text-left font-medium">Name</th>
-              <th className="px-4 py-3 text-left font-medium">Slug</th>
-              <th className="px-4 py-3 text-left font-medium">Status</th>
-              <th className="px-4 py-3 text-left font-medium">
-                Manager Approval
-              </th>
-              <th className="px-4 py-3 text-left font-medium">Roles</th>
-              <th className="px-4 py-3 text-right font-medium">Actions</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y">
-            {services.length === 0 && (
-              <tr>
-                <td
-                  colSpan={6}
-                  className="text-muted-foreground px-4 py-8 text-center"
-                >
-                  No access services yet. Add one or import from CSV.
-                </td>
-              </tr>
-            )}
-            {services.length > 0 && list.matchCount === 0 && (
-              <tr>
-                <td
-                  colSpan={6}
-                  className="text-muted-foreground px-4 py-8 text-center"
-                >
-                  No services match “{list.query.trim()}”.
-                </td>
-              </tr>
-            )}
-            {list.pageRows.map((svc) => (
-              <tr key={svc.id} className="hover:bg-muted/20">
-                <td className="px-4 py-3 font-medium">{svc.name}</td>
-                <td className="text-muted-foreground px-4 py-3 font-mono text-xs">
-                  {svc.slug}
-                </td>
-                <td className="px-4 py-3">
-                  <Badge active={svc.isActive} />
-                </td>
-                <td className="px-4 py-3">
-                  {svc.requireManagerApproval ? "Yes" : "No"}
-                </td>
-                <td className="px-4 py-3">
-                  <span className="text-muted-foreground text-xs">
-                    {(
-                      [
-                        "OWNER",
-                        "CYBERSECURITY",
-                        "IMPLEMENTER",
-                      ] as AccessServiceRole[]
+      <DataTable
+        columns={
+          [
+            {
+              accessorKey: "name",
+              header: ({ column }) => (
+                <DataTableColumnHeader column={column} title="Name" />
+              ),
+              cell: ({ row }) => (
+                <span className="font-medium">{row.original.name}</span>
+              ),
+              meta: { label: "Name" },
+            },
+            {
+              accessorKey: "slug",
+              header: ({ column }) => (
+                <DataTableColumnHeader column={column} title="Slug" />
+              ),
+              cell: ({ row }) => (
+                <CopyableCodeCell value={row.original.slug} label="slug" />
+              ),
+              meta: { label: "Slug" },
+            },
+            {
+              accessorKey: "isActive",
+              header: ({ column }) => (
+                <DataTableColumnHeader column={column} title="Status" />
+              ),
+              cell: ({ row }) => (
+                <StatusBadgeCell
+                  status={row.original.isActive ? "active" : "inactive"}
+                />
+              ),
+              meta: { label: "Status" },
+            },
+            {
+              accessorKey: "requireManagerApproval",
+              header: ({ column }) => (
+                <DataTableColumnHeader
+                  column={column}
+                  title="Manager Approval"
+                />
+              ),
+              cell: ({ row }) =>
+                row.original.requireManagerApproval ? "Yes" : "No",
+              meta: { label: "Manager Approval" },
+            },
+            {
+              id: "roles",
+              header: "Roles",
+              cell: ({ row }) => (
+                <span className="text-muted-foreground text-xs">
+                  {(
+                    [
+                      "OWNER",
+                      "CYBERSECURITY",
+                      "IMPLEMENTER",
+                    ] as AccessServiceRole[]
+                  )
+                    .map(
+                      (role) =>
+                        `${ROLE_LABELS[role]}: ${(row.original.assignees ?? []).filter((a) => a.role === role).length}`,
                     )
-                      .map(
-                        (role) =>
-                          `${ROLE_LABELS[role]}: ${(svc.assignees ?? []).filter((a) => a.role === role).length}`,
-                      )
-                      .join(" | ")}
-                  </span>
-                </td>
-                <td className="px-4 py-3 text-right">
+                    .join(" | ")}
+                </span>
+              ),
+              meta: { label: "Roles" },
+            },
+            {
+              id: "actions",
+              enableSorting: false,
+              enableHiding: false,
+              cell: ({ row }) => {
+                const svc = row.original;
+                return (
                   <div className="flex justify-end gap-2">
                     {can.update && (
                       <button
+                        type="button"
                         onClick={() => openEdit(svc)}
                         className="rounded border px-2 py-1 text-xs"
                       >
@@ -541,6 +527,7 @@ export function AccessServicesClient({ initialServices, can }: Props) {
                     )}
                     {can.manage && (
                       <button
+                        type="button"
                         onClick={() => handleToggleStatus(svc)}
                         disabled={isPending}
                         className="rounded border px-2 py-1 text-xs disabled:opacity-50"
@@ -554,13 +541,17 @@ export function AccessServicesClient({ initialServices, can }: Props) {
                       </span>
                     )}
                   </div>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      <ListFooter controls={list} />
+                );
+              },
+            },
+          ] satisfies ColumnDef<AccessServiceData>[]
+        }
+        data={services}
+        searchable
+        searchPlaceholder="Search services, slugs or people..."
+        showColumnToggle
+        emptyMessage="No access services yet. Add one or import from CSV."
+      />
 
       {/* Side sheet backdrop */}
       <div

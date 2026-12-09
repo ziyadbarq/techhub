@@ -1,14 +1,11 @@
 import { LinkButton } from "@/components/design";
-import { SearchableRows } from "@/components/ui/list-controls";
-import { UserQuickCard } from "@/components/workflows/user-quick-card";
 import { prisma } from "@/infrastructure/database/prisma/client";
 import { FEATURE_FLAGS } from "@/lib/features/feature-flag-keys";
 import { requireFeature } from "@/lib/features/server";
-import { formatDate } from "@/lib/utils/date-format";
 import { PERMISSIONS } from "@/core/domain/value-objects/permission-key";
 import { requirePermission } from "@/lib/permissions/server";
 
-import { RolesEditor } from "./roles-editor";
+import { AdminUsersTable } from "./admin-users-table";
 
 export const dynamic = "force-dynamic";
 
@@ -77,6 +74,19 @@ export default async function AdminUsersPage() {
     delegationsTo.map((g) => [g.toUserId, g._count._all]),
   );
 
+  const rows = users.map((m) => ({
+    id: m.id,
+    name: m.name,
+    email: m.email,
+    createdAt: m.createdAt.toISOString(),
+    roleIds: m.roles.map((r) => r.role.id),
+    roleNames: m.roles.map((r) => r.role.name),
+    openRequests: openCount.get(m.id) ?? 0,
+    activeAssignments: assignmentCount.get(m.id) ?? 0,
+    delegationsFrom: delegFromCount.get(m.id) ?? 0,
+    delegationsTo: delegToCount.get(m.id) ?? 0,
+  }));
+
   return (
     <div className="space-y-6">
       <LinkButton href="/workflows/admin" variant="ghost" size="sm">
@@ -93,93 +103,7 @@ export default async function AdminUsersPage() {
         </div>
       </header>
 
-      <SearchableRows
-        placeholder="Search by name, email or role…"
-        colSpan={6}
-        emptyText="No users yet."
-        frameClassName="bg-card text-card-foreground overflow-hidden rounded-xl border shadow-sm"
-        tableClassName="min-w-full text-left"
-        cellClassName="text-body-md px-5 py-12 text-center"
-        head={
-          <thead className="border-b border-[var(--color-hairline-soft)] bg-[var(--color-surface-soft)]">
-            <tr className="text-micro-uppercase text-stone">
-              <th className="px-5 py-3">Member</th>
-              <th className="px-5 py-3">Roles</th>
-              <th className="px-5 py-3">Open requests</th>
-              <th className="px-5 py-3">Active assignments</th>
-              <th className="px-5 py-3">Delegations</th>
-              <th className="px-5 py-3">Joined</th>
-            </tr>
-          </thead>
-        }
-        rows={users.map((m) => {
-          const initial = (m.name || m.email).slice(0, 1).toUpperCase();
-          const dlgFrom = delegFromCount.get(m.id) ?? 0;
-          const dlgTo = delegToCount.get(m.id) ?? 0;
-          return {
-            key: m.id,
-            text: [
-              m.name,
-              m.email,
-              ...m.roles.map((r) => r.role.name),
-              formatDate(m.createdAt),
-            ].join(" "),
-            row: (
-              <tr className="border-b border-[var(--color-hairline-soft)] last:border-0">
-                <td className="px-5 py-3">
-                  <div className="flex items-center gap-3">
-                    <span
-                      className="text-body-sm-medium text-ink flex h-9 w-9 shrink-0 items-center justify-center rounded-full"
-                      style={{ background: "var(--color-yellow-light)" }}
-                    >
-                      {initial}
-                    </span>
-                    <div className="min-w-0">
-                      <p className="text-body-sm-medium text-ink truncate">
-                        <UserQuickCard
-                          userId={m.id}
-                          name={m.name || "(no name)"}
-                        />
-                      </p>
-                      <p className="text-caption text-stone truncate">
-                        {m.email}
-                      </p>
-                    </div>
-                  </div>
-                </td>
-                <td className="px-5 py-3">
-                  <RolesEditor
-                    userId={m.id}
-                    initialRoleIds={m.roles.map((r) => r.role.id)}
-                    allRoles={allRoles}
-                    readOnly
-                  />
-                </td>
-                <td className="text-body-sm text-charcoal px-5 py-3">
-                  {openCount.get(m.id) ?? 0}
-                </td>
-                <td className="text-body-sm text-charcoal px-5 py-3">
-                  {assignmentCount.get(m.id) ?? 0}
-                </td>
-                <td className="text-body-sm text-slate px-5 py-3">
-                  {dlgFrom + dlgTo === 0 ? (
-                    <span className="text-stone">—</span>
-                  ) : (
-                    <span className="text-caption">
-                      {dlgFrom > 0 ? `from ${dlgFrom}` : null}
-                      {dlgFrom > 0 && dlgTo > 0 ? " · " : null}
-                      {dlgTo > 0 ? `to ${dlgTo}` : null}
-                    </span>
-                  )}
-                </td>
-                <td className="text-body-sm text-stone px-5 py-3">
-                  {formatDate(m.createdAt)}
-                </td>
-              </tr>
-            ),
-          };
-        })}
-      />
+      <AdminUsersTable users={rows} allRoles={allRoles} />
 
       <p className="text-caption text-stone">
         Role assignments are managed in the global RBAC admin area.

@@ -311,7 +311,6 @@ export function VerificationCampaignsTable({
         data={campaignsWithProgress}
         loading={loading}
         searchable
-        searchKey="name"
         searchPlaceholder="Filter by name..."
         emptyMessage="No campaigns found."
         controlledState={{ columnFilters, columnVisibility: visibility }}

@@ -169,7 +169,6 @@ export function LifecycleTransitionsTable({
         data={data}
         loading={loading}
         searchable
-        searchKey="name"
         searchPlaceholder="Search transitions..."
         selectable
         onSelectionChange={_setSelectedRows}

@@ -3,8 +3,15 @@
  */
 
 "use client";
+"use no memo";
 
 import { useEffect, useState } from "react";
+import type { ColumnDef } from "@tanstack/react-table";
+import {
+  DataTable,
+  DataTableColumnHeader,
+  NumericCell,
+} from "@/components/ui/data-table";
 import {
   Card,
   CardContent,
@@ -108,70 +115,95 @@ export function AssetValueByCategoryReport() {
         </div>
       </CardHeader>
       <CardContent>
-        {categories.length > 0 ? (
-          <div className="overflow-x-auto">
-            <table className="w-full">
-              <thead>
-                <tr className="border-b">
-                  <th className="p-2 text-left font-medium">Category</th>
-                  <th className="p-2 text-right font-medium">Count</th>
-                  <th className="p-2 text-right font-medium">
-                    Total Value (SAR)
-                  </th>
-                  <th className="p-2 text-right font-medium">
-                    Avg Value (SAR)
-                  </th>
-                  <th className="p-2 text-right font-medium">% of Total</th>
-                </tr>
-              </thead>
-              <tbody>
-                {categories.map((cat, index) => (
-                  <tr key={index} className="border-b last:border-0">
-                    <td className="p-2">{cat.categoryName}</td>
-                    <td className="p-2 text-right">{cat.assetCount}</td>
-                    <td className="p-2 text-right">
-                      {cat.totalValueSar.toLocaleString(undefined, {
+        <DataTable
+          columns={
+            [
+              {
+                accessorKey: "categoryName",
+                header: ({ column }) => (
+                  <DataTableColumnHeader column={column} title="Category" />
+                ),
+                cell: ({ row }) => (
+                  <span className="font-medium">
+                    {row.original.categoryName}
+                  </span>
+                ),
+              },
+              {
+                accessorKey: "assetCount",
+                header: ({ column }) => (
+                  <DataTableColumnHeader
+                    column={column}
+                    title="Count"
+                    align="right"
+                  />
+                ),
+                cell: ({ row }) => (
+                  <NumericCell value={row.original.assetCount} />
+                ),
+              },
+              {
+                accessorKey: "totalValueSar",
+                header: ({ column }) => (
+                  <DataTableColumnHeader
+                    column={column}
+                    title="Total Value (SAR)"
+                    align="right"
+                  />
+                ),
+                cell: ({ row }) => (
+                  <NumericCell
+                    value={row.original.totalValueSar.toLocaleString(
+                      undefined,
+                      {
                         minimumFractionDigits: 2,
                         maximumFractionDigits: 2,
-                      })}
-                    </td>
-                    <td className="p-2 text-right">
-                      {cat.avgValueSar.toLocaleString(undefined, {
-                        minimumFractionDigits: 2,
-                        maximumFractionDigits: 2,
-                      })}
-                    </td>
-                    <td className="p-2 text-right">
-                      {cat.percentage.toFixed(1)}%
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-              <tfoot>
-                <tr className="border-t-2 font-semibold">
-                  <td className="p-2">Total</td>
-                  <td className="p-2 text-right">
-                    {categories.reduce((sum, c) => sum + c.assetCount, 0)}
-                  </td>
-                  <td className="p-2 text-right">
-                    {categories
-                      .reduce((sum, c) => sum + c.totalValueSar, 0)
-                      .toLocaleString(undefined, {
-                        minimumFractionDigits: 2,
-                        maximumFractionDigits: 2,
-                      })}
-                  </td>
-                  <td className="p-2"></td>
-                  <td className="p-2 text-right">100.0%</td>
-                </tr>
-              </tfoot>
-            </table>
-          </div>
-        ) : (
-          <div className="text-muted-foreground flex h-32 items-center justify-center">
-            No category data available
-          </div>
-        )}
+                      },
+                    )}
+                  />
+                ),
+              },
+              {
+                accessorKey: "avgValueSar",
+                header: ({ column }) => (
+                  <DataTableColumnHeader
+                    column={column}
+                    title="Avg Value (SAR)"
+                    align="right"
+                  />
+                ),
+                cell: ({ row }) => (
+                  <NumericCell
+                    value={row.original.avgValueSar.toLocaleString(undefined, {
+                      minimumFractionDigits: 2,
+                      maximumFractionDigits: 2,
+                    })}
+                  />
+                ),
+              },
+              {
+                accessorKey: "percentage",
+                header: ({ column }) => (
+                  <DataTableColumnHeader
+                    column={column}
+                    title="% of Total"
+                    align="right"
+                  />
+                ),
+                cell: ({ row }) => (
+                  <NumericCell
+                    value={`${row.original.percentage.toFixed(1)}%`}
+                  />
+                ),
+              },
+            ] satisfies ColumnDef<(typeof categories)[number]>[]
+          }
+          data={categories}
+          showColumnToggle={false}
+          hidePaginationIfSinglePage
+          searchPlaceholder="Search categories..."
+          emptyMessage="No category data available."
+        />
       </CardContent>
     </Card>
   );

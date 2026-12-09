@@ -184,7 +184,6 @@ export function VendorContactsTab({ vendorId }: VendorContactsTabProps) {
       data={contacts}
       loading={loading}
       searchable
-      searchKey="fullName"
       searchPlaceholder="Search contacts..."
       emptyMessage="No contacts found."
       pagination={{

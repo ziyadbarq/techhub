@@ -3,8 +3,15 @@
  */
 
 "use client";
+"use no memo";
 
 import { useEffect, useState } from "react";
+import type { ColumnDef } from "@tanstack/react-table";
+import {
+  DataTable,
+  DataTableColumnHeader,
+  NumericCell,
+} from "@/components/ui/data-table";
 import {
   Card,
   CardContent,
@@ -103,61 +110,83 @@ export function AssetsByDepartmentReport() {
         </div>
       </CardHeader>
       <CardContent>
-        {departments.length > 0 ? (
-          <div className="overflow-x-auto">
-            <table className="w-full">
-              <thead>
-                <tr className="border-b">
-                  <th className="p-2 text-left font-medium">Department</th>
-                  <th className="p-2 text-right font-medium">Asset Count</th>
-                  <th className="p-2 text-right font-medium">Total Value</th>
-                  <th className="p-2 text-right font-medium">Avg Value</th>
-                </tr>
-              </thead>
-              <tbody>
-                {departments.map((dept, index) => (
-                  <tr key={index} className="border-b last:border-0">
-                    <td className="p-2">{dept.departmentName}</td>
-                    <td className="p-2 text-right">{dept.assetCount}</td>
-                    <td className="p-2 text-right">
-                      {dept.totalValueSar.toLocaleString(undefined, {
+        <DataTable
+          columns={
+            [
+              {
+                accessorKey: "departmentName",
+                header: ({ column }) => (
+                  <DataTableColumnHeader column={column} title="Department" />
+                ),
+                cell: ({ row }) => (
+                  <span className="font-medium">
+                    {row.original.departmentName}
+                  </span>
+                ),
+              },
+              {
+                accessorKey: "assetCount",
+                header: ({ column }) => (
+                  <DataTableColumnHeader
+                    column={column}
+                    title="Asset Count"
+                    align="right"
+                  />
+                ),
+                cell: ({ row }) => (
+                  <NumericCell value={row.original.assetCount} />
+                ),
+              },
+              {
+                accessorKey: "totalValueSar",
+                header: ({ column }) => (
+                  <DataTableColumnHeader
+                    column={column}
+                    title="Total Value (SAR)"
+                    align="right"
+                  />
+                ),
+                cell: ({ row }) => (
+                  <NumericCell
+                    value={row.original.totalValueSar.toLocaleString(
+                      undefined,
+                      {
                         minimumFractionDigits: 2,
                         maximumFractionDigits: 2,
-                      })}
-                    </td>
-                    <td className="p-2 text-right">
-                      {dept.avgPurchaseCostSar.toLocaleString(undefined, {
+                      },
+                    )}
+                  />
+                ),
+              },
+              {
+                accessorKey: "avgPurchaseCostSar",
+                header: ({ column }) => (
+                  <DataTableColumnHeader
+                    column={column}
+                    title="Avg Value (SAR)"
+                    align="right"
+                  />
+                ),
+                cell: ({ row }) => (
+                  <NumericCell
+                    value={row.original.avgPurchaseCostSar.toLocaleString(
+                      undefined,
+                      {
                         minimumFractionDigits: 2,
                         maximumFractionDigits: 2,
-                      })}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-              <tfoot>
-                <tr className="border-t-2 font-semibold">
-                  <td className="p-2">Total</td>
-                  <td className="p-2 text-right">
-                    {departments.reduce((sum, d) => sum + d.assetCount, 0)}
-                  </td>
-                  <td className="p-2 text-right">
-                    {departments
-                      .reduce((sum, d) => sum + d.totalValueSar, 0)
-                      .toLocaleString(undefined, {
-                        minimumFractionDigits: 2,
-                        maximumFractionDigits: 2,
-                      })}
-                  </td>
-                  <td className="p-2"></td>
-                </tr>
-              </tfoot>
-            </table>
-          </div>
-        ) : (
-          <div className="text-muted-foreground flex h-32 items-center justify-center">
-            No department data available
-          </div>
-        )}
+                      },
+                    )}
+                  />
+                ),
+              },
+            ] satisfies ColumnDef<DepartmentAssets>[]
+          }
+          data={departments}
+          showColumnToggle={false}
+          hidePaginationIfSinglePage
+          searchPlaceholder="Search departments..."
+          emptyMessage="No department data available."
+        />
       </CardContent>
     </Card>
   );

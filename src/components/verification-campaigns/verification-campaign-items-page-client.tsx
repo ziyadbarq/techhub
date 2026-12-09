@@ -3,9 +3,11 @@
  */
 
 "use client";
+"use no memo";
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
+import type { ColumnDef } from "@tanstack/react-table";
 import {
   ArrowLeft,
   CheckCircle,
@@ -41,18 +43,16 @@ import {
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import {
-  ListFooter,
-  ListSearchInput,
-  useListControls,
-} from "@/components/ui/list-controls";
+  CopyableCodeCell,
+  DataTable,
+  DataTableColumnHeader,
+  DateCell,
+  StatusBadgeCell,
+  TableToolbar,
+} from "@/components/ui/data-table";
+import { TableFilterSelect } from "@/components/ui/table-filter-select";
+import { TableSearch } from "@/components/ui/table-search";
+import { useTableFilters } from "@/hooks/use-table-filters";
 import type { VerificationCampaignDTO } from "@/interface-adapters/presenters/verification-campaign.presenter";
 import type { VerificationItemDTO } from "@/interface-adapters/presenters/verification-item.presenter";
 import {
@@ -72,12 +72,12 @@ interface VerificationCampaignItemsPageClientProps {
   initialItems: VerificationItemDTO[];
 }
 
-const statusClasses: Record<string, string> = {
-  PENDING: "bg-blue-500/10 text-blue-600",
-  IN_PROGRESS: "bg-amber-500/10 text-amber-600",
-  VERIFIED: "bg-green-500/10 text-green-600",
-  EXCEPTION: "bg-red-500/10 text-red-600",
-};
+const ITEM_STATUS_OPTIONS = [
+  { value: "PENDING", label: "Pending" },
+  { value: "IN_PROGRESS", label: "In Progress" },
+  { value: "VERIFIED", label: "Verified" },
+  { value: "EXCEPTION", label: "Exception" },
+];
 
 function formatStatus(status: string) {
   return status
@@ -91,24 +91,15 @@ function targetLabel(item: VerificationItemDTO) {
   return item.targetType === "CI" ? "Configuration Item" : "Asset";
 }
 
-/** What the row shows; the target and verifier ids are the only names it has. */
-function itemSearchText(item: VerificationItemDTO) {
-  return [
-    targetLabel(item),
-    item.targetId,
-    formatStatus(item.status),
-    item.verifierPersonId,
-    formatDate(item.verifiedAt),
-    item.comment,
-  ];
-}
-
 export function VerificationCampaignItemsPageClient({
   campaign,
   initialItems,
 }: VerificationCampaignItemsPageClientProps) {
   const [items, setItems] = useState<VerificationItemDTO[]>(initialItems);
-  const list = useListControls(items, { text: itemSearchText });
+  const filters = useTableFilters({
+    initialFilters: { status: "all" },
+    searchConfig: { debounceMs: 200 },
+  });
   const [isLoading, setIsLoading] = useState(false);
   const [previewItem, setPreviewItem] = useState<VerificationItemDTO | null>(
     null,
@@ -290,148 +281,215 @@ export function VerificationCampaignItemsPageClient({
         onAdded={loadItems}
       />
 
-      {items.length > 0 ? (
-        <ListSearchInput
-          controls={list}
-          placeholder="Search by target, status, verifier or comment…"
-        />
-      ) : null}
-      <div className="rounded-md border">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Target</TableHead>
-              <TableHead>Target ID</TableHead>
-              <TableHead>Status</TableHead>
-              <TableHead>Verifier Person ID</TableHead>
-              <TableHead>Verified At</TableHead>
-              <TableHead>Comment</TableHead>
-              <TableHead className="w-[190px]">Actions</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {isLoading ? (
-              <TableRow>
-                <TableCell colSpan={7} className="text-center">
-                  Loading...
-                </TableCell>
-              </TableRow>
-            ) : items.length && list.matchCount === 0 ? (
-              <TableRow>
-                <TableCell colSpan={7} className="text-center">
-                  No matches.
-                </TableCell>
-              </TableRow>
-            ) : items.length ? (
-              list.pageRows.map((item) => (
-                <TableRow key={item.id}>
-                  <TableCell>{targetLabel(item)}</TableCell>
-                  <TableCell className="font-mono text-xs">
-                    {item.targetId}
-                  </TableCell>
-                  <TableCell>
-                    <Badge
-                      variant="outline"
-                      className={statusClasses[item.status] ?? ""}
+      {(() => {
+        const filteredItems = items.filter((item) => {
+          if (
+            filters.filters.status !== "all" &&
+            item.status !== filters.filters.status
+          ) {
+            return false;
+          }
+          const term = filters.debouncedSearchTerm.toLowerCase();
+          if (!term) return true;
+          return [
+            targetLabel(item),
+            item.targetId,
+            formatStatus(item.status),
+            item.verifierPersonId ?? "",
+            item.comment ?? "",
+          ].some((v) => v.toLowerCase().includes(term));
+        });
+
+        const columns: ColumnDef<VerificationItemDTO>[] = [
+          {
+            id: "targetType",
+            accessorFn: (row) => targetLabel(row),
+            header: ({ column }) => (
+              <DataTableColumnHeader column={column} title="Target" />
+            ),
+            meta: { label: "Target" },
+          },
+          {
+            accessorKey: "targetId",
+            header: ({ column }) => (
+              <DataTableColumnHeader column={column} title="Target ID" />
+            ),
+            cell: ({ row }) => (
+              <CopyableCodeCell
+                value={row.original.targetId}
+                label="target ID"
+              />
+            ),
+            meta: { label: "Target ID" },
+          },
+          {
+            accessorKey: "status",
+            header: ({ column }) => (
+              <DataTableColumnHeader column={column} title="Status" />
+            ),
+            cell: ({ row }) => (
+              <StatusBadgeCell
+                status={
+                  row.original.status === "EXCEPTION"
+                    ? "failed"
+                    : row.original.status === "VERIFIED"
+                      ? "completed"
+                      : row.original.status.toLowerCase()
+                }
+                label={formatStatus(row.original.status)}
+              />
+            ),
+            meta: { label: "Status" },
+          },
+          {
+            accessorKey: "verifierPersonId",
+            header: ({ column }) => (
+              <DataTableColumnHeader column={column} title="Verifier" />
+            ),
+            cell: ({ row }) => (
+              <CopyableCodeCell
+                value={row.original.verifierPersonId}
+                label="verifier ID"
+              />
+            ),
+            meta: { label: "Verifier" },
+          },
+          {
+            accessorKey: "verifiedAt",
+            header: ({ column }) => (
+              <DataTableColumnHeader column={column} title="Verified At" />
+            ),
+            cell: ({ row }) => <DateCell value={row.original.verifiedAt} />,
+            meta: { label: "Verified At" },
+          },
+          {
+            accessorKey: "comment",
+            header: "Comment",
+            cell: ({ row }) => (
+              <span className="text-muted-foreground block max-w-[260px] truncate text-sm">
+                {row.original.comment || "—"}
+              </span>
+            ),
+            meta: { label: "Comment" },
+          },
+          {
+            id: "actions",
+            enableSorting: false,
+            enableHiding: false,
+            cell: ({ row }) => {
+              const item = row.original;
+              return (
+                <div className="flex items-center justify-end gap-1">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-sm"
+                    onClick={() => setPreviewItem(item)}
+                    title="Preview"
+                  >
+                    <Eye className="h-4 w-4" />
+                  </Button>
+
+                  <PermissionGuard
+                    permission={PERMISSIONS.VERIFICATION_ITEMS_UPDATE}
+                  >
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-sm"
+                      onClick={() => openEdit(item)}
+                      title="Edit"
                     >
-                      {formatStatus(item.status)}
-                    </Badge>
-                  </TableCell>
-                  <TableCell className="font-mono text-xs">
-                    {item.verifierPersonId || "-"}
-                  </TableCell>
-                  <TableCell>{formatDate(item.verifiedAt) || "-"}</TableCell>
-                  <TableCell className="max-w-[260px] truncate">
-                    {item.comment || "-"}
-                  </TableCell>
-                  <TableCell>
-                    <div className="flex items-center gap-1">
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => setPreviewItem(item)}
-                        title="Preview"
-                      >
-                        <Eye className="h-4 w-4" />
-                      </Button>
+                      <Edit className="h-4 w-4" />
+                    </Button>
+                  </PermissionGuard>
 
+                  {item.status === "IN_PROGRESS" && (
+                    <>
                       <PermissionGuard
-                        permission={PERMISSIONS.VERIFICATION_ITEMS_UPDATE}
+                        permission={PERMISSIONS.VERIFICATION_ITEMS_VERIFY}
                       >
                         <Button
                           type="button"
                           variant="ghost"
-                          size="icon"
-                          onClick={() => openEdit(item)}
-                          title="Edit"
+                          size="icon-sm"
+                          onClick={() => openWorkflow(item, "verify")}
+                          title="Mark Verified"
                         >
-                          <Edit className="h-4 w-4" />
+                          <CheckCircle className="h-4 w-4" />
                         </Button>
                       </PermissionGuard>
 
-                      {item.status === "IN_PROGRESS" && (
-                        <>
-                          <PermissionGuard
-                            permission={PERMISSIONS.VERIFICATION_ITEMS_VERIFY}
-                          >
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="icon"
-                              onClick={() => openWorkflow(item, "verify")}
-                              title="Mark Verified"
-                            >
-                              <CheckCircle className="h-4 w-4" />
-                            </Button>
-                          </PermissionGuard>
-
-                          <PermissionGuard
-                            permission={
-                              PERMISSIONS.VERIFICATION_ITEMS_FLAG_EXCEPTION
-                            }
-                          >
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="icon"
-                              onClick={() => openWorkflow(item, "exception")}
-                              title="Flag Exception"
-                            >
-                              <Flag className="h-4 w-4" />
-                            </Button>
-                          </PermissionGuard>
-                        </>
-                      )}
-
                       <PermissionGuard
-                        permission={PERMISSIONS.VERIFICATION_ITEMS_MANAGE}
+                        permission={
+                          PERMISSIONS.VERIFICATION_ITEMS_FLAG_EXCEPTION
+                        }
                       >
                         <Button
                           type="button"
                           variant="ghost"
-                          size="icon"
-                          onClick={() => setDeletingItem(item)}
-                          title="Delete"
+                          size="icon-sm"
+                          onClick={() => openWorkflow(item, "exception")}
+                          title="Flag Exception"
                         >
-                          <Trash2 className="h-4 w-4" />
+                          <Flag className="h-4 w-4" />
                         </Button>
                       </PermissionGuard>
-                    </div>
-                  </TableCell>
-                </TableRow>
-              ))
-            ) : (
-              <TableRow>
-                <TableCell colSpan={7} className="text-center">
-                  No verification items found for this campaign.
-                </TableCell>
-              </TableRow>
-            )}
-          </TableBody>
-        </Table>
-      </div>
-      <ListFooter controls={list} />
+                    </>
+                  )}
+
+                  <PermissionGuard
+                    permission={PERMISSIONS.VERIFICATION_ITEMS_MANAGE}
+                  >
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-sm"
+                      onClick={() => setDeletingItem(item)}
+                      title="Delete"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  </PermissionGuard>
+                </div>
+              );
+            },
+          },
+        ];
+
+        return (
+          <DataTable
+            columns={columns}
+            data={filteredItems}
+            loading={isLoading}
+            showColumnToggle
+            hasActiveFilters={filters.hasActiveFilters}
+            onResetFilters={filters.clearFilters}
+            emptyMessage="No verification items found for this campaign."
+            onRowClick={setPreviewItem}
+            toolbarSlot={
+              <TableToolbar
+                hasActiveFilters={filters.hasActiveFilters}
+                onResetFilters={filters.clearFilters}
+              >
+                <TableSearch
+                  value={filters.searchTerm}
+                  onChange={filters.setSearchTerm}
+                  placeholder="Search by target, status, verifier or comment..."
+                  loading={isLoading}
+                />
+                <TableFilterSelect
+                  value={filters.filters.status}
+                  onChange={(v) => filters.setFilter("status", v)}
+                  options={ITEM_STATUS_OPTIONS}
+                  placeholder="Status"
+                  allLabel="All statuses"
+                />
+              </TableToolbar>
+            }
+          />
+        );
+      })()}
 
       <Dialog open={!!previewItem} onOpenChange={() => setPreviewItem(null)}>
         <DialogContent className="max-w-2xl">

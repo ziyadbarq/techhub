@@ -17,15 +17,6 @@ import { toast } from "sonner";
 import { DataTable, DataTableColumnHeader } from "@/components/ui/data-table";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { MoreHorizontal, Pencil } from "lucide-react";
 
 import type { TaskDTO } from "@/interface-adapters/presenters/task.presenter";
 import { TaskStatus } from "@/core/domain/entities/task.entity";
@@ -39,7 +30,7 @@ import { PERMISSIONS } from "@/core/domain/value-objects/permission-key";
 import { usePermissions } from "@/hooks/use-permissions";
 import { useSessionContext } from "@/contexts/session-context";
 import { useDeleteDialog } from "@/hooks/use-delete-dialog";
-import { buildSelectColumn } from "@/lib/table-utils";
+import { buildActionsColumn, buildSelectColumn } from "@/lib/table-utils";
 
 interface TasksTableProps {
   data: TaskDTO[];
@@ -263,60 +254,34 @@ export function TasksTable({
   );
 
   // Custom actions column with task-specific logic (complete action)
-  const actionsColumn = React.useMemo<ColumnDef<TaskDTO>>(() => {
-    return {
-      id: "actions",
-      cell: ({ row }) => {
-        const task = row.original;
-        const isCompleted = task.status === TaskStatus.COMPLETED;
-        const canUpdate = canModifyTask(task, "update");
-        const canDelete = canModifyTask(task, "delete");
-
-        // Don't show menu if user has no permissions
-        if (!canUpdate && !canDelete) {
-          return null;
-        }
-
-        return (
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon-sm">
-                <span className="sr-only">Open menu</span>
-                <MoreHorizontal className="h-4 w-4" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuLabel>Actions</DropdownMenuLabel>
-              {canUpdate && (
-                <>
-                  <DropdownMenuItem onClick={() => onEdit(task)}>
-                    <Pencil className="mr-2 h-4 w-4" />
-                    Edit
-                  </DropdownMenuItem>
-                  {!isCompleted && (
-                    <DropdownMenuItem onClick={() => handleComplete(task)}>
-                      <CheckCircle2 className="mr-2 h-4 w-4" />
-                      Mark Complete
-                    </DropdownMenuItem>
-                  )}
-                </>
-              )}
-              {canUpdate && canDelete && <DropdownMenuSeparator />}
-              {canDelete && (
-                <DropdownMenuItem
-                  onClick={() => deleteDialog.openDialog(task)}
-                  className="text-destructive focus:text-destructive"
-                >
-                  <Trash2 className="mr-2 h-4 w-4" />
-                  Delete
-                </DropdownMenuItem>
-              )}
-            </DropdownMenuContent>
-          </DropdownMenu>
-        );
-      },
-    };
-  }, [canModifyTask, onEdit, deleteDialog, handleComplete]);
+  const actionsColumn = React.useMemo(
+    () =>
+      buildActionsColumn<TaskDTO>([
+        {
+          type: "edit",
+          label: "Edit",
+          hidden: (task) => !canModifyTask(task, "update"),
+          onClick: onEdit,
+        },
+        {
+          type: "custom",
+          label: "Mark Complete",
+          icon: CheckCircle2,
+          hidden: (task) =>
+            !canModifyTask(task, "update") ||
+            task.status === TaskStatus.COMPLETED,
+          onClick: handleComplete,
+        },
+        {
+          type: "delete",
+          label: "Delete",
+          variant: "destructive",
+          hidden: (task) => !canModifyTask(task, "delete"),
+          onClick: (task) => deleteDialog.openDialog(task),
+        },
+      ]),
+    [canModifyTask, onEdit, deleteDialog, handleComplete],
+  );
 
   // Combine all columns
   const columns = React.useMemo(
@@ -331,7 +296,6 @@ export function TasksTable({
         data={data}
         loading={loading}
         searchable
-        searchKey="title"
         searchPlaceholder="Search tasks..."
         selectable
         onSelectionChange={setSelectedRows}

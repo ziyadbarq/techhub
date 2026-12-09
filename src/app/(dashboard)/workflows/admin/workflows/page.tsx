@@ -1,12 +1,11 @@
-import Link from "next/link";
-
-import { Badge, LinkButton } from "@/components/design";
-import { SearchableRows } from "@/components/ui/list-controls";
+import { LinkButton } from "@/components/design";
 import { prisma } from "@/infrastructure/database/prisma/client";
 import { FEATURE_FLAGS } from "@/lib/features/feature-flag-keys";
 import { requireFeature } from "@/lib/features/server";
 import { PERMISSIONS } from "@/core/domain/value-objects/permission-key";
 import { requirePermission } from "@/lib/permissions/server";
+
+import { AdminWorkflowsTable } from "./admin-workflows-table";
 
 export const dynamic = "force-dynamic";
 
@@ -21,6 +20,15 @@ export default async function AdminWorkflowsListPage() {
     },
     orderBy: { name: "asc" },
   });
+
+  const rows = definitions.map((d) => ({
+    id: d.id,
+    name: d.name,
+    isBuiltIn: d.isBuiltIn,
+    publishedVersion: d.publishedVersion?.versionNumber ?? null,
+    versionCount: d._count.versions,
+    formCount: d._count.forms,
+  }));
 
   return (
     <div className="space-y-6">
@@ -41,68 +49,7 @@ export default async function AdminWorkflowsListPage() {
         </LinkButton>
       </header>
 
-      <SearchableRows
-        placeholder="Search workflows…"
-        colSpan={5}
-        emptyText="No workflows yet."
-        frameClassName="bg-card text-card-foreground overflow-hidden rounded-xl border shadow-sm"
-        tableClassName="min-w-full text-left"
-        cellClassName="text-body-md px-5 py-12 text-center"
-        head={
-          <thead className="border-b border-[var(--color-hairline-soft)] bg-[var(--color-surface-soft)]">
-            <tr className="text-micro-uppercase text-stone">
-              <th className="px-5 py-3">Name</th>
-              <th className="px-5 py-3">Published</th>
-              <th className="px-5 py-3">Versions</th>
-              <th className="px-5 py-3">Forms</th>
-              <th className="px-5 py-3"></th>
-            </tr>
-          </thead>
-        }
-        rows={definitions.map((d) => ({
-          key: d.id,
-          text: [
-            d.name,
-            d.isBuiltIn ? "Built-in" : "",
-            d.publishedVersion
-              ? `v${d.publishedVersion.versionNumber}`
-              : "Draft only",
-          ].join(" "),
-          row: (
-            <tr className="border-b border-[var(--color-hairline-soft)] last:border-0">
-              <td className="text-body-sm-medium text-ink px-5 py-3">
-                <span className="inline-flex items-center gap-2">
-                  {d.name}
-                  {d.isBuiltIn ? <Badge tone="neutral">Built-in</Badge> : null}
-                </span>
-              </td>
-              <td className="px-5 py-3">
-                {d.publishedVersion ? (
-                  <Badge tone="success">
-                    v{d.publishedVersion.versionNumber}
-                  </Badge>
-                ) : (
-                  <Badge tone="neutral">Draft only</Badge>
-                )}
-              </td>
-              <td className="text-body-sm text-slate px-5 py-3">
-                {d._count.versions}
-              </td>
-              <td className="text-body-sm text-slate px-5 py-3">
-                {d._count.forms}
-              </td>
-              <td className="px-5 py-3 text-right">
-                <Link
-                  href={`/workflows/designer/${d.id}`}
-                  className="text-body-sm-medium text-[var(--color-brand-blue)] hover:underline"
-                >
-                  {d.isBuiltIn ? "View →" : "Edit →"}
-                </Link>
-              </td>
-            </tr>
-          ),
-        }))}
-      />
+      <AdminWorkflowsTable definitions={rows} />
     </div>
   );
 }

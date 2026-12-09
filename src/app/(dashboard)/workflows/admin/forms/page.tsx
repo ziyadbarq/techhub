@@ -1,12 +1,11 @@
-import Link from "next/link";
-
-import { Badge, LinkButton } from "@/components/design";
-import { SearchableRows } from "@/components/ui/list-controls";
+import { LinkButton } from "@/components/design";
 import { prisma } from "@/infrastructure/database/prisma/client";
 import { FEATURE_FLAGS } from "@/lib/features/feature-flag-keys";
 import { requireFeature } from "@/lib/features/server";
 import { PERMISSIONS } from "@/core/domain/value-objects/permission-key";
 import { requirePermission } from "@/lib/permissions/server";
+
+import { AdminFormsTable, type AdminFormRow } from "./admin-forms-table";
 
 export const dynamic = "force-dynamic";
 
@@ -23,6 +22,30 @@ export default async function AdminFormsListPage() {
       _count: { select: { versions: true, requests: true } },
     },
     orderBy: { name: "asc" },
+  });
+
+  const rows: AdminFormRow[] = forms.map((f) => {
+    const status = !f.isActive
+      ? { tone: "neutral" as const, label: "Switched off" }
+      : !f.publishedVersion
+        ? { tone: "neutral" as const, label: "Draft" }
+        : !f.workflowDefinition.publishedVersionId
+          ? { tone: "yellow" as const, label: "Path not published" }
+          : { tone: "success" as const, label: "Live" };
+
+    return {
+      id: f.id,
+      name: f.name,
+      isBuiltIn: f.isBuiltIn,
+      statusLabel: status.label,
+      statusTone: status.tone,
+      workflowId: f.workflowDefinition.id,
+      workflowName: f.workflowDefinition.name,
+      liveVersion: f.publishedVersion
+        ? `v${f.publishedVersion.versionNumber}`
+        : null,
+      requestCount: f._count.requests,
+    };
   });
 
   return (
@@ -43,85 +66,7 @@ export default async function AdminFormsListPage() {
         </LinkButton>
       </header>
 
-      <SearchableRows
-        placeholder="Search by name, status or approval path…"
-        colSpan={6}
-        emptyText="No request types yet. Create one to get started."
-        frameClassName="bg-card text-card-foreground overflow-hidden rounded-xl border shadow-sm"
-        tableClassName="min-w-full text-left"
-        cellClassName="text-body-md px-5 py-12 text-center"
-        head={
-          <thead className="border-b border-[var(--color-hairline-soft)] bg-[var(--color-surface-soft)]">
-            <tr className="text-micro-uppercase text-stone">
-              <th className="px-5 py-3">Name</th>
-              <th className="px-5 py-3">Status</th>
-              <th className="px-5 py-3">Approval path</th>
-              <th className="px-5 py-3">Live version</th>
-              <th className="px-5 py-3">Requests</th>
-              <th className="px-5 py-3"></th>
-            </tr>
-          </thead>
-        }
-        rows={forms.map((f) => {
-          // One status that answers "can employees submit it?"
-          const status = !f.isActive
-            ? { tone: "neutral" as const, label: "Switched off" }
-            : !f.publishedVersion
-              ? { tone: "neutral" as const, label: "Draft" }
-              : !f.workflowDefinition.publishedVersionId
-                ? { tone: "yellow" as const, label: "Path not published" }
-                : { tone: "success" as const, label: "Live" };
-          return {
-            key: f.id,
-            text: [
-              f.name,
-              f.isBuiltIn ? "Built-in" : "",
-              status.label,
-              f.workflowDefinition.name,
-              f.publishedVersion ? `v${f.publishedVersion.versionNumber}` : "",
-            ].join(" "),
-            row: (
-              <tr className="border-b border-[var(--color-hairline-soft)] last:border-0">
-                <td className="text-body-sm-medium text-ink px-5 py-3">
-                  <span className="inline-flex items-center gap-2">
-                    {f.name}
-                    {f.isBuiltIn ? (
-                      <Badge tone="neutral">Built-in</Badge>
-                    ) : null}
-                  </span>
-                </td>
-                <td className="px-5 py-3">
-                  <Badge tone={status.tone}>{status.label}</Badge>
-                </td>
-                <td className="text-body-sm text-slate px-5 py-3">
-                  <Link
-                    href={`/workflows/designer/${f.workflowDefinition.id}`}
-                    className="hover:text-ink hover:underline"
-                  >
-                    {f.workflowDefinition.name}
-                  </Link>
-                </td>
-                <td className="text-caption text-charcoal px-5 py-3 font-mono">
-                  {f.publishedVersion
-                    ? `v${f.publishedVersion.versionNumber}`
-                    : "—"}
-                </td>
-                <td className="text-body-sm text-slate px-5 py-3">
-                  {f._count.requests}
-                </td>
-                <td className="px-5 py-3 text-right">
-                  <Link
-                    href={`/workflows/admin/forms/${f.id}`}
-                    className="text-body-sm-medium text-[var(--color-brand-blue)] hover:underline"
-                  >
-                    Edit →
-                  </Link>
-                </td>
-              </tr>
-            ),
-          };
-        })}
-      />
+      <AdminFormsTable forms={rows} />
     </div>
   );
 }

@@ -4,8 +4,16 @@
  */
 
 "use client";
+"use no memo";
 
 import * as React from "react";
+import type { ColumnDef } from "@tanstack/react-table";
+import {
+  DataTable,
+  DataTableColumnHeader,
+  EntityTitleCell,
+  NumericCell,
+} from "@/components/ui/data-table";
 import {
   BarChart,
   Bar,
@@ -395,59 +403,118 @@ function TopFieldsTable({
   fields: FieldWithUsageDTO[];
   onViewField?: (field: FieldDefinitionDTO) => void;
 }) {
+  const columns: ColumnDef<FieldWithUsageDTO>[] = [
+    {
+      id: "rank",
+      header: "#",
+      cell: ({ row }) => (
+        <span className="text-muted-foreground text-sm tabular-nums">
+          {row.index + 1}
+        </span>
+      ),
+      enableSorting: false,
+    },
+    {
+      id: "field",
+      accessorFn: (row) => row.field.label,
+      header: ({ column }) => (
+        <DataTableColumnHeader column={column} title="Field" />
+      ),
+      cell: ({ row }) => (
+        <EntityTitleCell
+          title={
+            <button
+              type="button"
+              onClick={() => onViewField?.(row.original.field)}
+              className="text-primary text-left font-medium hover:underline"
+            >
+              {row.original.field.label}
+            </button>
+          }
+          subtitle={row.original.field.name}
+          monoSubtitle
+        />
+      ),
+    },
+    {
+      id: "type",
+      accessorFn: (row) => row.field.dataType,
+      header: ({ column }) => (
+        <DataTableColumnHeader column={column} title="Type" />
+      ),
+      cell: ({ row }) => (
+        <Badge variant="outline" className="text-xs">
+          {formatDataType(row.original.field.dataType)}
+        </Badge>
+      ),
+    },
+    {
+      id: "categories",
+      accessorFn: (row) => row.usage.assetCategoryCount,
+      header: ({ column }) => (
+        <DataTableColumnHeader
+          column={column}
+          title="Categories"
+          align="right"
+        />
+      ),
+      cell: ({ row }) => (
+        <NumericCell value={row.original.usage.assetCategoryCount} />
+      ),
+    },
+    {
+      id: "ciClasses",
+      accessorFn: (row) => row.usage.ciClassCount,
+      header: ({ column }) => (
+        <DataTableColumnHeader
+          column={column}
+          title="CI Classes"
+          align="right"
+        />
+      ),
+      cell: ({ row }) => (
+        <NumericCell value={row.original.usage.ciClassCount} />
+      ),
+    },
+    {
+      id: "assets",
+      accessorFn: (row) => row.usage.assetValueCount,
+      header: ({ column }) => (
+        <DataTableColumnHeader column={column} title="Assets" align="right" />
+      ),
+      cell: ({ row }) => (
+        <NumericCell
+          value={row.original.usage.assetValueCount.toLocaleString()}
+        />
+      ),
+    },
+    {
+      id: "total",
+      accessorFn: (row) => row.usage.totalUsageCount,
+      header: ({ column }) => (
+        <DataTableColumnHeader
+          column={column}
+          title="Total Usage"
+          align="right"
+        />
+      ),
+      cell: ({ row }) => (
+        <div className="text-right tabular-nums">
+          <Badge>{row.original.usage.totalUsageCount.toLocaleString()}</Badge>
+        </div>
+      ),
+    },
+  ];
+
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full">
-        <thead>
-          <tr className="border-b text-sm">
-            <th className="pb-2 text-left font-medium">#</th>
-            <th className="pb-2 text-left font-medium">Field</th>
-            <th className="pb-2 text-left font-medium">Type</th>
-            <th className="pb-2 text-right font-medium">Categories</th>
-            <th className="pb-2 text-right font-medium">CI Classes</th>
-            <th className="pb-2 text-right font-medium">Assets</th>
-            <th className="pb-2 text-right font-medium">Total Usage</th>
-          </tr>
-        </thead>
-        <tbody>
-          {fields.map((item, index) => (
-            <tr key={item.field.id} className="border-b">
-              <td className="text-muted-foreground py-2 text-sm">
-                {index + 1}
-              </td>
-              <td className="py-2">
-                <button
-                  onClick={() => onViewField?.(item.field)}
-                  className="text-primary text-left font-medium hover:underline"
-                >
-                  {item.field.label}
-                </button>
-                <p className="text-muted-foreground text-xs">
-                  {item.field.name}
-                </p>
-              </td>
-              <td className="py-2">
-                <Badge variant="outline" className="text-xs">
-                  {formatDataType(item.field.dataType)}
-                </Badge>
-              </td>
-              <td className="py-2 text-right tabular-nums">
-                {item.usage.assetCategoryCount}
-              </td>
-              <td className="py-2 text-right tabular-nums">
-                {item.usage.ciClassCount}
-              </td>
-              <td className="py-2 text-right tabular-nums">
-                {item.usage.assetValueCount.toLocaleString()}
-              </td>
-              <td className="py-2 text-right">
-                <Badge>{item.usage.totalUsageCount.toLocaleString()}</Badge>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <DataTable
+      columns={columns}
+      data={fields}
+      searchable={false}
+      showColumnToggle={false}
+      hidePaginationIfSinglePage
+      emptyMessage="No field usage data yet."
+    />
   );
 }
 
