@@ -17,7 +17,7 @@ import {
 } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { FileText, Database, Loader2 } from "lucide-react";
+import { FileText, Database, Loader2, GitBranch } from "lucide-react";
 import { getReportCatalogAction } from "@/interface-adapters/controllers/reports/report.controller";
 import { toast } from "sonner";
 import type {
@@ -35,6 +35,7 @@ const CATEGORY_CONFIG: Record<
 > = {
   assets: { label: "Assets", icon: FileText, variant: "default" },
   cmdb: { label: "CMDB", icon: Database, variant: "secondary" },
+  workflows: { label: "Workflows", icon: GitBranch, variant: "outline" },
 };
 
 export function ReportCatalog() {

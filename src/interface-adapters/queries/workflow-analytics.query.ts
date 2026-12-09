@@ -122,12 +122,27 @@ export interface SubmissionExportColumn {
   label: string;
 }
 
+export interface SubmissionApprovalRow {
+  requestId: string;
+  referenceNumber: string;
+  formName: string;
+  requesterName: string;
+  stepName: string;
+  stepStatus: string;
+  decision: string;
+  actorOrAssignees: string;
+  comment: string;
+  decidedAt: Date | null;
+  businessDays: number | null;
+}
+
 export interface SubmissionExportRow {
   requestId: string;
   referenceNumber: string;
   formId: string;
   formName: string;
   status: string;
+  displayStatus: "Pending" | "Completed" | "Rejected" | "Cancelled";
   outcome: string;
   outcomeCode: string;
   holdReason: string;
@@ -145,11 +160,13 @@ export interface SubmissionExportRow {
   pendingBusinessDays: number | null;
   slaBucket: SlaBucket | null;
   severity: SeverityLevel | null;
+  approvalTrail: string;
   dynamicFields: Record<string, string>;
 }
 
 export interface SubmissionExportResult {
   rows: SubmissionExportRow[];
+  approvals: SubmissionApprovalRow[];
   dynamicColumns: SubmissionExportColumn[];
   totalMatched: number;
   selectedFormName: string | null;
@@ -603,6 +620,50 @@ export async function getWorkflowAnalyticsData(
   };
 }
 
+const STEP_DECISION_ACTIONS = [
+  "step.approve",
+  "step.reject",
+  "step.complete",
+  "step.acknowledge",
+  "step.skip",
+  "step.force_advance",
+] as const;
+
+function toDisplayStatus(
+  status: string,
+  outcome: string | null | undefined,
+): "Pending" | "Completed" | "Rejected" | "Cancelled" {
+  if (status === "CANCELLED") return "Cancelled";
+  if (outcome === "REJECTED" || outcome === "UNSUCCESSFUL") return "Rejected";
+  if (status === "CLOSED") return "Completed";
+  return "Pending";
+}
+
+function formatAuditDecisionLabel(action: string): string {
+  switch (action) {
+    case "step.approve":
+      return "Approved";
+    case "step.reject":
+      return "Rejected";
+    case "step.complete":
+      return "Completed";
+    case "step.acknowledge":
+      return "Acknowledged";
+    case "step.skip":
+      return "Skipped";
+    case "step.force_advance":
+      return "Force Advanced";
+    default:
+      return action.replace(/^step\./, "");
+  }
+}
+
+function extractAuditComment(payloadJson: unknown): string {
+  if (!payloadJson || typeof payloadJson !== "object") return "";
+  const raw = (payloadJson as Record<string, unknown>).comment;
+  return typeof raw === "string" ? raw.trim() : "";
+}
+
 /**
  * Fetch workflow submissions with dynamic form-field columns for the
  * Submissions & Export tab and /api/workflow/analytics/export?type=submissions.
@@ -671,16 +732,24 @@ export async function getWorkflowSubmissionsForExport(
         holdReason: { select: { label: true } },
         outcomeCode: { select: { label: true } },
         stepInstances: {
-          where: { status: "ACTIVE" },
           include: {
             snapshots: {
               include: {
                 user: { select: { id: true, name: true, email: true } },
               },
             },
+            auditEntries: {
+              where: { action: { in: [...STEP_DECISION_ACTIONS] } },
+              include: {
+                actor: { select: { name: true, email: true } },
+              },
+              orderBy: { createdAt: "asc" },
+            },
           },
-          orderBy: { activatedAt: "asc" },
-          take: 1,
+          orderBy: [{ activatedAt: "asc" }, { createdAt: "asc" }],
+        },
+        accessServiceSnapshots: {
+          select: { sourceFieldKey: true, serviceName: true },
         },
         fieldValues: selectedFormId
           ? { select: { fieldKey: true, valueJson: true } }
@@ -759,8 +828,10 @@ export async function getWorkflowSubmissionsForExport(
     }
   }
 
+  const approvalsByRequestId = new Map<string, SubmissionApprovalRow[]>();
+
   let rows: SubmissionExportRow[] = requests.map((req) => {
-    const active = req.stepInstances[0] ?? null;
+    const active = req.stepInstances.find((s) => s.status === "ACTIVE") ?? null;
     const currentStepActivatedAt = active
       ? (active.activatedAt ?? active.createdAt)
       : null;
@@ -785,6 +856,80 @@ export async function getWorkflowSubmissionsForExport(
         : null;
 
     const assigneeUsers = active ? active.snapshots.map((s) => s.user) : [];
+    const requesterName = req.requester.name ?? req.requester.email;
+
+    // Build approval trail & detail rows across all step instances
+    const trailParts: string[] = [];
+    const reqApprovals: SubmissionApprovalRow[] = [];
+
+    for (const step of req.stepInstances) {
+      const stepName = resolveStepNameFromGraph(
+        req.workflowVersion.graphJson,
+        step.stepKey,
+      );
+      const stepAssignees = step.snapshots
+        .map((s) => s.user.name ?? s.user.email)
+        .join(", ");
+      const stepStart = step.activatedAt ?? step.createdAt;
+      const stepEnd =
+        step.completedAt ?? (step.status === "ACTIVE" ? now : null);
+      const stepBusDays =
+        stepStart && stepEnd
+          ? secondsToBusinessDays(getBusinessSecondsBetween(stepStart, stepEnd))
+          : null;
+
+      if (step.auditEntries.length > 0) {
+        for (const audit of step.auditEntries) {
+          const decision = formatAuditDecisionLabel(audit.action);
+          const actorName =
+            audit.actor?.name ??
+            audit.actor?.email ??
+            audit.actorSystem ??
+            "System";
+          const comment = extractAuditComment(audit.payloadJson);
+          const commentSuffix = comment ? ` — "${comment}"` : "";
+          trailParts.push(
+            `${stepName}: ${decision} by ${actorName}${commentSuffix}`,
+          );
+          reqApprovals.push({
+            requestId: req.id,
+            referenceNumber: req.referenceNumber,
+            formName: req.form.name,
+            requesterName,
+            stepName,
+            stepStatus: step.status,
+            decision,
+            actorOrAssignees: actorName,
+            comment,
+            decidedAt: audit.createdAt,
+            businessDays: stepBusDays,
+          });
+        }
+      } else if (step.status === "ACTIVE" || step.status === "PENDING") {
+        const who = stepAssignees || "Unassigned";
+        trailParts.push(`${stepName}: Pending (${who})`);
+        reqApprovals.push({
+          requestId: req.id,
+          referenceNumber: req.referenceNumber,
+          formName: req.form.name,
+          requesterName,
+          stepName,
+          stepStatus: step.status,
+          decision: "Pending",
+          actorOrAssignees: who,
+          comment: "",
+          decidedAt: null,
+          businessDays: stepBusDays,
+        });
+      }
+    }
+
+    approvalsByRequestId.set(req.id, reqApprovals);
+
+    // Map Access Service snapshots so LOOKUP fields resolve to readable service names
+    const accessServiceNameByFieldKey = new Map(
+      req.accessServiceSnapshots.map((s) => [s.sourceFieldKey, s.serviceName]),
+    );
 
     const dynamicFields: Record<string, string> = {};
     if (selectedFormId && Array.isArray(req.fieldValues)) {
@@ -794,6 +939,11 @@ export async function getWorkflowSubmissionsForExport(
         ).map((fv) => [fv.fieldKey, fv.valueJson]),
       );
       for (const col of dynamicColumns) {
+        const snapshotServiceName = accessServiceNameByFieldKey.get(col.key);
+        if (snapshotServiceName) {
+          dynamicFields[col.key] = snapshotServiceName;
+          continue;
+        }
         const raw = valueMap.get(col.key);
         dynamicFields[col.key] = formatFieldValueForExport(
           raw,
@@ -808,10 +958,11 @@ export async function getWorkflowSubmissionsForExport(
       formId: req.form.id,
       formName: req.form.name,
       status: req.status,
+      displayStatus: toDisplayStatus(req.status, req.outcome),
       outcome: req.outcome ?? "",
       outcomeCode: req.outcomeCode?.label ?? "",
       holdReason: req.holdReason?.label ?? "",
-      requesterName: req.requester.name ?? req.requester.email,
+      requesterName,
       requesterEmail: req.requester.email,
       requesterDepartment:
         req.requester.person?.orgUnit?.name ??
@@ -833,6 +984,7 @@ export async function getWorkflowSubmissionsForExport(
       pendingBusinessDays,
       slaBucket,
       severity,
+      approvalTrail: trailParts.join(" | "),
       dynamicFields,
     };
   });
@@ -841,8 +993,17 @@ export async function getWorkflowSubmissionsForExport(
     rows = rows.filter((r) => r.slaBucket === filters.bucket);
   }
 
+  const includedIds = new Set(rows.map((r) => r.requestId));
+  const approvals: SubmissionApprovalRow[] = [];
+  for (const r of rows) {
+    if (!includedIds.has(r.requestId)) continue;
+    const items = approvalsByRequestId.get(r.requestId);
+    if (items) approvals.push(...items);
+  }
+
   return {
     rows,
+    approvals,
     dynamicColumns,
     totalMatched:
       filters.bucket && filters.bucket !== "all" ? rows.length : totalMatched,

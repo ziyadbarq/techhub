@@ -15,6 +15,7 @@ import {
   buildCsvString,
   buildExecutiveSheets,
   buildPendingQueueSheet,
+  buildSubmissionsExportSheets,
   buildSubmissionsSheet,
   buildXlsxBuffer,
   sanitizeFilenamePart,
@@ -162,11 +163,24 @@ export async function GET(request: NextRequest) {
           })()
         : result;
 
-    const sheet = buildSubmissionsSheet(filteredResult);
     const slug = result.selectedFormName
       ? `workflow-submissions-${sanitizeFilenamePart(result.selectedFormName)}-${dateStamp}`
       : `workflow-submissions-${dateStamp}`;
 
+    if (params.format === "xlsx") {
+      const sheets = buildSubmissionsExportSheets(filteredResult);
+      const buffer = await buildXlsxBuffer(sheets);
+      return new NextResponse(new Uint8Array(buffer), {
+        status: 200,
+        headers: {
+          "Content-Type": XLSX_CONTENT_TYPE,
+          "Content-Disposition": `attachment; filename="${slug}.xlsx"`,
+          "Cache-Control": "no-store",
+        },
+      });
+    }
+
+    const sheet = buildSubmissionsSheet(filteredResult);
     return respondWithSheet(sheet, params.format, slug);
   }
 

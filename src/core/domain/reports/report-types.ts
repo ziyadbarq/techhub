@@ -10,18 +10,13 @@ import type { PermissionKey } from "@/core/domain/value-objects/permission-key";
 /**
  * Report categories for grouping in the UI
  */
-export type ReportCategory = "assets" | "cmdb";
+export type ReportCategory = "assets" | "cmdb" | "workflows";
 
 /**
  * Column data types for formatting
  */
 export type ReportColumnType =
-  | "string"
-  | "number"
-  | "currency"
-  | "date"
-  | "badge"
-  | "percentage";
+  "string" | "number" | "currency" | "date" | "badge" | "percentage";
 
 /**
  * Filter control types

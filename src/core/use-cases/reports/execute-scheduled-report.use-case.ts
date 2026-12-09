@@ -21,6 +21,18 @@ import type { ReportFilterValues } from "@/core/domain/reports/report-types";
 import type { GenerateReportDataUseCase } from "./generate-report-data.use-case";
 import ExcelJS from "exceljs";
 import { NotFoundError } from "@/core/domain/errors/not-found.error";
+import {
+  getWorkflowSubmissionsForExport,
+  type AnalyticsRange,
+} from "@/interface-adapters/queries/workflow-analytics.query";
+import {
+  buildCsvString,
+  buildSubmissionsExportSheets,
+  buildSubmissionsSheet,
+  buildXlsxBuffer,
+  sanitizeFilenamePart,
+} from "@/lib/workflows/analytics/export-workbook";
+import type { SlaBucket } from "@/lib/workflows/analytics";
 
 @injectable()
 export class ExecuteScheduledReportUseCase {
@@ -81,75 +93,182 @@ export class ExecuteScheduledReportUseCase {
     }
 
     const filters = (scheduleData.filters ?? {}) as ReportFilterValues;
-    const result = await this.generateReportData.execute(
-      scheduleData.reportId,
-      filters,
-    );
-
-    // Generate attachment based on format
     let attachmentBuffer: Buffer;
     let attachmentFilename: string;
     let contentType: string;
     const dateStr = new Date().toISOString().slice(0, 10);
+    let reportTitle = definition.name;
+    let recordCount: number;
+    let generatedAt: Date;
+    let summaryStats: Array<{ label: string; value: string | number }>;
+    let appliedFilters: Record<string, string>;
+    let effectiveFormat: string = scheduleData.format;
 
-    switch (scheduleData.format) {
-      case "PDF":
-        attachmentBuffer = await this.pdfService.generateReportPdf({
-          title: definition.name,
-          description: definition.description,
-          filters: result.appliedFilters,
-          columns: definition.columns,
-          rows: result.rows,
-          summaryStats: result.summaryStats,
-          generatedAt: result.generatedAt,
-          generatedBy: "Scheduled Report",
-        });
-        attachmentFilename = `${scheduleData.reportId}-${dateStr}.pdf`;
-        contentType = "application/pdf";
-        break;
+    if (scheduleData.reportId === "workflow-form-submissions") {
+      const rawRange = String(filters.range ?? "30");
+      const range: AnalyticsRange =
+        rawRange === "60" || rawRange === "90" || rawRange === "all"
+          ? rawRange
+          : "30";
+      const formId =
+        typeof filters.formId === "string" && filters.formId.trim()
+          ? filters.formId.trim()
+          : undefined;
+      const status =
+        typeof filters.status === "string" && filters.status.trim()
+          ? filters.status.trim()
+          : undefined;
+      const bucket =
+        filters.bucket === "1-3" ||
+        filters.bucket === "4-7" ||
+        filters.bucket === "7+"
+          ? (filters.bucket as SlaBucket)
+          : undefined;
 
-      case "CSV": {
-        const fields = definition.columns.map((column) => column.key);
-        const headers = Object.fromEntries(
-          definition.columns.map((column) => [column.key, column.label]),
-        );
-        const csv = this.csvService.exportToCSV(
-          result.rows as Record<string, unknown>[],
-          { fields, headers },
-        );
-        attachmentBuffer = Buffer.from(csv, "utf-8");
-        attachmentFilename = `${scheduleData.reportId}-${dateStr}.csv`;
-        contentType = "text/csv";
-        break;
+      const exportData = await getWorkflowSubmissionsForExport({
+        range,
+        formId,
+        status,
+        bucket,
+      });
+
+      const fieldsParam =
+        typeof filters.fields === "string" ? filters.fields.trim() : "";
+      const filteredData = fieldsParam
+        ? (() => {
+            const allowed = new Set(
+              fieldsParam
+                .split(",")
+                .map((k) => k.trim())
+                .filter(Boolean),
+            );
+            return {
+              ...exportData,
+              dynamicColumns: exportData.dynamicColumns.filter((c) =>
+                allowed.has(c.key),
+              ),
+            };
+          })()
+        : exportData;
+
+      if (exportData.selectedFormName) {
+        reportTitle = `${exportData.selectedFormName} — Submissions Report`;
       }
 
-      case "XLSX": {
-        const workbook = new ExcelJS.Workbook();
-        const worksheet = workbook.addWorksheet("Report");
-        worksheet.columns = definition.columns.map((col) => ({
-          header: col.label,
-          key: col.key,
-        }));
-        for (const row of result.rows) {
-          const mapped: Record<string, unknown> = {};
-          for (const col of definition.columns) {
-            mapped[col.key] = row[col.key] ?? "";
-          }
-          worksheet.addRow(mapped);
-        }
-        const xlsxBuffer = Buffer.from(await workbook.xlsx.writeBuffer());
-        attachmentBuffer = xlsxBuffer;
-        attachmentFilename = `${scheduleData.reportId}-${dateStr}.xlsx`;
+      const pendingCount = filteredData.rows.filter(
+        (r) => r.displayStatus === "Pending",
+      ).length;
+      const completedCount = filteredData.rows.filter(
+        (r) => r.displayStatus === "Completed",
+      ).length;
+      const rejectedCount = filteredData.rows.filter(
+        (r) => r.displayStatus === "Rejected",
+      ).length;
+
+      recordCount = filteredData.rows.length;
+      generatedAt = new Date();
+      summaryStats = [
+        { label: "Total Tickets", value: recordCount },
+        { label: "Pending", value: pendingCount },
+        { label: "Completed", value: completedCount },
+        { label: "Rejected", value: rejectedCount },
+      ];
+      appliedFilters = {
+        ...(exportData.selectedFormName
+          ? { Form: exportData.selectedFormName }
+          : {}),
+        Range: range === "all" ? "All Time" : `Last ${range} days`,
+        ...(status ? { Status: status } : {}),
+      };
+
+      const slug = exportData.selectedFormName
+        ? `workflow-submissions-${sanitizeFilenamePart(exportData.selectedFormName)}-${dateStr}`
+        : `workflow-submissions-${dateStr}`;
+
+      if (scheduleData.format === "CSV") {
+        const csv = buildCsvString(buildSubmissionsSheet(filteredData));
+        attachmentBuffer = Buffer.from(csv, "utf-8");
+        attachmentFilename = `${slug}.csv`;
+        contentType = "text/csv; charset=utf-8";
+      } else {
+        // XLSX (and PDF fallback for wide dynamic-column workflow forms)
+        const sheets = buildSubmissionsExportSheets(filteredData);
+        const bytes = await buildXlsxBuffer(sheets);
+        attachmentBuffer = Buffer.from(bytes);
+        attachmentFilename = `${slug}.xlsx`;
         contentType =
           "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
-        break;
+        effectiveFormat = "XLSX";
+      }
+    } else {
+      const result = await this.generateReportData.execute(
+        scheduleData.reportId,
+        filters,
+      );
+      recordCount = result.rows.length;
+      generatedAt = result.generatedAt;
+      summaryStats = result.summaryStats;
+      appliedFilters = result.appliedFilters;
+
+      switch (scheduleData.format) {
+        case "PDF":
+          attachmentBuffer = await this.pdfService.generateReportPdf({
+            title: definition.name,
+            description: definition.description,
+            filters: result.appliedFilters,
+            columns: definition.columns,
+            rows: result.rows,
+            summaryStats: result.summaryStats,
+            generatedAt: result.generatedAt,
+            generatedBy: "Scheduled Report",
+          });
+          attachmentFilename = `${scheduleData.reportId}-${dateStr}.pdf`;
+          contentType = "application/pdf";
+          break;
+
+        case "CSV": {
+          const fields = definition.columns.map((column) => column.key);
+          const headers = Object.fromEntries(
+            definition.columns.map((column) => [column.key, column.label]),
+          );
+          const csv = this.csvService.exportToCSV(
+            result.rows as Record<string, unknown>[],
+            { fields, headers },
+          );
+          attachmentBuffer = Buffer.from(csv, "utf-8");
+          attachmentFilename = `${scheduleData.reportId}-${dateStr}.csv`;
+          contentType = "text/csv";
+          break;
+        }
+
+        case "XLSX": {
+          const workbook = new ExcelJS.Workbook();
+          const worksheet = workbook.addWorksheet("Report");
+          worksheet.columns = definition.columns.map((col) => ({
+            header: col.label,
+            key: col.key,
+          }));
+          for (const row of result.rows) {
+            const mapped: Record<string, unknown> = {};
+            for (const col of definition.columns) {
+              mapped[col.key] = row[col.key] ?? "";
+            }
+            worksheet.addRow(mapped);
+          }
+          const xlsxBuffer = Buffer.from(await workbook.xlsx.writeBuffer());
+          attachmentBuffer = xlsxBuffer;
+          attachmentFilename = `${scheduleData.reportId}-${dateStr}.xlsx`;
+          contentType =
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+          break;
+        }
       }
     }
 
     // Send email to all recipients
     const tz = scheduleData.timezone || "Asia/Riyadh";
-    const subject = `[barq TechHub] ${definition.name} — ${dateStr}`;
-    const generatedTime = formatInTimezone(result.generatedAt, tz);
+    const subject = `[barq TechHub] ${reportTitle} — ${dateStr}`;
+    const generatedTime = formatInTimezone(generatedAt, tz);
 
     const frequencyLabel =
       scheduleData.frequency === "DAILY"
@@ -158,14 +277,14 @@ export class ExecuteScheduledReportUseCase {
           ? "Weekly"
           : "Monthly";
 
-    const summaryRows = result.summaryStats
+    const summaryRows = summaryStats
       .map(
         (s) =>
           `<tr><td style="padding:6px 16px 6px 0;color:#6b7280;">${s.label}</td><td style="padding:6px 0;font-weight:600;">${s.value}</td></tr>`,
       )
       .join("");
 
-    const filterEntries = Object.entries(result.appliedFilters).filter(
+    const filterEntries = Object.entries(appliedFilters).filter(
       ([, v]) => v && v !== "",
     );
     const filtersHtml =
@@ -193,7 +312,7 @@ export class ExecuteScheduledReportUseCase {
         <!-- Body -->
         <tr>
           <td style="padding:32px;">
-            <h1 style="margin:0 0 4px;font-size:20px;color:#1e2024;">${definition.name}</h1>
+            <h1 style="margin:0 0 4px;font-size:20px;color:#1e2024;">${reportTitle}</h1>
             <p style="margin:0 0 24px;color:#6b7280;font-size:14px;">${definition.description}</p>
 
             ${filtersHtml}
@@ -209,11 +328,11 @@ export class ExecuteScheduledReportUseCase {
             <table style="width:100%;border-collapse:collapse;font-size:13px;color:#6b7280;margin:0 0 24px;">
               <tr>
                 <td style="padding:8px 0;border-top:1px solid #e5e7eb;">Records</td>
-                <td style="padding:8px 0;border-top:1px solid #e5e7eb;text-align:right;font-weight:600;color:#1e2024;">${result.rows.length.toLocaleString()}</td>
+                <td style="padding:8px 0;border-top:1px solid #e5e7eb;text-align:right;font-weight:600;color:#1e2024;">${recordCount.toLocaleString()}</td>
               </tr>
               <tr>
                 <td style="padding:8px 0;border-top:1px solid #e5e7eb;">Format</td>
-                <td style="padding:8px 0;border-top:1px solid #e5e7eb;text-align:right;">${scheduleData.format}</td>
+                <td style="padding:8px 0;border-top:1px solid #e5e7eb;text-align:right;">${effectiveFormat}</td>
               </tr>
               <tr>
                 <td style="padding:8px 0;border-top:1px solid #e5e7eb;">Schedule</td>
@@ -226,7 +345,7 @@ export class ExecuteScheduledReportUseCase {
             </table>
 
             <p style="margin:0;padding:12px 16px;background:#dff5f7;border-radius:6px;font-size:13px;color:#1e2024;">
-              The full report is attached as a <strong>${scheduleData.format}</strong> file. Open the attachment for complete data.
+              The full report is attached as a <strong>${effectiveFormat}</strong> file. Open the attachment for complete data.
             </p>
           </td>
         </tr>
@@ -305,8 +424,8 @@ export class ExecuteScheduledReportUseCase {
       scheduleId,
       reportId: scheduleData.reportId,
       recipients: scheduleData.recipients.length,
-      format: scheduleData.format,
-      rows: result.rows.length,
+      format: effectiveFormat,
+      rows: recordCount,
     });
   }
 }

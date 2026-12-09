@@ -38,6 +38,7 @@ import {
   formatRiyadhDateTime,
   type SlaBucket,
 } from "@/lib/workflows/analytics";
+import { ReportScheduleDialog } from "@/components/reports/report-schedule-dialog";
 import { RequestPreviewDrawer } from "./request-preview-drawer";
 import { ExportMenu, SeverityBadge } from "./shared";
 
@@ -583,6 +584,24 @@ export function SubmissionsExportTab({
                   href: buildExportHref("executive", "xlsx"),
                 },
               ]}
+            />
+            <ReportScheduleDialog
+              reportId="workflow-form-submissions"
+              reportName={(() => {
+                const name = forms.find((f) => f.id === selectedFormId)?.name;
+                return name
+                  ? `${name} Submissions`
+                  : "All Workflow Form Submissions";
+              })()}
+              currentFilters={{
+                range,
+                ...(selectedFormId ? { formId: selectedFormId } : {}),
+                ...(selectedStatus !== "all" ? { status: selectedStatus } : {}),
+                ...(selectedBucket !== "all" ? { bucket: selectedBucket } : {}),
+                ...(isSubsetFields
+                  ? { fields: selectedFieldKeys.join(",") }
+                  : {}),
+              }}
             />
           </div>
         </div>

@@ -681,6 +681,41 @@ export const REPORT_DEFINITIONS: ReportDefinition[] = [
       },
     ],
   },
+  {
+    id: "workflow-form-submissions",
+    name: "Workflow Form Submissions",
+    description:
+      "Dynamic export of workflow tickets with requester details, all form fields, status, and full approval trail & comments.",
+    category: "workflows",
+    requiredFeatureFlags: ["WORKFLOW_ENGINE"],
+    requiredPermission: "workflows-analytics:view",
+    filters: [
+      {
+        key: "range",
+        label: "Time Range (Days)",
+        type: "select",
+        options: [
+          { label: "Last 30 Days", value: "30" },
+          { label: "Last 60 Days", value: "60" },
+          { label: "Last 90 Days", value: "90" },
+          { label: "All Time", value: "all" },
+        ],
+        placeholder: "Last 30 Days",
+      },
+    ],
+    columns: [
+      { key: "referenceNumber", label: "Reference #", type: "string" },
+      { key: "formName", label: "Form", type: "string" },
+      { key: "displayStatus", label: "Request Status", type: "badge" },
+      { key: "requesterName", label: "Requester", type: "string" },
+      { key: "requesterEmail", label: "Requester Email", type: "string" },
+      {
+        key: "approvalTrail",
+        label: "Approval Trail & Comments",
+        type: "string",
+      },
+    ],
+  },
 ];
 
 /**

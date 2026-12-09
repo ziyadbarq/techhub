@@ -110,7 +110,8 @@ export function buildSubmissionsSheet(
   const baseHeaders = [
     "Reference #",
     "Form",
-    "Status",
+    "Request Status",
+    "Workflow Status",
     "Outcome",
     "Outcome Code",
     "Hold Reason",
@@ -127,6 +128,7 @@ export function buildSubmissionsSheet(
     "Pending (Bus. Days)",
     "SLA Bucket",
     "Severity",
+    "Approval Trail & Comments",
   ];
 
   const headers = [
@@ -137,6 +139,7 @@ export function buildSubmissionsSheet(
   const rows = result.rows.map((r) => [
     r.referenceNumber,
     r.formName,
+    r.displayStatus,
     r.status,
     r.outcome || "—",
     r.outcomeCode || "—",
@@ -158,6 +161,7 @@ export function buildSubmissionsSheet(
       : "—",
     r.slaBucket ? SLA_BUCKET_LABELS[r.slaBucket] : "—",
     r.severity ?? "—",
+    r.approvalTrail || "—",
     ...result.dynamicColumns.map((c) => r.dynamicFields[c.key] ?? ""),
   ]);
 
@@ -168,6 +172,50 @@ export function buildSubmissionsSheet(
     headers,
     rows,
   };
+}
+
+/** Build detailed per-step Approvals & Comments sheet for XLSX workbooks. */
+export function buildApprovalsDetailSheet(
+  result: SubmissionExportResult,
+): TableExportSheet {
+  const headers = [
+    "Reference #",
+    "Form",
+    "Requester",
+    "Step",
+    "Step Status",
+    "Decision",
+    "Approver / Assignees",
+    "Comment",
+    "Decided At (Riyadh)",
+    "Duration (Bus. Days)",
+  ];
+
+  const rows = result.approvals.map((a) => [
+    a.referenceNumber,
+    a.formName,
+    a.requesterName,
+    a.stepName,
+    a.stepStatus,
+    a.decision,
+    a.actorOrAssignees || "—",
+    a.comment || "—",
+    formatRiyadhDateTime(a.decidedAt),
+    a.businessDays !== null ? Math.round(a.businessDays * 10) / 10 : "—",
+  ]);
+
+  return {
+    name: "Approvals & Comments",
+    headers,
+    rows,
+  };
+}
+
+/** Build multi-sheet XLSX set for Submissions: main sheet + Approvals & Comments detail sheet. */
+export function buildSubmissionsExportSheets(
+  result: SubmissionExportResult,
+): TableExportSheet[] {
+  return [buildSubmissionsSheet(result), buildApprovalsDetailSheet(result)];
 }
 
 /** Build table sheet for Pending Queue items (global, step-filtered, approver, or department). */
