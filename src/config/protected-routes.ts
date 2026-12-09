@@ -319,8 +319,9 @@ export const PROTECTED_ROUTES: Record<string, RouteProtection> = {
     description: "OCI Cloud Infrastructure resource sync",
   },
   "/data-import": {
-    requiredPermissions: [PERMISSIONS.ASSETS_CREATE],
-    description: "Import assets from Excel or CSV",
+    requiredPermissions: [PERMISSIONS.DATA_IMPORT_MANAGE],
+    description:
+      "Import people, assets, CMDB, licenses, and more from Excel or CSV",
   },
   "/analytics": {
     requiredPermissions: [PERMISSIONS.ASSETS_VIEW],

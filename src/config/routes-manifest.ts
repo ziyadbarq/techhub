@@ -316,9 +316,10 @@ export const ROUTES_MANIFEST: RouteDefinition[] = [
     path: "/data-import",
     label: "Data Import",
     icon: Database,
-    description: "Import assets from Excel or CSV",
-    requiredPermissions: ["ASSETS_CREATE"],
-    featureFlag: "ASSETS",
+    description:
+      "Import people, assets, CMDB, licenses, and more from Excel or CSV",
+    requiredPermissions: ["DATA_IMPORT_MANAGE"],
+    featureFlag: "DATA_IMPORT",
     visibleInNav: true,
     navGroup: "main",
     navOrder: 3,
