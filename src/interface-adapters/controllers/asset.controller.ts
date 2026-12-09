@@ -9,6 +9,7 @@ import { getContainer } from "@/di/container";
 import { DI_TOKENS } from "@/di/types";
 import type { ActionResponse } from "./types";
 import { handleControllerError } from "./error-handler";
+import { PaginationSchema } from "@/lib/pagination";
 import {
   CreateAssetSchema,
   UpdateAssetSchema,
@@ -1188,8 +1189,7 @@ export async function listAssetsPaginatedAction(
       ? AssetSearchSchema.parse(searchOptions)
       : undefined;
 
-    const page = pagination?.page ?? 1;
-    const pageSize = pagination?.pageSize ?? 20;
+    const { page, pageSize } = PaginationSchema.parse(pagination ?? {});
     const offset = (page - 1) * pageSize;
 
     const container = getContainer();

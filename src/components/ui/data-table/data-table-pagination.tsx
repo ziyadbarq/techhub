@@ -16,11 +16,20 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import {
+  COMPACT_PAGE_SIZE,
+  DEFAULT_PAGE_SIZE,
+  VALID_PAGE_SIZES,
+  type ValidPageSize,
+} from "@/lib/pagination";
 import { cn } from "@/lib/utils";
 
-export const VALID_PAGE_SIZES = [10, 50, 100, 500] as const;
-export const DEFAULT_PAGE_SIZE = 10;
-export type ValidPageSize = (typeof VALID_PAGE_SIZES)[number];
+export {
+  COMPACT_PAGE_SIZE,
+  DEFAULT_PAGE_SIZE,
+  VALID_PAGE_SIZES,
+  type ValidPageSize,
+};
 
 export interface DataTablePaginationProps<TData> {
   table: TanStackTable<TData>;
@@ -42,6 +51,13 @@ export function DataTablePagination<TData>({
   pageIndex,
   pageCount,
 }: DataTablePaginationProps<TData>) {
+  const currentPageSize = table.getState().pagination.pageSize;
+  const pageSizeOptions = VALID_PAGE_SIZES.includes(
+    currentPageSize as ValidPageSize,
+  )
+    ? VALID_PAGE_SIZES
+    : [...VALID_PAGE_SIZES, currentPageSize].sort((a, b) => a - b);
+
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 px-1">
       <div className="text-muted-foreground flex-1 text-sm tabular-nums">
@@ -64,7 +80,7 @@ export function DataTablePagination<TData>({
         >
           <p className="text-sm font-medium">Rows per page</p>
           <Select
-            value={`${table.getState().pagination.pageSize}`}
+            value={`${currentPageSize}`}
             onValueChange={(value) => {
               table.setPageSize(Number(value));
             }}
@@ -73,10 +89,10 @@ export function DataTablePagination<TData>({
               aria-label="Rows per page"
               className="h-8 w-[4.75rem] gap-1 px-2.5 py-0 shadow-none [&>svg]:size-3.5 [&>svg]:shrink-0"
             >
-              <SelectValue placeholder={table.getState().pagination.pageSize} />
+              <SelectValue placeholder={currentPageSize} />
             </SelectTrigger>
             <SelectContent side="top" align="end">
-              {VALID_PAGE_SIZES.map((pageSize) => (
+              {pageSizeOptions.map((pageSize) => (
                 <SelectItem key={pageSize} value={`${pageSize}`}>
                   {pageSize}
                 </SelectItem>

@@ -116,6 +116,44 @@ describe("DataTable", () => {
     await user.click(screen.getByRole("button", { name: /clear filters/i }));
     expect(onReset).toHaveBeenCalledTimes(1);
   });
+
+  it("displays the active pageSize in the Rows per page selector for 20 and custom sizes", () => {
+    const columns: ColumnDef<RowItem>[] = [
+      { accessorKey: "name", header: "Name" },
+    ];
+    const manyRows: RowItem[] = Array.from({ length: 30 }, (_, i) => ({
+      id: `${i + 1}`,
+      name: `Row ${i + 1}`,
+      code: `row:${i + 1}`,
+      category: "core",
+    }));
+
+    const { unmount } = render(
+      <DataTable
+        columns={columns}
+        data={manyRows}
+        pagination={{ pageSize: 20 }}
+      />,
+    );
+
+    expect(
+      screen.getByRole("combobox", { name: "Rows per page" }),
+    ).toHaveTextContent("20");
+
+    unmount();
+
+    render(
+      <DataTable
+        columns={columns}
+        data={manyRows}
+        pagination={{ pageSize: 25 }}
+      />,
+    );
+
+    expect(
+      screen.getByRole("combobox", { name: "Rows per page" }),
+    ).toHaveTextContent("25");
+  });
 });
 
 describe("buildFacetOptions", () => {

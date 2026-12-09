@@ -9,14 +9,14 @@
  * const tableState = useTableState({
  *   enableUrlSync: true,
  *   urlSyncOptions: {
- *     pagination: { key: 'page', pageSizeKey: 'pageSize', defaultPageSize: 25 },
+ *     pagination: { key: 'page', pageSizeKey: 'pageSize', defaultPageSize: 20 },
  *     sorting: { key: 'sort', orderKey: 'order' },
  *     columnVisibility: { key: 'hide' },
  *   },
  *   enableColumnPersistence: true,
  *   storageKey: 'my-table-columns',
  *   initialState: {
- *     pagination: { pageIndex: 0, pageSize: 25 },
+ *     pagination: { pageIndex: 0, pageSize: 20 },
  *     columnVisibility: { email: false, phone: false },
  *   },
  * });
@@ -48,6 +48,7 @@ import type {
 } from "@tanstack/react-table";
 import { useUrlSync } from "./use-url-sync";
 import { useColumnVisibility } from "./use-column-visibility";
+import { clampPageSize, DEFAULT_PAGE_SIZE } from "@/lib/pagination";
 
 export interface UrlSyncPaginationOptions {
   /** URL parameter key for page number */
@@ -113,8 +114,7 @@ export interface UseTableStateReturn {
   /** Set column filters state */
   setColumnFilters: (
     filters:
-      | ColumnFiltersState
-      | ((prev: ColumnFiltersState) => ColumnFiltersState),
+      ColumnFiltersState | ((prev: ColumnFiltersState) => ColumnFiltersState),
   ) => void;
   /** Set pagination state */
   setPagination: (
@@ -151,7 +151,10 @@ export function useTableState({
   const {
     sorting: initialSorting = [],
     columnFilters: initialColumnFilters = [],
-    pagination: initialPagination = { pageIndex: 0, pageSize: 10 },
+    pagination: initialPagination = {
+      pageIndex: 0,
+      pageSize: DEFAULT_PAGE_SIZE,
+    },
     columnVisibility: initialColumnVisibility = {},
     rowSelection: initialRowSelection = {},
   } = initialState;
@@ -210,11 +213,17 @@ export function useTableState({
         ]
       : undefined;
 
+  const urlPageIndex = Math.max(0, Math.trunc(urlValues.page) - 1);
+  const urlPageSize = clampPageSize(
+    urlValues.pageSize,
+    urlSyncOptions.pagination?.defaultPageSize ?? initialPagination.pageSize,
+  );
+
   const sorting = enableUrlSync
     ? (sortingFromUrl ?? sortingState)
     : sortingState;
   const pagination = enableUrlSync
-    ? { pageIndex: urlValues.page - 1, pageSize: urlValues.pageSize }
+    ? { pageIndex: urlPageIndex, pageSize: urlPageSize }
     : paginationState;
 
   const setSorting = useCallback(
@@ -240,9 +249,13 @@ export function useTableState({
     (value: PaginationState | ((prev: PaginationState) => PaginationState)) => {
       setPaginationState((prev) => {
         const base = enableUrlSync
-          ? { pageIndex: urlValues.page - 1, pageSize: urlValues.pageSize }
+          ? { pageIndex: urlPageIndex, pageSize: urlPageSize }
           : prev;
-        const next = typeof value === "function" ? value(base) : value;
+        const rawNext = typeof value === "function" ? value(base) : value;
+        const next: PaginationState = {
+          pageIndex: Math.max(0, Math.trunc(rawNext.pageIndex)),
+          pageSize: clampPageSize(rawNext.pageSize, base.pageSize),
+        };
 
         if (enableUrlSync) {
           setUrlValues({
@@ -254,7 +267,7 @@ export function useTableState({
         return next;
       });
     },
-    [enableUrlSync, setUrlValues, urlValues.page, urlValues.pageSize],
+    [enableUrlSync, setUrlValues, urlPageIndex, urlPageSize],
   );
 
   // Reset pagination to first page

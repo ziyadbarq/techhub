@@ -365,7 +365,8 @@ export function DataTable<TData, TValue>({
   const showPagination =
     !hidePaginationIfSinglePage ||
     pageCount > 1 ||
-    (totalRows !== undefined && totalRows > VALID_PAGE_SIZES[0]);
+    (totalRows !== undefined &&
+      totalRows > Math.min(pageSize, VALID_PAGE_SIZES[0]));
 
   return (
     <div className={cn("space-y-3", className)}>

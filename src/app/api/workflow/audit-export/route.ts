@@ -5,6 +5,7 @@ import { FEATURE_FLAGS } from "@/lib/features/feature-flag-keys";
 import { requireFeature } from "@/lib/features/server";
 import { PERMISSIONS } from "@/core/domain/value-objects/permission-key";
 import { requirePermission } from "@/lib/permissions/server";
+import { MAX_EXPORT_LIMIT, parseLimitParam } from "@/lib/pagination";
 
 export const dynamic = "force-dynamic";
 
@@ -21,8 +22,9 @@ export async function GET(request: NextRequest) {
 
   const url = new URL(request.url);
   const requestId = url.searchParams.get("requestId");
-  const limit = Math.min(
-    Number(url.searchParams.get("limit") ?? "10000"),
+  const limit = parseLimitParam(
+    url.searchParams.get("limit"),
+    MAX_EXPORT_LIMIT,
     50_000,
   );
 

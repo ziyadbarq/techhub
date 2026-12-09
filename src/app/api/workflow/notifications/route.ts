@@ -6,6 +6,7 @@ import { requireFeature } from "@/lib/features/server";
 import { PERMISSIONS } from "@/core/domain/value-objects/permission-key";
 import { requirePermission } from "@/lib/permissions/server";
 import { getCurrentUserId } from "@/lib/auth/session";
+import { parseLimitParam } from "@/lib/pagination";
 
 export const dynamic = "force-dynamic";
 
@@ -20,7 +21,7 @@ export async function GET(request: NextRequest) {
 
   const url = new URL(request.url);
   const onlyUnread = url.searchParams.get("unread") === "1";
-  const limit = Math.min(Number(url.searchParams.get("limit") ?? "50"), 200);
+  const limit = parseLimitParam(url.searchParams.get("limit"), 50, 200);
 
   // In-app rows only. A notification that also went by email has a second
   // row (channel EMAIL) as the record of the email; showing it here listed

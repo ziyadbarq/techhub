@@ -83,4 +83,14 @@ export interface IAuditLogRepository {
    * Delete old audit logs (for cleanup)
    */
   deleteOlderThan(date: Date): Promise<number>;
+
+  /**
+   * Return sorted distinct action names recorded in audit logs
+   */
+  findDistinctActions(): Promise<string[]>;
+
+  /**
+   * Return sorted distinct entity types recorded in audit logs
+   */
+  findDistinctEntityTypes(): Promise<string[]>;
 }

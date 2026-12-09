@@ -8,6 +8,7 @@ The table system provides a consistent, DRY, SOLID approach to building tables a
 
 - **Modular `DataTable` Core** (`src/components/ui/data-table.tsx` + `src/components/ui/data-table/`) — orchestrator, `TableToolbar`, `DataTableColumnHeader` (hover-only unsorted icon), `DataTablePagination` (`tabular-nums`), `DataTableEmpty` (with Clear Filters CTA), and shared cell primitives (`CopyableCodeCell`, `EntityTitleCell`, `DateCell`, `StatusBadgeCell`, `NumericCell`)
 - **Column & Action Builders** (`src/lib/table-utils.tsx`) — `buildSelectColumn`, `buildActionsColumn`, `buildTitleColumn`, `buildCodeColumn`, `buildStatusColumn`, `buildDateColumn`
+- **Shared Pagination Standards** (`src/lib/pagination.ts`) — `VALID_PAGE_SIZES` (`[10, 20, 50, 100]`), `DEFAULT_PAGE_SIZE` (`20` for main list views), `COMPACT_PAGE_SIZE` (`10` for embedded/detail tabs), `MAX_PAGE_SIZE` (`100`), `PaginationSchema`, `parseLimitParam`, and `clampPageSize`
 - **6 Custom Hooks** - State management, filtering, URL sync, presets, column visibility
 - **3 Filter Components** - `TableSearch`, `TableFilterSelect` (with `buildFacetOptions`), `TablePresetFilters`
 
@@ -97,7 +98,7 @@ export function AdvancedTable({ data }) {
   const tableState = useTableState({
     enableUrlSync: true,
     initialState: {
-      pagination: { pageIndex: 0, pageSize: 25 },
+      pagination: { pageIndex: 0, pageSize: 20 },
     },
   });
 
@@ -691,7 +692,7 @@ If your table already uses DataTable without special requirements, no changes ne
 
 **Before (Manual URL Sync)**:
 ```tsx
-const [pagination, setPagination] = useState({ pageIndex: 0, pageSize: 25 });
+const [pagination, setPagination] = useState({ pageIndex: 0, pageSize: 20 });
 
 useEffect(() => {
   const params = new URLSearchParams();
@@ -704,7 +705,7 @@ useEffect(() => {
 ```tsx
 const tableState = useTableState({
   enableUrlSync: true,
-  initialState: { pagination: { pageIndex: 0, pageSize: 25 } },
+  initialState: { pagination: { pageIndex: 0, pageSize: 20 } },
 });
 
 <DataTable

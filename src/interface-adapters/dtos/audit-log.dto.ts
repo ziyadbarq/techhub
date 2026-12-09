@@ -6,19 +6,36 @@
  */
 
 import { z } from "zod";
+import { DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE } from "@/lib/pagination";
 
 /**
- * Schema for filtering audit logs
+ * Base filter fields shared by paginated listing and CSV export
  */
-export const AuditLogFilterSchema = z.object({
+export const AuditLogExportFilterSchema = z.object({
   userId: z.string().optional(),
   action: z.string().optional(),
   entityType: z.string().optional(),
   entityId: z.string().optional(),
   startDate: z.coerce.date().optional(),
   endDate: z.coerce.date().optional(),
+});
+
+export type AuditLogExportFilterDTO = z.infer<
+  typeof AuditLogExportFilterSchema
+>;
+
+/**
+ * Schema for filtering and paginating audit logs
+ */
+export const AuditLogFilterSchema = AuditLogExportFilterSchema.extend({
   page: z.number().int().positive().optional().default(1),
-  pageSize: z.number().int().positive().optional().default(10),
+  pageSize: z
+    .number()
+    .int()
+    .positive()
+    .max(MAX_PAGE_SIZE)
+    .optional()
+    .default(DEFAULT_PAGE_SIZE),
 });
 
 export type AuditLogFilterDTO = z.infer<typeof AuditLogFilterSchema>;

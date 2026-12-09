@@ -152,7 +152,6 @@ export function CIClassesTable({
         searchable
         searchPlaceholder="Search CI classes..."
         emptyMessage="No CI classes found."
-        pagination={{ pageSize: 10 }}
         controlledState={{ columnVisibility: visibility }}
         onColumnVisibilityChange={onVisibilityChange}
       />

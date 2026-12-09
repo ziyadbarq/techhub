@@ -8,6 +8,7 @@
 "use client";
 
 import * as React from "react";
+import type { PaginationState } from "@tanstack/react-table";
 import { toast } from "sonner";
 import { format } from "date-fns";
 import { PermissionGuard } from "@/components/auth/PermissionGuard";
@@ -58,7 +59,11 @@ export function AuditLogsPageClient({ initialData }: AuditLogsPageClientProps) {
   }, []);
 
   const fetchData = React.useCallback(
-    async (page: number, currentFilters: AuditLogFilters) => {
+    async (
+      page: number,
+      currentFilters: AuditLogFilters,
+      pageSizeOverride?: number,
+    ) => {
       setLoading(true);
       try {
         const result = await listAuditLogsAction({
@@ -70,7 +75,7 @@ export function AuditLogsPageClient({ initialData }: AuditLogsPageClientProps) {
             ? new Date(currentFilters.endDate)
             : undefined,
           page,
-          pageSize: data.pageSize,
+          pageSize: pageSizeOverride ?? data.pageSize,
         });
 
         if (result.success) {
@@ -87,9 +92,15 @@ export function AuditLogsPageClient({ initialData }: AuditLogsPageClientProps) {
     [data.pageSize],
   );
 
-  const handlePageChange = (page: number) => {
-    fetchData(page, filters);
-  };
+  const handlePaginationChange = React.useCallback(
+    (paginationState: PaginationState) => {
+      const nextSize = paginationState.pageSize;
+      const sizeChanged = nextSize !== data.pageSize;
+      const nextPage = sizeChanged ? 1 : paginationState.pageIndex + 1;
+      fetchData(nextPage, filters, nextSize);
+    },
+    [data.pageSize, fetchData, filters],
+  );
 
   const handleFiltersChange = (newFilters: AuditLogFilters) => {
     setFilters(newFilters);
@@ -103,8 +114,6 @@ export function AuditLogsPageClient({ initialData }: AuditLogsPageClientProps) {
         ...filters,
         startDate: filters.startDate ? new Date(filters.startDate) : undefined,
         endDate: filters.endDate ? new Date(filters.endDate) : undefined,
-        page: 1,
-        pageSize: 10000, // Large pageSize to export all records
       });
 
       if (result.success && result.data) {
@@ -168,7 +177,7 @@ export function AuditLogsPageClient({ initialData }: AuditLogsPageClientProps) {
           totalPages={data.totalPages}
           currentPage={data.page}
           pageSize={data.pageSize}
-          onPageChange={handlePageChange}
+          onPaginationChange={handlePaginationChange}
           onExport={handleExport}
           isExporting={isExporting}
         />

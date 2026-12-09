@@ -10,7 +10,7 @@
 "use no memo";
 
 import * as React from "react";
-import { type ColumnDef } from "@tanstack/react-table";
+import { type ColumnDef, type PaginationState } from "@tanstack/react-table";
 import { ChevronDown, ChevronRight, Download } from "lucide-react";
 
 import {
@@ -32,7 +32,7 @@ interface AuditLogTableProps {
   totalPages: number;
   currentPage: number;
   pageSize: number;
-  onPageChange: (page: number) => void;
+  onPaginationChange: (pagination: PaginationState) => void;
   onExport: () => void;
   isExporting?: boolean;
 }
@@ -65,7 +65,7 @@ export function AuditLogTable({
   totalPages,
   currentPage,
   pageSize,
-  onPageChange,
+  onPaginationChange,
   onExport,
   isExporting = false,
 }: AuditLogTableProps) {
@@ -196,7 +196,7 @@ export function AuditLogTable({
         pageSize,
         pageIndex: currentPage - 1,
         pageCount: totalPages,
-        onPageChange: (pageIndex) => onPageChange(pageIndex + 1),
+        onPaginationChange,
         manualPagination: true,
       }}
       toolbarActions={

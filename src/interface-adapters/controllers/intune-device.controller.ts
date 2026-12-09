@@ -11,6 +11,7 @@ import { getContainer, ensureModuleLoaded } from "@/di/container";
 import { DI_TOKENS } from "@/di/types";
 import { PERMISSIONS } from "@/core/domain/value-objects/permission-key";
 import { requirePermission } from "@/lib/permissions/server";
+import { PaginationSchema } from "@/lib/pagination";
 import { handleControllerError } from "./error-handler";
 import type { ActionResponse } from "./types";
 import type {
@@ -177,9 +178,8 @@ export async function listIntuneDevicesAction(
     // Map DTO filters to repository filters
     const repositoryFilters = mapFiltersToRepository(validatedFilters);
 
-    // Default pagination
-    const page = pagination?.page ?? 1;
-    const pageSize = pagination?.pageSize ?? 10;
+    // Validate and bound pagination
+    const { page, pageSize } = PaginationSchema.parse(pagination ?? {});
     const skip = (page - 1) * pageSize;
 
     const container = getContainer();

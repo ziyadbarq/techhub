@@ -187,7 +187,6 @@ export function PermissionTable({
         emptyMessage="No permissions found."
         hasActiveFilters={filters.hasActiveFilters}
         onResetFilters={filters.clearFilters}
-        pagination={{ pageSize: 10 }}
         onRowClick={setSelected}
         toolbarSlot={
           <TableToolbar

@@ -10,6 +10,7 @@ import { requireFeature } from "@/lib/features/server";
 import { PERMISSIONS } from "@/core/domain/value-objects/permission-key";
 import { requirePermission } from "@/lib/permissions/server";
 import { getCurrentUserId } from "@/lib/auth/session";
+import { parseLimitParam } from "@/lib/pagination";
 import type { IWorkflowEngine } from "@/core/repositories/workflow";
 import { WorkflowEngineError, type ActorContext } from "@/core/domain/workflow";
 
@@ -32,7 +33,7 @@ export async function GET(request: NextRequest) {
   const url = new URL(request.url);
   const scope = url.searchParams.get("scope") ?? "all"; // all | mine
   const status = url.searchParams.get("status"); // optional
-  const limit = Math.min(Number(url.searchParams.get("limit") ?? "50"), 200);
+  const limit = parseLimitParam(url.searchParams.get("limit"), 50, 200);
 
   const requests = await prisma.request.findMany({
     where: {

@@ -285,7 +285,7 @@ export function VendorServicesTab({
               searchPlaceholder="Search services..."
               emptyMessage="No services found."
               pagination={{
-                pageSize: 5,
+                pageSize: 10,
               }}
             />
           </CardContent>
@@ -313,7 +313,7 @@ export function VendorServicesTab({
               searchPlaceholder="Search disposals..."
               emptyMessage="No disposals found."
               pagination={{
-                pageSize: 5,
+                pageSize: 10,
               }}
             />
           </CardContent>

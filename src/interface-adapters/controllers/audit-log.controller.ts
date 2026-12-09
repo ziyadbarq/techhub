@@ -18,7 +18,9 @@ import { DI_TOKENS } from "@/di/types";
 import type { ActionResponse } from "./types";
 import { handleControllerError } from "./error-handler";
 import {
+  AuditLogExportFilterSchema,
   AuditLogFilterSchema,
+  type AuditLogExportFilterDTO,
   type AuditLogFilterDTO,
 } from "../dtos/audit-log.dto";
 import {
@@ -26,10 +28,12 @@ import {
   type AuditLogDTO,
   type PaginatedAuditLogsDTO,
 } from "../presenters/audit-log.presenter";
+import type { IAuditLogRepository } from "@/core/repositories/audit-log-repository.interface";
 import type {
   ListAuditLogsUseCase,
   CountAuditLogsUseCase,
 } from "@/core/use-cases/audit-log";
+import { DEFAULT_PAGE_SIZE, MAX_EXPORT_LIMIT } from "@/lib/pagination";
 import { requirePermission } from "@/lib/permissions/server";
 import { PERMISSIONS } from "@/core/domain/value-objects/permission-key";
 
@@ -50,7 +54,7 @@ export async function listAuditLogsAction(
 
     // Calculate pagination
     const page = validated.page ?? 1;
-    const pageSize = validated.pageSize ?? 10;
+    const pageSize = validated.pageSize ?? DEFAULT_PAGE_SIZE;
     const offset = (page - 1) * pageSize;
 
     // Prepare repository filter params
@@ -116,15 +120,11 @@ export async function getAuditLogActionsAction(): Promise<
     await requirePermission(PERMISSIONS.AUDIT_LOGS_VIEW);
 
     const container = getContainer();
-    const listAuditLogs = container.get<ListAuditLogsUseCase>(
-      DI_TOKENS.ListAuditLogsUseCase,
+    const auditLogRepository = container.get<IAuditLogRepository>(
+      DI_TOKENS.IAuditLogRepository,
     );
 
-    // Fetch all logs (limited) to extract unique actions
-    const entries = await listAuditLogs.execute({ limit: 1000 });
-    const uniqueActions = Array.from(
-      new Set(entries.map((entry) => entry.action)),
-    ).sort();
+    const uniqueActions = await auditLogRepository.findDistinctActions();
 
     return {
       success: true,
@@ -150,15 +150,12 @@ export async function getAuditLogEntityTypesAction(): Promise<
     await requirePermission(PERMISSIONS.AUDIT_LOGS_VIEW);
 
     const container = getContainer();
-    const listAuditLogs = container.get<ListAuditLogsUseCase>(
-      DI_TOKENS.ListAuditLogsUseCase,
+    const auditLogRepository = container.get<IAuditLogRepository>(
+      DI_TOKENS.IAuditLogRepository,
     );
 
-    // Fetch all logs (limited) to extract unique entity types
-    const entries = await listAuditLogs.execute({ limit: 1000 });
-    const uniqueEntityTypes = Array.from(
-      new Set(entries.map((entry) => entry.entityType)),
-    ).sort();
+    const uniqueEntityTypes =
+      await auditLogRepository.findDistinctEntityTypes();
 
     return {
       success: true,
@@ -177,7 +174,7 @@ export async function getAuditLogEntityTypesAction(): Promise<
  * Export audit logs to CSV
  */
 export async function exportAuditLogsAction(
-  filter?: AuditLogFilterDTO,
+  filter?: AuditLogExportFilterDTO,
 ): Promise<ActionResponse<AuditLogDTO[]>> {
   try {
     // Check permission
@@ -185,10 +182,10 @@ export async function exportAuditLogsAction(
 
     // Validate filter if provided
     const validated = filter
-      ? AuditLogFilterSchema.parse(filter)
-      : AuditLogFilterSchema.parse({});
+      ? AuditLogExportFilterSchema.parse(filter)
+      : AuditLogExportFilterSchema.parse({});
 
-    // Prepare repository filter params (no pagination for export)
+    // Prepare repository filter params with hard export cap
     const filterParams = {
       userId: validated.userId,
       action: validated.action,
@@ -198,6 +195,7 @@ export async function exportAuditLogsAction(
         ? new Date(validated.startDate)
         : undefined,
       endDate: validated.endDate ? new Date(validated.endDate) : undefined,
+      limit: MAX_EXPORT_LIMIT,
     };
 
     // Get use case from DI container

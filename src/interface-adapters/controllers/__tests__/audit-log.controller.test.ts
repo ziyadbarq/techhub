@@ -30,13 +30,18 @@ const mockLogger = {
   endTimer: vi.fn(),
 };
 
-// Mock use cases
+// Mock use cases & repository
 const mockListAuditLogsUseCase = {
   execute: vi.fn(),
 };
 
 const mockCountAuditLogsUseCase = {
   execute: vi.fn(),
+};
+
+const mockAuditLogRepository = {
+  findDistinctActions: vi.fn(),
+  findDistinctEntityTypes: vi.fn(),
 };
 
 // Mock requirePermission
@@ -55,6 +60,9 @@ vi.mock("@/di/container", () => ({
       }
       if (tokenKey === Symbol.for("CountAuditLogsUseCase").toString()) {
         return mockCountAuditLogsUseCase;
+      }
+      if (tokenKey === Symbol.for("IAuditLogRepository").toString()) {
+        return mockAuditLogRepository;
       }
       if (tokenKey === Symbol.for("ILoggerService").toString()) {
         return mockLogger;
@@ -245,7 +253,7 @@ describe("Audit Log Controller", () => {
       expect(result.success).toBe(true);
       if (result.success) {
         expect(result.data.page).toBe(1);
-        expect(result.data.pageSize).toBe(10);
+        expect(result.data.pageSize).toBe(20);
       }
     });
 
@@ -280,47 +288,34 @@ describe("Audit Log Controller", () => {
   });
 
   describe("getAuditLogActionsAction", () => {
-    it("should return unique action types", async () => {
+    it("should return unique action types via distinct repository query", async () => {
       // Arrange
-      const mockLogs = [
-        createMockAuditLog({ action: "user:login" }),
-        createMockAuditLog({ action: "user:logout" }),
-        createMockAuditLog({ action: "user:login" }), // Duplicate
-        createMockAuditLog({ action: "role:create" }),
-      ];
-      mockListAuditLogsUseCase.execute.mockResolvedValue(mockLogs);
+      mockAuditLogRepository.findDistinctActions.mockResolvedValue([
+        "role:create",
+        "user:login",
+        "user:logout",
+      ]);
 
       // Act
       const result = await getAuditLogActionsAction();
 
       // Assert
       expect(result.success).toBe(true);
+      expect(mockAuditLogRepository.findDistinctActions).toHaveBeenCalledTimes(
+        1,
+      );
       if (result.success) {
-        expect(result.data).toHaveLength(3);
-        expect(result.data).toContain("user:login");
-        expect(result.data).toContain("user:logout");
-        expect(result.data).toContain("role:create");
-        // Should be sorted
-        expect(result.data).toEqual(result.data.slice().sort());
+        expect(result.data).toEqual([
+          "role:create",
+          "user:login",
+          "user:logout",
+        ]);
       }
-    });
-
-    it("should fetch logs with limit for extraction", async () => {
-      // Arrange
-      mockListAuditLogsUseCase.execute.mockResolvedValue([]);
-
-      // Act
-      await getAuditLogActionsAction();
-
-      // Assert
-      expect(mockListAuditLogsUseCase.execute).toHaveBeenCalledWith({
-        limit: 1000,
-      });
     });
 
     it("should return empty array when no logs exist", async () => {
       // Arrange
-      mockListAuditLogsUseCase.execute.mockResolvedValue([]);
+      mockAuditLogRepository.findDistinctActions.mockResolvedValue([]);
 
       // Act
       const result = await getAuditLogActionsAction();
@@ -334,7 +329,7 @@ describe("Audit Log Controller", () => {
 
     it("should return error response on exception", async () => {
       // Arrange
-      mockListAuditLogsUseCase.execute.mockRejectedValue(
+      mockAuditLogRepository.findDistinctActions.mockRejectedValue(
         new Error("Database error"),
       );
 
@@ -350,47 +345,30 @@ describe("Audit Log Controller", () => {
   });
 
   describe("getAuditLogEntityTypesAction", () => {
-    it("should return unique entity types", async () => {
+    it("should return unique entity types via distinct repository query", async () => {
       // Arrange
-      const mockLogs = [
-        createMockAuditLog({ entityType: "User" }),
-        createMockAuditLog({ entityType: "Role" }),
-        createMockAuditLog({ entityType: "User" }), // Duplicate
-        createMockAuditLog({ entityType: "Permission" }),
-      ];
-      mockListAuditLogsUseCase.execute.mockResolvedValue(mockLogs);
+      mockAuditLogRepository.findDistinctEntityTypes.mockResolvedValue([
+        "Permission",
+        "Role",
+        "User",
+      ]);
 
       // Act
       const result = await getAuditLogEntityTypesAction();
 
       // Assert
       expect(result.success).toBe(true);
+      expect(
+        mockAuditLogRepository.findDistinctEntityTypes,
+      ).toHaveBeenCalledTimes(1);
       if (result.success) {
-        expect(result.data).toHaveLength(3);
-        expect(result.data).toContain("User");
-        expect(result.data).toContain("Role");
-        expect(result.data).toContain("Permission");
-        // Should be sorted
-        expect(result.data).toEqual(result.data.slice().sort());
+        expect(result.data).toEqual(["Permission", "Role", "User"]);
       }
-    });
-
-    it("should fetch logs with limit for extraction", async () => {
-      // Arrange
-      mockListAuditLogsUseCase.execute.mockResolvedValue([]);
-
-      // Act
-      await getAuditLogEntityTypesAction();
-
-      // Assert
-      expect(mockListAuditLogsUseCase.execute).toHaveBeenCalledWith({
-        limit: 1000,
-      });
     });
 
     it("should return empty array when no logs exist", async () => {
       // Arrange
-      mockListAuditLogsUseCase.execute.mockResolvedValue([]);
+      mockAuditLogRepository.findDistinctEntityTypes.mockResolvedValue([]);
 
       // Act
       const result = await getAuditLogEntityTypesAction();
@@ -404,7 +382,7 @@ describe("Audit Log Controller", () => {
 
     it("should return error response on exception", async () => {
       // Arrange
-      mockListAuditLogsUseCase.execute.mockRejectedValue(
+      mockAuditLogRepository.findDistinctEntityTypes.mockRejectedValue(
         new Error("Database error"),
       );
 
@@ -420,7 +398,7 @@ describe("Audit Log Controller", () => {
   });
 
   describe("exportAuditLogsAction", () => {
-    it("should export audit logs without pagination", async () => {
+    it("should export audit logs with hard export cap and no offset", async () => {
       // Arrange
       const mockLogs = [
         createMockAuditLog(),
@@ -436,10 +414,13 @@ describe("Audit Log Controller", () => {
       if (result.success) {
         expect(result.data).toHaveLength(2);
       }
-      // Should not have limit/offset for export
+      expect(mockListAuditLogsUseCase.execute).toHaveBeenCalledWith(
+        expect.objectContaining({
+          limit: 10000,
+        }),
+      );
       expect(mockListAuditLogsUseCase.execute).toHaveBeenCalledWith(
         expect.not.objectContaining({
-          limit: expect.anything(),
           offset: expect.anything(),
         }),
       );
@@ -455,8 +436,6 @@ describe("Audit Log Controller", () => {
         userId: "user-123",
         action: "user:login",
         entityType: "User",
-        page: 1,
-        pageSize: 10,
       });
 
       // Assert
@@ -466,6 +445,7 @@ describe("Audit Log Controller", () => {
           userId: "user-123",
           action: "user:login",
           entityType: "User",
+          limit: 10000,
         }),
       );
     });
@@ -482,8 +462,6 @@ describe("Audit Log Controller", () => {
       const result = await exportAuditLogsAction({
         startDate,
         endDate,
-        page: 1,
-        pageSize: 10,
       });
 
       // Assert

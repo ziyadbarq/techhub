@@ -5,6 +5,7 @@ import { DI_TOKENS } from "@/di/types";
 import { FEATURE_FLAGS } from "@/lib/features/feature-flag-keys";
 import { requireFeature } from "@/lib/features/server";
 import { getSession } from "@/lib/auth/session";
+import { parseLimitParam } from "@/lib/pagination";
 import type { ILookupProviderRegistry } from "@/core/domain/workflow/lookup-provider.interface";
 
 export const dynamic = "force-dynamic";
@@ -44,11 +45,7 @@ export async function GET(
     );
     const provider = registry.get(providerKey);
     const maxResults = provider.maxResults ?? DEFAULT_MAX_RESULTS;
-    const asked = parseInt(searchParams.get("limit") ?? "20", 10);
-    const limit = Math.min(
-      Number.isFinite(asked) && asked > 0 ? asked : 20,
-      maxResults,
-    );
+    const limit = parseLimitParam(searchParams.get("limit"), 20, maxResults);
     if (id) {
       const result = await provider.findById(id, session.user.id);
       return NextResponse.json({ results: result ? [result] : [] });

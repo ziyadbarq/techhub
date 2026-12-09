@@ -28,6 +28,7 @@ import type {
 } from "@/interface-adapters/dtos/generated/intune-device.dto";
 import { usePermissions } from "@/hooks/use-permissions";
 import { PERMISSIONS } from "@/core/domain/value-objects/permission-key";
+import { DEFAULT_PAGE_SIZE } from "@/lib/pagination";
 
 interface PaginatedDevicesData {
   devices: IntuneDeviceDTO[];
@@ -48,7 +49,9 @@ export function IntuneDevicesPageClient({
 }: IntuneDevicesPageClientProps) {
   const [data, setData] = useState<PaginatedDevicesData>(initialData);
   const [page, setPage] = useState<number>(initialData.page ?? 1);
-  const [pageSize, setPageSize] = useState<number>(initialData.pageSize ?? 10);
+  const [pageSize, setPageSize] = useState<number>(
+    initialData.pageSize ?? DEFAULT_PAGE_SIZE,
+  );
   const [stats, setStats] = useState<IntuneComplianceStatsDTO | null>(
     initialStats ?? null,
   );

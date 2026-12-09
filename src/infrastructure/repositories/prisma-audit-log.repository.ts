@@ -235,6 +235,42 @@ export class PrismaAuditLogRepository implements IAuditLogRepository {
   }
 
   /**
+   * Return sorted distinct action names recorded in audit logs
+   */
+  async findDistinctActions(): Promise<string[]> {
+    return logRepositoryOperation(
+      this.logger,
+      "findDistinctActions",
+      async () => {
+        const rows = await this.prisma.auditLog.findMany({
+          distinct: ["action"],
+          select: { action: true },
+          orderBy: { action: "asc" },
+        });
+        return rows.map((row) => row.action);
+      },
+    );
+  }
+
+  /**
+   * Return sorted distinct entity types recorded in audit logs
+   */
+  async findDistinctEntityTypes(): Promise<string[]> {
+    return logRepositoryOperation(
+      this.logger,
+      "findDistinctEntityTypes",
+      async () => {
+        const rows = await this.prisma.auditLog.findMany({
+          distinct: ["entityType"],
+          select: { entityType: true },
+          orderBy: { entityType: "asc" },
+        });
+        return rows.map((row) => row.entityType);
+      },
+    );
+  }
+
+  /**
    * Build Prisma where clause from filter parameters
    *
    * @param params - Filter parameters

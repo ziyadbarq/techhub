@@ -239,7 +239,7 @@ export function VendorProductsTab({
               searchPlaceholder="Search models..."
               emptyMessage="No asset models found."
               pagination={{
-                pageSize: 5,
+                pageSize: 10,
               }}
             />
           </CardContent>
@@ -267,7 +267,7 @@ export function VendorProductsTab({
               searchPlaceholder="Search license products..."
               emptyMessage="No license products found."
               pagination={{
-                pageSize: 5,
+                pageSize: 10,
               }}
             />
           </CardContent>
