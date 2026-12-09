@@ -39,6 +39,8 @@ import type {
   DeletePermissionUseCase,
 } from "@/core/use-cases/rbac";
 import type { IPermissionRepository } from "@/core/repositories/permission-repository.interface";
+import type { IRoleRepository } from "@/core/repositories/role-repository.interface";
+import { presentRole, type RoleDTO } from "../presenters/role.presenter";
 import { requirePermission } from "@/lib/permissions/server";
 import { PERMISSIONS } from "@/core/domain/value-objects/permission-key";
 
@@ -164,6 +166,42 @@ export async function getPermissionAction(
       error,
       { function: "getPermissionAction", name },
       "Failed to get permission",
+    );
+  }
+}
+
+/**
+ * List the roles that grant a permission (for the permission detail view)
+ */
+export async function getPermissionRolesAction(
+  name: string,
+): Promise<ActionResponse<RoleDTO[]>> {
+  try {
+    // Roles are sensitive: viewing which roles hold a permission needs role access
+    await requirePermission(PERMISSIONS.ROLES_VIEW);
+
+    const container = getContainer();
+    const roleRepository = container.get<IRoleRepository>(
+      DI_TOKENS.IRoleRepository,
+    );
+
+    const rolesWithPermissions = await roleRepository.findAllWithPermissions({
+      includeInactive: true,
+    });
+
+    return {
+      success: true,
+      data: rolesWithPermissions
+        .filter(([, permissionKeys]) =>
+          permissionKeys.some((key) => key === name),
+        )
+        .map(([role]) => presentRole(role)),
+    };
+  } catch (error) {
+    return handleControllerError(
+      error,
+      { function: "getPermissionRolesAction", name },
+      "Failed to load roles for permission",
     );
   }
 }

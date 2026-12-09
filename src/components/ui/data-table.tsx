@@ -127,6 +127,8 @@ export interface DataTableProps<TData, TValue> {
   toolbarActions?: React.ReactNode;
   // Expandable rows
   renderExpandedRow?: (row: { original: TData }) => React.ReactNode | null;
+  // Makes rows clickable (e.g. to open a detail sheet)
+  onRowClick?: (row: TData) => void;
   // Custom className
   className?: string;
   // NEW: Controlled state support
@@ -163,6 +165,7 @@ export function DataTable<TData, TValue>({
   emptyMessage = "No results.",
   toolbarActions,
   renderExpandedRow,
+  onRowClick,
   className,
   controlledState,
   onSortingChange: onSortingChangeProp,
@@ -481,7 +484,13 @@ export function DataTable<TData, TValue>({
               ) : table.getRowModel().rows?.length ? (
                 table.getRowModel().rows.map((row) => (
                   <React.Fragment key={row.id}>
-                    <TableRow data-state={row.getIsSelected() && "selected"}>
+                    <TableRow
+                      data-state={row.getIsSelected() && "selected"}
+                      className={onRowClick ? "cursor-pointer" : undefined}
+                      onClick={
+                        onRowClick ? () => onRowClick(row.original) : undefined
+                      }
+                    >
                       {row.getVisibleCells().map((cell) => (
                         <TableCell key={cell.id}>
                           {flexRender(
@@ -637,7 +646,7 @@ export function DataTableColumnHeader<TData, TValue>({
   }
 
   return (
-    <div className={cn("flex items-center space-x-2", className)}>
+    <div className={cn("group flex items-center space-x-2", className)}>
       <Button
         variant="ghost"
         size="sm"
@@ -650,7 +659,7 @@ export function DataTableColumnHeader<TData, TValue>({
         ) : column.getIsSorted() === "asc" ? (
           <ArrowUp className="ml-2 h-4 w-4" />
         ) : (
-          <ArrowUpDown className="ml-2 h-4 w-4" />
+          <ArrowUpDown className="ml-2 h-4 w-4 opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100" />
         )}
       </Button>
     </div>
