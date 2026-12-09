@@ -161,6 +161,10 @@ export class MockJobQueueService implements IJobQueueService {
     return Array.from(this.activeQueues);
   }
 
+  async getWorkerCount(_queueName: string): Promise<number> {
+    return 1;
+  }
+
   async hasActiveWorkers(_queueName: string): Promise<boolean> {
     // Simulate at least one worker running in tests
     return true;

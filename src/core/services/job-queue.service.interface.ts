@@ -281,6 +281,11 @@ export interface IJobQueueService {
   }>;
 
   /**
+   * Returns the number of active workers attached to the queue.
+   */
+  getWorkerCount(queueName: string): Promise<number>;
+
+  /**
    * Checks if there is at least one active worker processing the queue.
    */
   hasActiveWorkers(queueName: string): Promise<boolean>;

@@ -46,7 +46,7 @@ function QueueMixBar({ queue }: { queue: QueueStatusDto }) {
   const total = segments.reduce((sum, segment) => sum + segment.value, 0);
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-2.5">
       <div className="bg-muted/70 flex h-2 overflow-hidden rounded-full">
         {total === 0 ? (
           <div className="bg-border/80 h-full w-full" />
@@ -62,27 +62,18 @@ function QueueMixBar({ queue }: { queue: QueueStatusDto }) {
             ))
         )}
       </div>
-      <div className="grid grid-cols-2 gap-2 text-xs sm:grid-cols-5">
+      <div className="flex flex-wrap gap-x-4 gap-y-1.5 text-xs">
         {segments.map((segment) => (
           <div
             key={segment.key}
-            className="bg-background/70 flex min-w-0 items-center justify-between gap-2 overflow-hidden rounded-lg border px-2.5 py-2"
+            className="flex items-center gap-1.5 whitespace-nowrap"
           >
-            <div className="flex min-w-0 items-center gap-1.5">
-              <span
-                className={cn(
-                  "h-2 w-2 shrink-0 rounded-full",
-                  segment.className,
-                )}
-                aria-hidden="true"
-              />
-              <span className="text-muted-foreground truncate">
-                {segment.label}
-              </span>
-            </div>
-            <span className="shrink-0 font-medium tabular-nums">
-              {segment.value}
-            </span>
+            <span
+              className={cn("h-2 w-2 shrink-0 rounded-full", segment.className)}
+              aria-hidden="true"
+            />
+            <span className="text-muted-foreground">{segment.label}</span>
+            <span className="font-medium tabular-nums">{segment.value}</span>
           </div>
         ))}
       </div>
@@ -118,30 +109,20 @@ export function QueueCard({
     retainedJobs === 0
       ? 0
       : Math.round((queue.metrics.failed / retainedJobs) * 100);
-  const backlogLabel =
-    backlog === 0 ? "Clear lane" : backlog < 5 ? "Watch lane" : "Busy lane";
-  const failureLabel =
-    queue.metrics.failed === 0
-      ? "Clean history"
-      : queue.metrics.failed < 3
-        ? "Watch failures"
-        : "Failure hotspot";
 
   return (
     <Card
-      className={cn(
-        "overflow-hidden border shadow-sm",
-        state.cardClassName,
-        "bg-gradient-to-br",
-        meta.accent,
-      )}
+      className={cn("overflow-hidden border shadow-sm", state.cardClassName)}
     >
-      <CardHeader className="space-y-5 pb-5">
+      <CardHeader className="space-y-4 pb-4">
         <div className="flex items-start justify-between gap-4">
-          <div className="space-y-3">
+          <div className="min-w-0 space-y-2">
             <div className="flex flex-wrap items-center gap-2">
               <span
-                className={cn("h-2.5 w-2.5 rounded-full", state.ringClassName)}
+                className={cn(
+                  "h-2.5 w-2.5 shrink-0 rounded-full",
+                  state.ringClassName,
+                )}
                 aria-hidden="true"
               />
               <Badge
@@ -150,21 +131,24 @@ export function QueueCard({
               >
                 {state.label}
               </Badge>
-              <Badge variant="outline" className="bg-background/70">
-                {queue.hasWorkers ? "Worker attached" : "Worker missing"}
+              <Badge variant="outline" className="tabular-nums">
+                {queue.workerCount} worker{queue.workerCount === 1 ? "" : "s"}
               </Badge>
-              <Badge variant="outline" className="bg-background/70">
-                {inFlight === 0 ? "Idle lane" : `${inFlight} live jobs`}
-              </Badge>
+              {inFlight > 0 ? (
+                <Badge variant="secondary" className="tabular-nums">
+                  {inFlight} live
+                </Badge>
+              ) : null}
             </div>
             <div>
-              <CardTitle className="text-xl">{meta.label}</CardTitle>
-              <p className="text-muted-foreground mt-1 text-sm leading-relaxed">
+              <CardTitle className="text-lg">{meta.label}</CardTitle>
+              <p className="text-muted-foreground mt-0.5 text-sm">
                 {meta.description}
               </p>
             </div>
           </div>
-          <div className="flex flex-col gap-2">
+
+          <div className="flex shrink-0 flex-col gap-1.5">
             <Button
               variant={queue.isPaused ? "default" : "outline"}
               size="sm"
@@ -179,7 +163,7 @@ export function QueueCard({
               ) : (
                 <Pause className="h-4 w-4" />
               )}
-              {queue.isPaused ? "Resume queue" : "Pause queue"}
+              {queue.isPaused ? "Resume" : "Pause"}
             </Button>
             {inFlight > 0 ? (
               <Button
@@ -195,79 +179,87 @@ export function QueueCard({
           </div>
         </div>
 
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div className="bg-background/75 rounded-xl border p-3">
-            <p className="text-muted-foreground text-xs uppercase">
-              Retained jobs
+        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+          <div className="bg-muted/20 rounded-xl border px-3 py-2.5">
+            <p className="text-muted-foreground text-[11px] font-medium uppercase">
+              Retained
             </p>
-            <p className="mt-1 text-2xl font-semibold">{retainedJobs}</p>
-          </div>
-          <div className="bg-background/75 rounded-xl border p-3">
-            <p className="text-muted-foreground text-xs uppercase">Backlog</p>
-            <p className="mt-1 text-2xl font-semibold">{backlog}</p>
-          </div>
-          <div className="bg-background/75 rounded-xl border p-3">
-            <p className="text-muted-foreground text-xs uppercase">
-              Active now
+            <p className="mt-1 text-xl font-semibold tabular-nums">
+              {retainedJobs}
             </p>
-            <p className="mt-1 text-2xl font-semibold">
+          </div>
+          <div className="bg-muted/20 rounded-xl border px-3 py-2.5">
+            <p className="text-muted-foreground text-[11px] font-medium uppercase">
+              Backlog
+            </p>
+            <p className="mt-1 text-xl font-semibold tabular-nums">{backlog}</p>
+          </div>
+          <div className="bg-muted/20 rounded-xl border px-3 py-2.5">
+            <p className="text-muted-foreground text-[11px] font-medium uppercase">
+              Active
+            </p>
+            <p className="mt-1 text-xl font-semibold tabular-nums">
               {queue.metrics.active}
             </p>
           </div>
-          <div className="bg-background/75 rounded-xl border p-3">
-            <p className="text-muted-foreground text-xs uppercase">
-              Failure count
+          <div className="bg-muted/20 rounded-xl border px-3 py-2.5">
+            <p className="text-muted-foreground text-[11px] font-medium uppercase">
+              Failed
             </p>
-            <p className="mt-1 text-2xl font-semibold">
+            <p className="mt-1 text-xl font-semibold tabular-nums">
               {queue.metrics.failed}
             </p>
           </div>
         </div>
       </CardHeader>
 
-      <CardContent className="grid gap-4 2xl:grid-cols-[1.12fr_0.88fr]">
-        <div className="bg-background/80 rounded-2xl border p-4">
-          <div className="mb-3 flex items-start justify-between gap-3">
-            <div>
-              <p className="text-sm font-medium">Traffic mix</p>
-              <p className="text-muted-foreground mt-1 text-xs leading-relaxed">
-                {state.detail}
-              </p>
-            </div>
-            <Badge variant="outline" className="bg-background/80">
+      <CardContent className="space-y-3 pt-0">
+        <div className="bg-muted/20 rounded-xl border p-3.5">
+          <div className="mb-2.5 flex items-center justify-between gap-3">
+            <p className="text-xs font-medium">Traffic mix</p>
+            <Badge
+              variant="outline"
+              className="shrink-0 text-[11px] whitespace-nowrap"
+            >
               {retainedJobs === 0 ? "No retained history" : "Retained snapshot"}
             </Badge>
           </div>
           <QueueMixBar queue={queue} />
         </div>
 
-        <div className="space-y-4">
-          <div className="bg-background/80 rounded-2xl border p-4">
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <p className="text-sm font-medium">Backlog pressure</p>
-                <p className="text-muted-foreground mt-1 text-xs leading-relaxed">
-                  {backlogLabel}. Waiting and delayed work relative to retained
-                  queue history.
-                </p>
-              </div>
-              <p className="text-lg font-semibold">{backlogPressure}%</p>
+        <div className="grid gap-2.5 sm:grid-cols-2">
+          <div
+            className={cn(
+              "rounded-xl border px-3.5 py-2.5",
+              backlogPressure === 0 ? "bg-muted/10 opacity-75" : "bg-muted/20",
+            )}
+          >
+            <div className="flex items-center justify-between gap-2 text-xs">
+              <span className="text-muted-foreground font-medium">
+                Backlog pressure
+              </span>
+              <span className="font-semibold tabular-nums">
+                {backlogPressure}%
+              </span>
             </div>
-            <Progress value={backlogPressure} className="bg-muted mt-4 h-2.5" />
+            <Progress value={backlogPressure} className="bg-muted mt-2 h-1.5" />
           </div>
 
-          <div className="bg-background/80 rounded-2xl border p-4">
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <p className="text-sm font-medium">Failure density</p>
-                <p className="text-muted-foreground mt-1 text-xs leading-relaxed">
-                  {failureLabel}. Failed jobs as a share of retained queue
-                  activity.
-                </p>
-              </div>
-              <p className="text-lg font-semibold">{failureDensity}%</p>
+          <div
+            className={cn(
+              "rounded-xl border px-3.5 py-2.5",
+              failureDensity === 0 ? "bg-muted/10 opacity-75" : "bg-muted/20",
+            )}
+          >
+            <div className="flex items-center justify-between gap-2 text-xs">
+              <span className="text-muted-foreground font-medium">
+                Failure density
+              </span>
+              <span className="font-semibold tabular-nums">
+                {failureDensity}%
+              </span>
             </div>
-            <Progress value={failureDensity} className="bg-muted mt-4 h-2.5" />
+            <Progress value={failureDensity} className="bg-muted mt-2 h-1.5" />
           </div>
         </div>
       </CardContent>

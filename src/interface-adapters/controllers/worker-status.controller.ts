@@ -43,6 +43,7 @@ export type QueueStatusDto = {
     delayed: number;
   };
   hasWorkers: boolean;
+  workerCount: number;
   isPaused: boolean;
 };
 
@@ -54,6 +55,7 @@ export type ScheduledJobDto = {
   timezone: string | null;
   nextRun: number;
   enabled: boolean;
+  registered: boolean;
   lastRunStatus?: "completed" | "warning" | "failed" | null;
   lastRunAt?: number | null;
   lastRunSummary?: string | null;
@@ -240,12 +242,18 @@ export async function getWorkerDashboardAction(): Promise<
     // Per-queue status
     const queues: QueueStatusDto[] = await Promise.all(
       queueNames.map(async (name) => {
-        const [metrics, hasWorkers, isPaused] = await Promise.all([
+        const [metrics, workerCount, isPaused] = await Promise.all([
           jobQueue.getQueueMetrics(name),
-          jobQueue.hasActiveWorkers(name),
+          jobQueue.getWorkerCount(name),
           jobQueue.isQueuePaused(name),
         ]);
-        return { name, metrics, hasWorkers, isPaused };
+        return {
+          name,
+          metrics,
+          hasWorkers: workerCount > 0,
+          workerCount,
+          isPaused,
+        };
       }),
     );
 
@@ -322,6 +330,7 @@ export async function getWorkerDashboardAction(): Promise<
           timezone: job.tz,
           nextRun: job.next,
           enabled: !disabledJobs.has(job.name),
+          registered: true,
           lastRunStatus: lastRun?.status ?? null,
           lastRunAt: lastRun?.at ?? null,
           lastRunSummary: lastRun?.summary ?? null,
@@ -329,19 +338,21 @@ export async function getWorkerDashboardAction(): Promise<
       }
     }
 
-    // Include disabled jobs from SCHEDULED_JOB_DEFINITIONS so admins can re-enable them
+    // Include disabled or unregistered jobs from SCHEDULED_JOB_DEFINITIONS so admins can inspect or manage them even while workers are offline
     for (const def of SCHEDULED_JOB_DEFINITIONS) {
       const mapKey = `${def.queueName}:${def.jobName}`;
-      if (!activeRepeatableMap.has(mapKey) && disabledJobs.has(def.jobName)) {
+      if (!activeRepeatableMap.has(mapKey)) {
+        const isDisabled = disabledJobs.has(def.jobName);
         const lastRun = lastRunByJob.get(def.jobName);
         activeRepeatableMap.set(mapKey, {
           queueName: def.queueName,
-          key: `disabled:${def.jobName}`,
+          key: `${isDisabled ? "disabled" : "unregistered"}:${def.jobName}`,
           name: def.jobName,
           pattern: def.pattern,
           timezone: def.timezone,
           nextRun: 0,
-          enabled: false,
+          enabled: !isDisabled,
+          registered: false,
           lastRunStatus: lastRun?.status ?? null,
           lastRunAt: lastRun?.at ?? null,
           lastRunSummary: lastRun?.summary ?? null,
@@ -567,7 +578,7 @@ export async function retryFailedJobAction(
   }
 }
 
-export async function removeFailedJobAction(
+export async function removeJobAction(
   queueName: string,
   jobId: string,
 ): Promise<ActionResponse<{ jobId: string }>> {
@@ -589,8 +600,8 @@ export async function removeFailedJobAction(
   } catch (error) {
     return handleControllerError(
       error,
-      { function: "worker-status.removeFailedJob" },
-      "Failed to remove failed job",
+      { function: "worker-status.removeJob" },
+      "Failed to remove job",
     );
   }
 }

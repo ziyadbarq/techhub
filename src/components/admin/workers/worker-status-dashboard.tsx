@@ -3,6 +3,16 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { formatTime } from "@/lib/utils/date-format";
 import { PermissionGuard } from "@/components/auth/PermissionGuard";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -24,14 +34,14 @@ import { Separator } from "@/components/ui/separator";
 import { cn } from "@/lib/utils";
 import { PERMISSIONS } from "@/core/domain/value-objects/permission-key";
 import {
-  Activity,
   AlertCircle,
+  AlertTriangle,
   CheckCircle2,
-  Clock,
   Loader2,
+  Pause,
+  Play,
   RefreshCw,
   Server,
-  ShieldCheck,
   Trash2,
   Workflow,
   XCircle,
@@ -45,7 +55,7 @@ import {
   clearFailedJobsAction,
   getQueueBacklogAction,
   getWorkerDashboardAction,
-  removeFailedJobAction,
+  removeJobAction,
   retryFailedJobAction,
   toggleQueuePauseAction,
   toggleScheduledJobAction,
@@ -55,6 +65,7 @@ import {
 import {
   AUTO_REFRESH_INTERVAL,
   formatRelativeTime,
+  getOperationalStatus,
   getQueueMeta,
   sumQueueMetric,
 } from "./worker-helpers";
@@ -63,78 +74,13 @@ import { ScheduledJobsSection } from "./scheduled-jobs-section";
 import { FailuresSection } from "./failures-section";
 import { PartialWarningsSection } from "./partial-warnings-section";
 
-function SummaryCard({
-  icon: Icon,
-  label,
-  value,
-  detail,
-  tone = "slate",
-}: {
-  icon: typeof ShieldCheck;
-  label: string;
-  value: string;
-  detail: string;
-  tone?: "emerald" | "sky" | "amber" | "rose" | "slate";
-}) {
-  const toneStyles = {
-    emerald: {
-      card: "border-emerald-200/70 bg-emerald-50/60 dark:border-emerald-800/50 dark:bg-emerald-950/40",
-      icon: "border-emerald-200 bg-emerald-100 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-900/60 dark:text-emerald-400",
-      eyebrow: "text-emerald-900/70 dark:text-emerald-400/80",
-    },
-    sky: {
-      card: "border-sky-200/70 bg-sky-50/60 dark:border-sky-800/50 dark:bg-sky-950/40",
-      icon: "border-sky-200 bg-sky-100 text-sky-700 dark:border-sky-800 dark:bg-sky-900/60 dark:text-sky-400",
-      eyebrow: "text-sky-900/70 dark:text-sky-400/80",
-    },
-    amber: {
-      card: "border-amber-200/70 bg-amber-50/70 dark:border-amber-800/50 dark:bg-amber-950/40",
-      icon: "border-amber-200 bg-amber-100 text-amber-700 dark:border-amber-800 dark:bg-amber-900/60 dark:text-amber-400",
-      eyebrow: "text-amber-900/70 dark:text-amber-400/80",
-    },
-    rose: {
-      card: "border-rose-200/70 bg-rose-50/60 dark:border-rose-800/50 dark:bg-rose-950/40",
-      icon: "border-rose-200 bg-rose-100 text-rose-700 dark:border-rose-800 dark:bg-rose-900/60 dark:text-rose-400",
-      eyebrow: "text-rose-900/70 dark:text-rose-400/80",
-    },
-    slate: {
-      card: "border-border/70 bg-card",
-      icon: "border-border bg-muted text-foreground",
-      eyebrow: "text-foreground/70",
-    },
-  }[tone];
+type QueueFilter = "all" | "backlog" | "paused" | "workerless";
 
-  return (
-    <Card className={cn("overflow-hidden shadow-sm", toneStyles.card)}>
-      <CardContent className="p-5">
-        <div className="flex items-start gap-4">
-          <div
-            className={cn(
-              "flex h-12 w-12 items-center justify-center rounded-2xl border shadow-sm",
-              toneStyles.icon,
-            )}
-          >
-            <Icon className="h-5 w-5" />
-          </div>
-          <div className="min-w-0 space-y-2">
-            <p
-              className={cn(
-                "text-xs font-medium tracking-[0.18em] uppercase",
-                toneStyles.eyebrow,
-              )}
-            >
-              {label}
-            </p>
-            <p className="text-3xl font-semibold tracking-tight">{value}</p>
-            <CardDescription className="text-sm leading-relaxed">
-              {detail}
-            </CardDescription>
-          </div>
-        </div>
-      </CardContent>
-    </Card>
-  );
-}
+type PendingConfirmation =
+  | { type: "pause-queue"; queueName: string }
+  | { type: "disable-job"; queueName: string; jobName: string }
+  | { type: "clear-failed" }
+  | null;
 
 function DashboardSkeleton() {
   return (
@@ -163,7 +109,7 @@ function DashboardSkeleton() {
             <div className="space-y-4">
               <div className="bg-muted h-5 w-28 animate-pulse rounded-full" />
               <div className="bg-muted h-10 w-48 animate-pulse rounded-lg" />
-              <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-1">
+              <div className="grid gap-3 sm:grid-cols-2">
                 {Array.from({ length: 4 }).map((_, index) => (
                   <div
                     key={index}
@@ -176,33 +122,19 @@ function DashboardSkeleton() {
         </Card>
       </div>
 
-      <div className="grid gap-4 xl:grid-cols-2 2xl:grid-cols-4">
-        {Array.from({ length: 4 }).map((_, index) => (
-          <Card key={index} className="border-border/60">
-            <CardContent className="p-5">
-              <div className="space-y-3">
-                <div className="bg-muted h-4 w-24 animate-pulse rounded" />
-                <div className="bg-muted h-8 w-20 animate-pulse rounded" />
-                <div className="bg-muted h-4 w-full animate-pulse rounded" />
-              </div>
-            </CardContent>
-          </Card>
-        ))}
-      </div>
-
       <div className="space-y-4">
         <div className="space-y-2">
           <div className="bg-muted h-4 w-24 animate-pulse rounded" />
           <div className="bg-muted h-8 w-56 animate-pulse rounded" />
         </div>
-        <div className="grid gap-4 xl:grid-cols-2 2xl:grid-cols-3">
-          {Array.from({ length: 3 }).map((_, index) => (
+        <div className="grid gap-4 lg:grid-cols-2">
+          {Array.from({ length: 4 }).map((_, index) => (
             <Card key={index} className="border-border/60">
               <CardContent className="p-6">
                 <div className="space-y-4">
                   <div className="bg-muted h-5 w-32 animate-pulse rounded" />
-                  <div className="bg-muted h-24 animate-pulse rounded-xl" />
-                  <div className="bg-muted h-28 animate-pulse rounded-xl" />
+                  <div className="bg-muted h-16 animate-pulse rounded-xl" />
+                  <div className="bg-muted h-20 animate-pulse rounded-xl" />
                 </div>
               </CardContent>
             </Card>
@@ -237,6 +169,8 @@ export function WorkerStatusDashboard() {
   const [data, setData] = useState<WorkerDashboardDto | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [autoRefreshEnabled, setAutoRefreshEnabled] = useState(true);
+  const [queueFilter, setQueueFilter] = useState<QueueFilter>("all");
   const [error, setError] = useState<string | null>(null);
   const [lastRefresh, setLastRefresh] = useState<Date | null>(null);
   const [triggeringJob, setTriggeringJob] = useState<string | null>(null);
@@ -248,8 +182,12 @@ export function WorkerStatusDashboard() {
   const [inspectQueue, setInspectQueue] = useState<string | null>(null);
   const [backlogJobs, setBacklogJobs] = useState<QueueBacklogJobDto[]>([]);
   const [loadingBacklog, setLoadingBacklog] = useState(false);
-  const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const [pendingConfirmation, setPendingConfirmation] =
+    useState<PendingConfirmation>(null);
+
   const deferredRefreshRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const queueLanesRef = useRef<HTMLElement | null>(null);
+  const incidentsRef = useRef<HTMLElement | null>(null);
 
   const fetchDashboard = useCallback(
     async (mode: "initial" | "refresh" = "refresh") => {
@@ -280,15 +218,22 @@ export function WorkerStatusDashboard() {
 
   useEffect(() => {
     void fetchDashboard("initial");
-    intervalRef.current = setInterval(() => {
-      void fetchDashboard("refresh");
-    }, AUTO_REFRESH_INTERVAL);
-
     return () => {
-      if (intervalRef.current) clearInterval(intervalRef.current);
       if (deferredRefreshRef.current) clearTimeout(deferredRefreshRef.current);
     };
   }, [fetchDashboard]);
+
+  useEffect(() => {
+    if (!autoRefreshEnabled || inspectQueue !== null) {
+      return;
+    }
+
+    const intervalId = setInterval(() => {
+      void fetchDashboard("refresh");
+    }, AUTO_REFRESH_INTERVAL);
+
+    return () => clearInterval(intervalId);
+  }, [autoRefreshEnabled, inspectQueue, fetchDashboard]);
 
   const handleTriggerJob = async (
     queueName: string,
@@ -320,7 +265,7 @@ export function WorkerStatusDashboard() {
     }
   };
 
-  const handleTogglePause = async (queueName: string, pause: boolean) => {
+  const executeTogglePause = async (queueName: string, pause: boolean) => {
     setTogglingQueue(queueName);
     try {
       const result = await toggleQueuePauseAction(queueName, pause);
@@ -337,7 +282,15 @@ export function WorkerStatusDashboard() {
     }
   };
 
-  const handleToggleScheduledJob = async (
+  const handleTogglePause = (queueName: string, pause: boolean) => {
+    if (pause) {
+      setPendingConfirmation({ type: "pause-queue", queueName });
+      return;
+    }
+    void executeTogglePause(queueName, false);
+  };
+
+  const executeToggleScheduledJob = async (
     queueName: string,
     jobName: string,
     enabled: boolean,
@@ -366,6 +319,18 @@ export function WorkerStatusDashboard() {
     }
   };
 
+  const handleToggleScheduledJob = (
+    queueName: string,
+    jobName: string,
+    enabled: boolean,
+  ) => {
+    if (!enabled) {
+      setPendingConfirmation({ type: "disable-job", queueName, jobName });
+      return;
+    }
+    void executeToggleScheduledJob(queueName, jobName, true);
+  };
+
   const handleRetryFailedJob = async (queueName: string, jobId: string) => {
     setRetryingJobId(jobId);
     try {
@@ -386,7 +351,7 @@ export function WorkerStatusDashboard() {
   const handleRemoveFailedJob = async (queueName: string, jobId: string) => {
     setRemovingJobId(jobId);
     try {
-      const result = await removeFailedJobAction(queueName, jobId);
+      const result = await removeJobAction(queueName, jobId);
       if (result.success) {
         toast.success("Failed job dismissed");
         await fetchDashboard("refresh");
@@ -400,7 +365,7 @@ export function WorkerStatusDashboard() {
     }
   };
 
-  const handleClearAllFailed = async () => {
+  const executeClearAllFailed = async () => {
     setClearingFailed(true);
     try {
       const result = await clearFailedJobsAction();
@@ -418,6 +383,20 @@ export function WorkerStatusDashboard() {
       toast.error("Failed to clear failed jobs");
     } finally {
       setClearingFailed(false);
+    }
+  };
+
+  const handleConfirmPendingAction = () => {
+    const action = pendingConfirmation;
+    setPendingConfirmation(null);
+    if (!action) return;
+
+    if (action.type === "pause-queue") {
+      void executeTogglePause(action.queueName, true);
+    } else if (action.type === "disable-job") {
+      void executeToggleScheduledJob(action.queueName, action.jobName, false);
+    } else if (action.type === "clear-failed") {
+      void executeClearAllFailed();
     }
   };
 
@@ -444,7 +423,7 @@ export function WorkerStatusDashboard() {
   const handleCancelBacklogJob = async (queueName: string, jobId: string) => {
     setRemovingJobId(jobId);
     try {
-      const result = await removeFailedJobAction(queueName, jobId);
+      const result = await removeJobAction(queueName, jobId);
       if (result.success) {
         toast.success("Queued job removed");
         setBacklogJobs((prev) => prev.filter((j) => j.id !== jobId));
@@ -461,6 +440,7 @@ export function WorkerStatusDashboard() {
 
   const queues = data?.queues ?? [];
   const scheduledJobs = [...(data?.scheduledJobs ?? [])].sort((a, b) => {
+    if (a.registered !== b.registered) return a.registered ? -1 : 1;
     if (a.enabled !== b.enabled) return a.enabled ? -1 : 1;
     return a.nextRun - b.nextRun;
   });
@@ -486,7 +466,7 @@ export function WorkerStatusDashboard() {
   const liveWorkload = totalWaiting + totalActive + totalDelayed;
   const latestFailure = failedJobs[0];
   const nextScheduledJob = scheduledJobs.find(
-    (job) => job.enabled && job.nextRun > 0,
+    (job) => job.registered && job.enabled && job.nextRun > 0,
   );
   const queuesWithBacklog = queues.filter(
     (queue) => queue.metrics.waiting + queue.metrics.delayed > 0,
@@ -501,53 +481,105 @@ export function WorkerStatusDashboard() {
       )
       .find((queue) => queue.metrics.waiting + queue.metrics.delayed > 0) ??
     null;
-  const impactedFailureQueues = new Set(failedJobs.map((job) => job.queueName))
-    .size;
-  const attentionItems = [
-    error
-      ? {
-          title: "Refresh issue",
-          detail: error,
-          tone: "destructive" as const,
-        }
-      : null,
-    workerlessQueueCount > 0
-      ? {
-          title: "Worker coverage gap",
-          detail: `${workerlessQueueCount} queue${workerlessQueueCount === 1 ? "" : "s"} currently have no attached worker.`,
-          tone: "warning" as const,
-        }
-      : null,
-    pausedQueueCount > 0
-      ? {
-          title: "Paused processing",
-          detail: `${pausedQueueCount} queue${pausedQueueCount === 1 ? "" : "s"} are paused and will not drain until resumed.`,
-          tone: "default" as const,
-        }
-      : null,
-    backlogLeader
-      ? {
-          title: "Backlog leader",
-          detail: `${getQueueMeta(backlogLeader.name).label} carries ${backlogLeader.metrics.waiting + backlogLeader.metrics.delayed} waiting or delayed jobs.`,
-          tone: "default" as const,
-        }
-      : null,
-    latestFailure
-      ? {
-          title: "Retained failures",
-          detail: `${failedJobs.length} retained failure${failedJobs.length === 1 ? "" : "s"} with the latest ${formatRelativeTime(latestFailure.finishedOn ?? latestFailure.timestamp)}.`,
-          tone: "warning" as const,
-        }
-      : null,
-  ].filter(
-    (
-      item,
-    ): item is {
-      title: string;
-      detail: string;
-      tone: "default" | "warning" | "destructive";
-    } => Boolean(item),
-  );
+
+  const operationalStatus = getOperationalStatus({
+    redisHealthy: data?.healthy ?? false,
+    activeQueueCount,
+    totalQueues: queues.length,
+    pausedQueueCount,
+    failedCount: failedJobs.length,
+  });
+
+  const jumpToQueues = (filter: QueueFilter) => {
+    setQueueFilter(filter);
+    queueLanesRef.current?.scrollIntoView({
+      behavior: "smooth",
+      block: "start",
+    });
+  };
+
+  const jumpToIncidents = () => {
+    incidentsRef.current?.scrollIntoView({
+      behavior: "smooth",
+      block: "start",
+    });
+  };
+
+  type AttentionItem = {
+    title: string;
+    detail: string;
+    tone: "default" | "warning" | "destructive";
+    onClick: () => void;
+  };
+
+  const attentionItems: AttentionItem[] = (
+    [
+      error
+        ? {
+            title: "Refresh issue",
+            detail: error,
+            tone: "destructive",
+            onClick: () => {
+              void fetchDashboard("refresh");
+            },
+          }
+        : null,
+      workerlessQueueCount > 0
+        ? {
+            title: "Worker coverage gap",
+            detail: `${workerlessQueueCount} queue${workerlessQueueCount === 1 ? "" : "s"} currently have no attached worker.`,
+            tone: "warning",
+            onClick: () => jumpToQueues("workerless"),
+          }
+        : null,
+      pausedQueueCount > 0
+        ? {
+            title: "Paused processing",
+            detail: `${pausedQueueCount} queue${pausedQueueCount === 1 ? "" : "s"} paused and will not drain until resumed.`,
+            tone: "default",
+            onClick: () => jumpToQueues("paused"),
+          }
+        : null,
+      backlogLeader
+        ? {
+            title: "Backlog leader",
+            detail: `${getQueueMeta(backlogLeader.name).label} carries ${backlogLeader.metrics.waiting + backlogLeader.metrics.delayed} waiting or delayed jobs.`,
+            tone: "default",
+            onClick: () => jumpToQueues("backlog"),
+          }
+        : null,
+      latestFailure
+        ? {
+            title: "Retained failures",
+            detail: `${failedJobs.length} retained failure${failedJobs.length === 1 ? "" : "s"}, latest ${formatRelativeTime(latestFailure.finishedOn ?? latestFailure.timestamp)}.`,
+            tone: "warning",
+            onClick: jumpToIncidents,
+          }
+        : null,
+    ] as (AttentionItem | null)[]
+  ).filter((item): item is AttentionItem => item !== null);
+
+  const filteredQueues = queues.filter((queue) => {
+    if (queueFilter === "backlog") {
+      return queue.metrics.waiting + queue.metrics.delayed > 0;
+    }
+    if (queueFilter === "paused") {
+      return queue.isPaused;
+    }
+    if (queueFilter === "workerless") {
+      return !queue.hasWorkers;
+    }
+    return true;
+  });
+
+  const filterButtons: { id: QueueFilter; label: string; count: number }[] = [
+    { id: "all", label: "All lanes", count: queues.length },
+    { id: "backlog", label: "With backlog", count: queuesWithBacklog },
+    { id: "paused", label: "Paused", count: pausedQueueCount },
+    { id: "workerless", label: "Without worker", count: workerlessQueueCount },
+  ];
+
+  const isPollingPaused = !autoRefreshEnabled || inspectQueue !== null;
 
   return (
     <PermissionGuard
@@ -564,329 +596,337 @@ export function WorkerStatusDashboard() {
       }
     >
       <div className="space-y-8">
-        <div className="grid gap-4 xl:grid-cols-[minmax(0,1.45fr)_minmax(320px,0.95fr)]">
-          <Card className="relative overflow-hidden border-0 bg-[linear-gradient(135deg,#0f172a_0%,#111827_38%,#052e2b_100%)] text-white shadow-lg">
-            <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(56,189,248,0.22),transparent_28%),radial-gradient(circle_at_bottom_left,rgba(250,204,21,0.18),transparent_34%)]" />
-            <CardContent className="relative p-6 sm:p-8">
-              <div className="flex flex-wrap items-center gap-2">
-                <Badge className="border-white/20 bg-white/10 text-white hover:bg-white/10">
-                  Admin only
-                </Badge>
-                <Badge
-                  className={cn(
-                    "gap-1 border-white/20 text-white hover:bg-white/10",
-                    data?.healthy ? "bg-emerald-500/20" : "bg-rose-500/20",
-                  )}
-                >
-                  {data?.healthy ? (
-                    <CheckCircle2 className="h-3.5 w-3.5" />
-                  ) : (
-                    <XCircle className="h-3.5 w-3.5" />
-                  )}
-                  {data?.healthy ? "Healthy" : "Needs attention"}
-                </Badge>
-                <Badge className="border-white/20 bg-white/10 text-white hover:bg-white/10">
-                  <RefreshCw className="mr-1 h-3.5 w-3.5" />
-                  Auto-refresh 30s
-                </Badge>
-              </div>
-
-              <div className="mt-6 space-y-4">
-                <div>
-                  <p className="text-xs font-medium tracking-[0.22em] text-slate-300 uppercase">
-                    Background Operations
-                  </p>
-                  <h1 className="mt-3 text-3xl font-semibold tracking-tight sm:text-4xl">
-                    Worker control plane
-                  </h1>
-                </div>
-                <p className="max-w-3xl text-sm leading-6 text-slate-300 sm:text-base">
-                  Run the worker fleet like an operations surface: check queue
-                  posture, spot backlog and failures early, and launch recurring
-                  jobs without leaving the admin area.
-                </p>
-              </div>
-
-              <div className="mt-8 grid gap-3 sm:grid-cols-3">
-                <div className="rounded-2xl border border-white/10 bg-white/10 p-4 backdrop-blur-sm">
-                  <div className="flex items-center gap-2 text-sm font-medium text-slate-200">
-                    <Server className="h-4 w-4" />
-                    Coverage
-                  </div>
-                  <p className="mt-3 text-3xl font-semibold">
-                    {activeQueueCount}/{queues.length || 0}
-                  </p>
-                  <p className="mt-1 text-sm text-slate-300">
-                    queues actively processing
-                  </p>
-                </div>
-                <div className="rounded-2xl border border-white/10 bg-white/10 p-4 backdrop-blur-sm">
-                  <div className="flex items-center gap-2 text-sm font-medium text-slate-200">
-                    <Workflow className="h-4 w-4" />
-                    Live workload
-                  </div>
-                  <p className="mt-3 text-3xl font-semibold">{liveWorkload}</p>
-                  <p className="mt-1 text-sm text-slate-300">
-                    waiting, active, and delayed jobs
-                  </p>
-                </div>
-                <div className="rounded-2xl border border-white/10 bg-white/10 p-4 backdrop-blur-sm">
-                  <div className="flex items-center gap-2 text-sm font-medium text-slate-200">
-                    <AlertCircle className="h-4 w-4" />
-                    Incident pressure
-                  </div>
-                  <p className="mt-3 text-3xl font-semibold">
-                    {failedJobs.length}
-                  </p>
-                  <p className="mt-1 text-sm text-slate-300">
-                    retained failed jobs for review
-                  </p>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card className="border-border/60 via-background to-background overflow-hidden bg-gradient-to-b from-amber-50/80 shadow-sm dark:from-amber-950/30">
-            <CardHeader className="space-y-2 pb-4">
-              <div className="flex items-center justify-between gap-3">
-                <Badge variant="outline" className="bg-background/80">
-                  Operations pulse
-                </Badge>
-                <Badge
-                  variant={refreshing ? "secondary" : "outline"}
-                  className="bg-background/80"
-                >
-                  {refreshing ? "Refreshing" : "Live snapshot"}
-                </Badge>
-              </div>
-              <CardTitle className="text-2xl tracking-tight">
-                Keep the worker plane steady
-              </CardTitle>
-              <CardDescription className="leading-relaxed">
-                This panel surfaces refresh timing, automation horizon, and the
-                most important items that need an operator decision.
-              </CardDescription>
-            </CardHeader>
-
-            <CardContent className="space-y-4">
-              <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-1">
-                <div className="bg-background/85 rounded-2xl border p-4 shadow-sm">
-                  <p className="text-muted-foreground text-[11px] font-medium tracking-[0.16em] uppercase">
-                    Last refresh
-                  </p>
-                  <p className="mt-2 text-2xl font-semibold">
-                    {lastRefresh ? formatTime(lastRefresh) : "Not refreshed"}
-                  </p>
-                  <p className="text-muted-foreground mt-1 text-xs">
-                    {refreshing
-                      ? "Pulling fresh queue and worker data now."
-                      : "Dashboard refreshes automatically every 30 seconds."}
-                  </p>
-                </div>
-                <div className="bg-background/85 rounded-2xl border p-4 shadow-sm">
-                  <p className="text-muted-foreground text-[11px] font-medium tracking-[0.16em] uppercase">
-                    Next automation
-                  </p>
-                  <p className="mt-2 text-2xl font-semibold">
-                    {nextScheduledJob
-                      ? formatRelativeTime(nextScheduledJob.nextRun)
-                      : "Idle"}
-                  </p>
-                  <p className="text-muted-foreground mt-1 text-xs">
-                    {nextScheduledJob
-                      ? `${nextScheduledJob.name} on ${getQueueMeta(nextScheduledJob.queueName).label}`
-                      : "No recurring jobs are currently registered."}
-                  </p>
-                </div>
-                <div className="bg-background/85 rounded-2xl border p-4 shadow-sm">
-                  <p className="text-muted-foreground text-[11px] font-medium tracking-[0.16em] uppercase">
-                    Queue posture
-                  </p>
-                  <p className="mt-2 text-2xl font-semibold">
-                    {pausedQueueCount + workerlessQueueCount}
-                  </p>
-                  <p className="text-muted-foreground mt-1 text-xs">
-                    paused or workerless queues requiring manual review
-                  </p>
-                </div>
-                <div className="bg-background/85 rounded-2xl border p-4 shadow-sm">
-                  <p className="text-muted-foreground text-[11px] font-medium tracking-[0.16em] uppercase">
-                    Retained completions
-                  </p>
-                  <p className="mt-2 text-2xl font-semibold">
-                    {totalCompleted}
-                  </p>
-                  <p className="text-muted-foreground mt-1 text-xs">
-                    completed jobs currently represented in queue history
-                  </p>
-                </div>
-              </div>
-
-              <Separator />
-
-              <div className="space-y-3">
-                <div className="flex items-center justify-between gap-3">
-                  <p className="text-sm font-medium">Needs attention</p>
-                  <Badge
-                    variant={
-                      attentionItems.length > 0 ? "destructive" : "secondary"
-                    }
-                  >
-                    {attentionItems.length}
-                  </Badge>
-                </div>
-
-                {attentionItems.length === 0 ? (
-                  <div className="bg-background/70 rounded-2xl border border-dashed px-4 py-5 text-sm">
-                    <p className="font-medium">No immediate actions queued</p>
-                    <p className="text-muted-foreground mt-1 leading-relaxed">
-                      Workers, schedules, and retained failures are all in a
-                      comfortable state right now.
-                    </p>
-                  </div>
-                ) : (
-                  <div className="space-y-2">
-                    {attentionItems.map((item) => (
-                      <div
-                        key={item.title}
-                        className={cn(
-                          "rounded-2xl border px-4 py-3 shadow-sm",
-                          item.tone === "destructive"
-                            ? "border-rose-200 bg-rose-50/80 dark:border-rose-800/60 dark:bg-rose-950/40"
-                            : item.tone === "warning"
-                              ? "border-amber-200 bg-amber-50/80 dark:border-amber-800/60 dark:bg-amber-950/40"
-                              : "border-border/70 bg-background/85",
-                        )}
-                      >
-                        <p className="text-sm font-medium">{item.title}</p>
-                        <p className="text-muted-foreground mt-1 text-xs leading-relaxed">
-                          {item.detail}
-                        </p>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              <Button
-                variant="outline"
-                className="bg-background/90 w-full gap-2"
-                onClick={() => void fetchDashboard("refresh")}
-                disabled={loading || refreshing}
-              >
-                <RefreshCw
-                  className={cn("h-4 w-4", refreshing ? "animate-spin" : "")}
-                />
-                Refresh dashboard
-              </Button>
-            </CardContent>
-          </Card>
-        </div>
-
         {loading && !data ? (
           <DashboardSkeleton />
         ) : (
           <>
-            <div className="grid gap-4 xl:grid-cols-2 2xl:grid-cols-4">
-              <SummaryCard
-                icon={ShieldCheck}
-                label="Operational health"
-                value={data?.healthy ? "Stable" : "Watch"}
-                detail={
-                  data?.healthy
-                    ? "Queues and workers are responding normally."
-                    : "One or more queues need intervention or a worker reconnect."
-                }
-                tone={data?.healthy ? "emerald" : "rose"}
-              />
-              <SummaryCard
-                icon={Activity}
-                label="Queue pressure"
-                value={
-                  backlogLeader
-                    ? getQueueMeta(backlogLeader.name).label
-                    : "Balanced"
-                }
-                detail={
-                  backlogLeader
-                    ? `${backlogLeader.metrics.waiting + backlogLeader.metrics.delayed} waiting or delayed jobs across ${queuesWithBacklog} active backlog lane${queuesWithBacklog === 1 ? "" : "s"}.`
-                    : "No queue currently carries waiting or delayed work."
-                }
-                tone={queuesWithBacklog > 0 ? "sky" : "emerald"}
-              />
-              <SummaryCard
-                icon={Clock}
-                label="Automation horizon"
-                value={
-                  nextScheduledJob
-                    ? formatRelativeTime(nextScheduledJob.nextRun)
-                    : "Idle"
-                }
-                detail={
-                  nextScheduledJob
-                    ? `${nextScheduledJob.name} is the next recurring job to fire.`
-                    : "No scheduled jobs are currently registered."
-                }
-                tone={scheduledJobs.length > 0 ? "amber" : "slate"}
-              />
-              <SummaryCard
-                icon={AlertCircle}
-                label="Failure spread"
-                value={`${impactedFailureQueues}`}
-                detail={
-                  latestFailure
-                    ? `${failedJobs.length} retained failure${failedJobs.length === 1 ? "" : "s"} with the latest ${formatRelativeTime(
-                        latestFailure.finishedOn ?? latestFailure.timestamp,
-                      )}.`
-                    : "No failed jobs in the retained history window."
-                }
-                tone={failedJobs.length > 0 ? "rose" : "emerald"}
-              />
+            <div className="grid gap-4 xl:grid-cols-[minmax(0,1.45fr)_minmax(320px,0.95fr)]">
+              <div className="surface-obsidian relative overflow-hidden rounded-xl shadow-lg">
+                <div className="relative p-6 sm:p-8">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Badge className="border-white/20 bg-white/10 text-white hover:bg-white/10">
+                      Admin only
+                    </Badge>
+                    <Badge
+                      className={cn(
+                        "gap-1 hover:bg-white/10",
+                        operationalStatus.badgeClassName,
+                      )}
+                    >
+                      {operationalStatus.state === "healthy" ? (
+                        <CheckCircle2 className="h-3.5 w-3.5" />
+                      ) : operationalStatus.state === "degraded" ? (
+                        <AlertTriangle className="h-3.5 w-3.5" />
+                      ) : (
+                        <XCircle className="h-3.5 w-3.5" />
+                      )}
+                      {operationalStatus.label}
+                    </Badge>
+                    <Badge className="border-white/20 bg-white/10 text-slate-200 hover:bg-white/10">
+                      Redis: {data?.healthy ? "Connected" : "Unreachable"}
+                    </Badge>
+                    <button
+                      type="button"
+                      onClick={() => setAutoRefreshEnabled((prev) => !prev)}
+                      className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-2.5 py-0.5 text-xs font-medium text-white transition-colors hover:bg-white/20"
+                    >
+                      {autoRefreshEnabled ? (
+                        <Pause className="h-3 w-3" />
+                      ) : (
+                        <Play className="h-3 w-3" />
+                      )}
+                      {autoRefreshEnabled
+                        ? "Auto-refresh 30s"
+                        : "Auto-refresh paused"}
+                    </button>
+                  </div>
+
+                  <div className="mt-6 space-y-2">
+                    <p className="text-xs font-medium tracking-[0.22em] text-slate-300 uppercase">
+                      Background Operations
+                    </p>
+                    <h1 className="text-3xl font-semibold tracking-tight text-white sm:text-4xl">
+                      Worker control plane
+                    </h1>
+                    <p className="max-w-2xl text-sm leading-6 text-slate-300">
+                      {operationalStatus.detail}
+                    </p>
+                  </div>
+
+                  <div className="mt-8 grid gap-3 sm:grid-cols-3">
+                    <div className="rounded-2xl border border-white/15 bg-white/10 p-4 backdrop-blur-sm">
+                      <div className="flex items-center gap-2 text-sm font-medium text-slate-200">
+                        <Server className="h-4 w-4" />
+                        Coverage
+                      </div>
+                      <p className="mt-3 text-3xl font-semibold text-white tabular-nums">
+                        {activeQueueCount}/{queues.length || 0}
+                      </p>
+                      <p className="mt-1 text-xs text-slate-300">
+                        queues actively processing
+                      </p>
+                    </div>
+                    <div className="rounded-2xl border border-white/15 bg-white/10 p-4 backdrop-blur-sm">
+                      <div className="flex items-center gap-2 text-sm font-medium text-slate-200">
+                        <Workflow className="h-4 w-4" />
+                        Live workload
+                      </div>
+                      <p className="mt-3 text-3xl font-semibold text-white tabular-nums">
+                        {liveWorkload}
+                      </p>
+                      <p className="mt-1 text-xs text-slate-300">
+                        waiting, active, and delayed
+                      </p>
+                    </div>
+                    <div className="rounded-2xl border border-white/15 bg-white/10 p-4 backdrop-blur-sm">
+                      <div className="flex items-center gap-2 text-sm font-medium text-slate-200">
+                        <AlertCircle className="h-4 w-4" />
+                        Retained failures
+                      </div>
+                      <p className="mt-3 text-3xl font-semibold text-white tabular-nums">
+                        {failedJobs.length}
+                      </p>
+                      <p className="mt-1 text-xs text-slate-300">
+                        failed jobs awaiting review
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <Card className="border-border/60 overflow-hidden shadow-sm">
+                <CardHeader className="space-y-2 pb-4">
+                  <div className="flex items-center justify-between gap-3">
+                    <Badge variant="outline">Operations pulse</Badge>
+                    <Badge variant={refreshing ? "secondary" : "outline"}>
+                      {refreshing
+                        ? "Refreshing"
+                        : isPollingPaused
+                          ? "Polling paused"
+                          : "Live snapshot"}
+                    </Badge>
+                  </div>
+                  <CardTitle className="text-xl tracking-tight">
+                    Snapshot & attention
+                  </CardTitle>
+                  <CardDescription>
+                    Refresh timing, next schedule, and actionable alerts.
+                  </CardDescription>
+                </CardHeader>
+
+                <CardContent className="space-y-4">
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div className="bg-muted/20 rounded-xl border p-3.5">
+                      <p className="text-muted-foreground text-[11px] font-medium tracking-[0.14em] uppercase">
+                        Last refresh
+                      </p>
+                      <p className="mt-1.5 text-xl font-semibold tabular-nums">
+                        {lastRefresh ? formatTime(lastRefresh) : "—"}
+                      </p>
+                      <p className="text-muted-foreground mt-1 text-xs">
+                        {isPollingPaused
+                          ? "Auto-refresh paused"
+                          : "Refreshes every 30s"}
+                      </p>
+                    </div>
+                    <div className="bg-muted/20 rounded-xl border p-3.5">
+                      <p className="text-muted-foreground text-[11px] font-medium tracking-[0.14em] uppercase">
+                        Next automation
+                      </p>
+                      <p className="mt-1.5 text-xl font-semibold">
+                        {nextScheduledJob
+                          ? formatRelativeTime(nextScheduledJob.nextRun)
+                          : "Idle"}
+                      </p>
+                      <p className="text-muted-foreground mt-1 truncate text-xs">
+                        {nextScheduledJob
+                          ? nextScheduledJob.name
+                          : "No active schedules"}
+                      </p>
+                    </div>
+                    <div className="bg-muted/20 rounded-xl border p-3.5">
+                      <p className="text-muted-foreground text-[11px] font-medium tracking-[0.14em] uppercase">
+                        Queue issues
+                      </p>
+                      <p className="mt-1.5 text-xl font-semibold tabular-nums">
+                        {pausedQueueCount + workerlessQueueCount}
+                      </p>
+                      <p className="text-muted-foreground mt-1 text-xs">
+                        paused or workerless
+                      </p>
+                    </div>
+                    <div className="bg-muted/20 rounded-xl border p-3.5">
+                      <p className="text-muted-foreground text-[11px] font-medium tracking-[0.14em] uppercase">
+                        Retained completions
+                      </p>
+                      <p className="mt-1.5 text-xl font-semibold tabular-nums">
+                        {totalCompleted}
+                      </p>
+                      <p className="text-muted-foreground mt-1 text-xs">
+                        in queue history
+                      </p>
+                    </div>
+                  </div>
+
+                  <Separator />
+
+                  <div className="space-y-2.5">
+                    <div className="flex items-center justify-between gap-3">
+                      <p className="text-sm font-medium">Needs attention</p>
+                      <Badge
+                        variant={
+                          attentionItems.length > 0
+                            ? "destructive"
+                            : "secondary"
+                        }
+                      >
+                        {attentionItems.length}
+                      </Badge>
+                    </div>
+
+                    {attentionItems.length === 0 ? (
+                      <div className="bg-muted/20 rounded-xl border border-dashed px-4 py-4 text-sm">
+                        <p className="font-medium">No immediate actions</p>
+                        <p className="text-muted-foreground mt-0.5 text-xs">
+                          Workers, schedules, and failures are clear.
+                        </p>
+                      </div>
+                    ) : (
+                      <div className="space-y-2">
+                        {attentionItems.map((item) => (
+                          <button
+                            key={item.title}
+                            type="button"
+                            onClick={item.onClick}
+                            className={cn(
+                              "w-full rounded-xl border px-3.5 py-2.5 text-left transition-colors",
+                              item.tone === "destructive"
+                                ? "border-rose-200 bg-rose-50/80 hover:bg-rose-50 dark:border-rose-800/60 dark:bg-rose-950/40 dark:hover:bg-rose-950/60"
+                                : item.tone === "warning"
+                                  ? "border-amber-200 bg-amber-50/80 hover:bg-amber-50 dark:border-amber-800/60 dark:bg-amber-950/40 dark:hover:bg-amber-950/60"
+                                  : "border-border/70 bg-muted/20 hover:bg-muted/40",
+                            )}
+                          >
+                            <p className="text-sm font-medium">{item.title}</p>
+                            <p className="text-muted-foreground mt-0.5 text-xs leading-relaxed">
+                              {item.detail}
+                            </p>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="flex gap-2">
+                    <Button
+                      variant="outline"
+                      className="flex-1 gap-2"
+                      onClick={() => void fetchDashboard("refresh")}
+                      disabled={loading || refreshing}
+                    >
+                      <RefreshCw
+                        className={cn(
+                          "h-4 w-4",
+                          refreshing ? "animate-spin" : "",
+                        )}
+                      />
+                      Refresh
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="icon"
+                      aria-label={
+                        autoRefreshEnabled
+                          ? "Pause auto-refresh"
+                          : "Resume auto-refresh"
+                      }
+                      title={
+                        autoRefreshEnabled
+                          ? "Pause auto-refresh"
+                          : "Resume auto-refresh"
+                      }
+                      onClick={() => setAutoRefreshEnabled((prev) => !prev)}
+                    >
+                      {autoRefreshEnabled ? (
+                        <Pause className="h-4 w-4" />
+                      ) : (
+                        <Play className="h-4 w-4" />
+                      )}
+                    </Button>
+                  </div>
+                </CardContent>
+              </Card>
             </div>
 
-            <section className="space-y-4">
-              <div className="flex flex-col gap-3 xl:flex-row xl:items-end xl:justify-between">
+            <section ref={queueLanesRef} className="scroll-mt-6 space-y-4">
+              <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
                 <div>
                   <p className="text-muted-foreground text-xs font-medium tracking-[0.18em] uppercase">
                     Queue Lanes
                   </p>
-                  <h2 className="mt-2 text-2xl font-semibold tracking-tight">
+                  <h2 className="mt-1 text-2xl font-semibold tracking-tight">
                     Queue status by worker lane
                   </h2>
-                  <p className="text-muted-foreground mt-2 max-w-3xl text-sm leading-relaxed">
-                    Each queue card shows live posture, backlog concentration,
-                    and failure density so you can decide whether to intervene
-                    or let the automation continue.
-                  </p>
                 </div>
                 <div className="flex flex-wrap gap-2">
-                  <Badge variant="outline" className="bg-background/80">
-                    {queuesWithBacklog} with backlog
-                  </Badge>
-                  <Badge variant="outline" className="bg-background/80">
-                    {pausedQueueCount} paused
-                  </Badge>
-                  <Badge variant="outline" className="bg-background/80">
-                    {workerlessQueueCount} without worker
-                  </Badge>
+                  {filterButtons.map((btn) => {
+                    const isActive = queueFilter === btn.id;
+                    return (
+                      <Button
+                        key={btn.id}
+                        type="button"
+                        size="sm"
+                        variant={isActive ? "default" : "outline"}
+                        className="h-8 gap-1.5 rounded-full text-xs"
+                        onClick={() => setQueueFilter(btn.id)}
+                      >
+                        <span>{btn.label}</span>
+                        <span
+                          className={cn(
+                            "rounded-full px-1.5 py-0.5 text-[11px] tabular-nums",
+                            isActive
+                              ? "bg-primary-foreground/20 text-primary-foreground"
+                              : "bg-muted text-muted-foreground",
+                          )}
+                        >
+                          {btn.count}
+                        </span>
+                      </Button>
+                    );
+                  })}
                 </div>
               </div>
 
               {queues.length === 0 ? (
                 <Card className="border-dashed shadow-sm">
-                  <CardContent className="flex min-h-44 items-center justify-center px-6 text-center">
+                  <CardContent className="flex min-h-40 items-center justify-center px-6 text-center">
                     <div>
                       <p className="font-medium">No queues reported</p>
                       <p className="text-muted-foreground mt-1 text-sm">
-                        Start the worker process or refresh the dashboard after
-                        BullMQ queues have been registered.
+                        Start the worker process or refresh after BullMQ queues
+                        are registered.
                       </p>
                     </div>
                   </CardContent>
                 </Card>
+              ) : filteredQueues.length === 0 ? (
+                <Card className="border-dashed shadow-sm">
+                  <CardContent className="flex min-h-32 flex-col items-center justify-center gap-3 px-6 text-center">
+                    <p className="text-muted-foreground text-sm">
+                      No queues match the selected filter.
+                    </p>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setQueueFilter("all")}
+                    >
+                      Show all queues
+                    </Button>
+                  </CardContent>
+                </Card>
               ) : (
-                <div className="grid gap-4 xl:grid-cols-2 2xl:grid-cols-3">
-                  {queues.map((queue) => (
+                <div className="grid gap-4 lg:grid-cols-2">
+                  {filteredQueues.map((queue) => (
                     <QueueCard
                       key={queue.name}
                       queue={queue}
@@ -899,19 +939,14 @@ export function WorkerStatusDashboard() {
               )}
             </section>
 
-            <section className="space-y-4">
+            <section ref={incidentsRef} className="scroll-mt-6 space-y-4">
               <div>
                 <p className="text-muted-foreground text-xs font-medium tracking-[0.18em] uppercase">
                   Automation & Incidents
                 </p>
-                <h2 className="mt-2 text-2xl font-semibold tracking-tight">
+                <h2 className="mt-1 text-2xl font-semibold tracking-tight">
                   Recurring jobs and failure history
                 </h2>
-                <p className="text-muted-foreground mt-2 max-w-3xl text-sm leading-relaxed">
-                  Schedule visibility and incident review sit side-by-side so
-                  you can correlate what should run next with what has recently
-                  gone wrong.
-                </p>
               </div>
 
               <div className="grid gap-6 2xl:grid-cols-[1.12fr_0.88fr]">
@@ -933,7 +968,9 @@ export function WorkerStatusDashboard() {
                   togglingJob={togglingJob}
                   onRetryJob={handleRetryFailedJob}
                   onRemoveJob={handleRemoveFailedJob}
-                  onClearAllFailed={handleClearAllFailed}
+                  onClearAllFailed={() =>
+                    setPendingConfirmation({ type: "clear-failed" })
+                  }
                   onDisableJob={(queueName, jobName) =>
                     handleToggleScheduledJob(queueName, jobName, false)
                   }
@@ -1021,6 +1058,49 @@ export function WorkerStatusDashboard() {
             )}
           </DialogContent>
         </Dialog>
+
+        <AlertDialog
+          open={pendingConfirmation !== null}
+          onOpenChange={(open) => {
+            if (!open) setPendingConfirmation(null);
+          }}
+        >
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>
+                {pendingConfirmation?.type === "pause-queue"
+                  ? `Pause ${getQueueMeta(pendingConfirmation.queueName).label} queue?`
+                  : pendingConfirmation?.type === "disable-job"
+                    ? `Disable scheduled job "${pendingConfirmation.jobName}"?`
+                    : `Clear all ${failedJobs.length} failed job${failedJobs.length === 1 ? "" : "s"}?`}
+              </AlertDialogTitle>
+              <AlertDialogDescription>
+                {pendingConfirmation?.type === "pause-queue"
+                  ? "Workers will stop picking up new jobs from this queue until it is resumed."
+                  : pendingConfirmation?.type === "disable-job"
+                    ? "This recurring job will be removed from Redis and will not run on schedule until re-enabled."
+                    : "This permanently removes all retained failed jobs across all queues from Redis."}
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Cancel</AlertDialogCancel>
+              <AlertDialogAction
+                className={
+                  pendingConfirmation?.type === "clear-failed"
+                    ? "bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                    : undefined
+                }
+                onClick={handleConfirmPendingAction}
+              >
+                {pendingConfirmation?.type === "pause-queue"
+                  ? "Pause queue"
+                  : pendingConfirmation?.type === "disable-job"
+                    ? "Disable schedule"
+                    : "Clear all"}
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       </div>
     </PermissionGuard>
   );

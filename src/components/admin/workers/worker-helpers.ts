@@ -167,6 +167,81 @@ export function getQueueState(queue: QueueStatusDto) {
   };
 }
 
+export type OperationalStatus = {
+  state: "offline" | "degraded" | "healthy";
+  label: string;
+  detail: string;
+  badgeClassName: string;
+};
+
+export function getOperationalStatus({
+  redisHealthy,
+  activeQueueCount,
+  totalQueues,
+  pausedQueueCount,
+  failedCount,
+}: {
+  redisHealthy: boolean;
+  activeQueueCount: number;
+  totalQueues: number;
+  pausedQueueCount: number;
+  failedCount: number;
+}): OperationalStatus {
+  if (!redisHealthy) {
+    return {
+      state: "offline",
+      label: "Broker unreachable",
+      detail: "Redis queue broker is not responding to health checks.",
+      badgeClassName: "border-rose-400/40 bg-rose-500/20 text-rose-100",
+    };
+  }
+
+  if (totalQueues > 0 && activeQueueCount === 0) {
+    return {
+      state: "offline",
+      label: "Workers offline",
+      detail:
+        pausedQueueCount === totalQueues
+          ? "All queues are paused."
+          : `No active workers attached across ${totalQueues} queue${totalQueues === 1 ? "" : "s"}.`,
+      badgeClassName: "border-rose-400/40 bg-rose-500/20 text-rose-100",
+    };
+  }
+
+  if (
+    activeQueueCount < totalQueues ||
+    pausedQueueCount > 0 ||
+    failedCount > 0
+  ) {
+    const reasons: string[] = [];
+    const workerless = totalQueues - activeQueueCount - pausedQueueCount;
+    if (workerless > 0) {
+      reasons.push(
+        `${workerless} queue${workerless === 1 ? "" : "s"} without workers`,
+      );
+    }
+    if (pausedQueueCount > 0) {
+      reasons.push(`${pausedQueueCount} paused`);
+    }
+    if (failedCount > 0) {
+      reasons.push(`${failedCount} failed job${failedCount === 1 ? "" : "s"}`);
+    }
+    return {
+      state: "degraded",
+      label: "Degraded",
+      detail: reasons.join(" · ") || "One or more queues require attention.",
+      badgeClassName: "border-amber-400/40 bg-amber-500/20 text-amber-100",
+    };
+  }
+
+  return {
+    state: "healthy",
+    label: "Healthy",
+    detail: "Redis and all worker lanes are operating normally.",
+    badgeClassName: "border-emerald-400/40 bg-emerald-500/20 text-emerald-100",
+  };
+}
+
 export function summarizeError(message?: string): string {
   if (!message) return "Unknown error";
   return message.length > 140 ? `${message.slice(0, 140)}...` : message;

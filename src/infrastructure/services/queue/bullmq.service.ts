@@ -472,19 +472,18 @@ export class BullMQService implements IJobQueueService {
     }
   }
 
-  async hasActiveWorkers(queueName: string): Promise<boolean> {
+  async getWorkerCount(queueName: string): Promise<number> {
     try {
       const queue = await this.getQueue(queueName);
       const count = await queue.getWorkersCount();
-      const hasWorkers = count > 0;
 
       this.logger.debug("[JobQueue] Worker status", {
         queueName,
         workerCount: count,
-        hasWorkers,
+        hasWorkers: count > 0,
       });
 
-      return hasWorkers;
+      return count;
     } catch (error) {
       this.logger.warn(
         `[JobQueue] Failed to check worker status for '${queueName}'`,
@@ -492,8 +491,12 @@ export class BullMQService implements IJobQueueService {
           error: error instanceof Error ? error.message : String(error),
         },
       );
-      return false;
+      return 0;
     }
+  }
+
+  async hasActiveWorkers(queueName: string): Promise<boolean> {
+    return (await this.getWorkerCount(queueName)) > 0;
   }
 
   async findJob(

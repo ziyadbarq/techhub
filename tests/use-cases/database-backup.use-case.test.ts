@@ -187,6 +187,9 @@ class MockJobQueue implements IJobQueueService {
   async getQueueMetrics() {
     return { waiting: 0, active: 0, completed: 0, failed: 0, delayed: 0 };
   }
+  async getWorkerCount(): Promise<number> {
+    return 1;
+  }
   async hasActiveWorkers(): Promise<boolean> {
     return true;
   }

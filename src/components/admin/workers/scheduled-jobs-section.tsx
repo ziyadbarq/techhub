@@ -37,15 +37,20 @@ export function ScheduledJobsSection({
     enabled: boolean,
   ) => void;
 }) {
-  const nextScheduled = jobs.find((j) => j.enabled && j.nextRun > 0);
+  const nextScheduled = jobs.find(
+    (j) => j.registered && j.enabled && j.nextRun > 0,
+  );
   const disabledCount = jobs.filter((j) => !j.enabled).length;
+  const unregisteredCount = jobs.filter(
+    (j) => j.enabled && !j.registered,
+  ).length;
 
   return (
     <Card className="border-border/60 overflow-hidden shadow-sm">
       <CardHeader className="bg-muted/20 space-y-4 border-b pb-5">
         <div className="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
           <div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <Clock className="text-muted-foreground h-5 w-5" />
               <CardTitle>Scheduled jobs</CardTitle>
               <Badge variant="secondary">{jobs.length}</Badge>
@@ -55,6 +60,11 @@ export function ScheduledJobsSection({
                   className="border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-400"
                 >
                   {disabledCount} disabled
+                </Badge>
+              ) : null}
+              {unregisteredCount > 0 ? (
+                <Badge variant="outline" className="text-muted-foreground">
+                  {unregisteredCount} not registered
                 </Badge>
               ) : null}
             </div>
@@ -92,6 +102,7 @@ export function ScheduledJobsSection({
               const isNextUp = nextScheduled?.key === job.key;
               const isToggling = togglingJob === job.name;
               const isDisabled = !job.enabled;
+              const isUnregistered = job.enabled && !job.registered;
 
               return (
                 <div
@@ -100,9 +111,11 @@ export function ScheduledJobsSection({
                     "bg-background/85 relative overflow-hidden rounded-2xl border p-4 shadow-sm transition-opacity",
                     isDisabled
                       ? "bg-muted/30 border-amber-200/70 opacity-85 dark:border-amber-900/50"
-                      : isNextUp
-                        ? "border-emerald-200 bg-emerald-50/40 dark:border-emerald-800/50 dark:bg-emerald-950/30"
-                        : "border-border/60",
+                      : isUnregistered
+                        ? "bg-muted/20 border-border/70 border-dashed"
+                        : isNextUp
+                          ? "border-emerald-200 bg-emerald-50/40 dark:border-emerald-800/50 dark:bg-emerald-950/30"
+                          : "border-border/60",
                   )}
                 >
                   <div
@@ -110,9 +123,11 @@ export function ScheduledJobsSection({
                       "absolute inset-y-5 left-0 w-1 rounded-full",
                       isDisabled
                         ? "bg-amber-400"
-                        : isNextUp
-                          ? "bg-emerald-500"
-                          : "bg-slate-300 dark:bg-slate-600",
+                        : isUnregistered
+                          ? "bg-slate-300 dark:bg-slate-600"
+                          : isNextUp
+                            ? "bg-emerald-500"
+                            : "bg-slate-300 dark:bg-slate-600",
                     )}
                   />
                   <div className="pl-4">
@@ -128,6 +143,13 @@ export function ScheduledJobsSection({
                               className="border-amber-300 bg-amber-50 text-amber-700 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-400"
                             >
                               Disabled
+                            </Badge>
+                          ) : isUnregistered ? (
+                            <Badge
+                              variant="outline"
+                              className="text-muted-foreground"
+                            >
+                              Not registered
                             </Badge>
                           ) : isNextUp ? (
                             <Badge variant="secondary">Next up</Badge>
@@ -175,7 +197,9 @@ export function ScheduledJobsSection({
                         <p className="mt-1 text-lg font-semibold">
                           {isDisabled
                             ? "Paused"
-                            : formatRelativeTime(job.nextRun)}
+                            : isUnregistered
+                              ? "Worker offline"
+                              : formatRelativeTime(job.nextRun)}
                         </p>
                       </div>
                     </div>
@@ -207,7 +231,9 @@ export function ScheduledJobsSection({
                         <p className="mt-2 text-sm font-medium">
                           {isDisabled
                             ? "Schedule disabled"
-                            : formatAbsoluteTime(job.nextRun)}
+                            : isUnregistered
+                              ? "Not registered in Redis"
+                              : formatAbsoluteTime(job.nextRun)}
                         </p>
                       </div>
                     </div>
