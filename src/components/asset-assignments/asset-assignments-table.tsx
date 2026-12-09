@@ -56,7 +56,7 @@ export function AssetAssignmentsTable({
           <div className="flex items-center gap-2">
             <EntityDisplay name={row.original.assetTag} icon={Tag} />
             {isPrimary && (
-              <Star className="fill-barq-yellow text-barq-yellow h-3 w-3" />
+              <Star className="fill-barq-yellow text-brand-text h-3 w-3" />
             )}
           </div>
         );

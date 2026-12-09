@@ -29,7 +29,7 @@ export const SidebarFooter = React.memo(function SidebarFooter({
 }: SidebarFooterProps) {
   return (
     <div
-      className="border-t p-4"
+      className="border-sidebar-border border-t p-4"
       role="contentinfo"
       aria-label="Site information"
     >
@@ -37,15 +37,15 @@ export const SidebarFooter = React.memo(function SidebarFooter({
         {!isCollapsed ? (
           // Expanded state: Full branding card
           <div className="space-y-2">
-            <div className="bg-barq-light-blue/20 dark:bg-barq-light-blue/10 border-barq-light-blue/30 dark:border-barq-light-blue/20 hover:bg-barq-light-blue/30 dark:hover:bg-barq-light-blue/15 flex items-center gap-2.5 rounded-lg border p-2.5 transition-all">
-              <div className="bg-barq-yellow flex h-7 w-7 items-center justify-center rounded-md shadow-sm">
-                <Sparkles className="text-barq-black h-4 w-4" />
+            <div className="flex items-center gap-2.5 rounded-lg border border-white/10 bg-white/5 p-2.5 transition-all hover:bg-white/10">
+              <div className="bg-brand-accent flex h-7 w-7 items-center justify-center rounded-md shadow-sm">
+                <Sparkles className="text-brand-accent-foreground h-4 w-4" />
               </div>
               <div className="min-w-0 flex-1">
-                <p className="text-muted-foreground text-xs font-medium">
+                <p className="text-sidebar-muted text-xs font-medium">
                   Powered by
                 </p>
-                <p className="text-foreground text-sm font-bold">
+                <p className="text-sidebar-foreground text-sm font-bold">
                   {BRANDING.ai.name}
                 </p>
               </div>
@@ -56,8 +56,8 @@ export const SidebarFooter = React.memo(function SidebarFooter({
           <Tooltip>
             <TooltipTrigger asChild>
               <div className="flex justify-center">
-                <div className="bg-barq-yellow flex h-7 w-7 items-center justify-center rounded-md shadow-sm transition-transform hover:scale-110">
-                  <Sparkles className="text-barq-black h-4 w-4" />
+                <div className="bg-brand-accent flex h-7 w-7 items-center justify-center rounded-md shadow-sm transition-transform hover:scale-110">
+                  <Sparkles className="text-brand-accent-foreground h-4 w-4" />
                 </div>
               </div>
             </TooltipTrigger>

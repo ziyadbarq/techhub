@@ -28,7 +28,7 @@ function StatCard({
   value,
   icon,
   description,
-  color = "text-barq-yellow",
+  color = "text-brand-text",
 }: StatCardProps) {
   return (
     <Card className="transition-shadow hover:shadow-md">

@@ -289,7 +289,7 @@ export function RoleForm({ role, mode, sourceRole }: RoleFormProps) {
 
             {isSystemRole && (
               <div className="border-barq-yellow bg-barq-yellow/10 rounded-lg border p-4">
-                <p className="text-barq-yellow text-sm">
+                <p className="text-brand-text text-sm">
                   This is a system role. Some fields are read-only to protect
                   system integrity.
                 </p>

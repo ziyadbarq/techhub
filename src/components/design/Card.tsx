@@ -57,9 +57,9 @@ export function Card({
   const surface =
     tone === "dark"
       ? "bg-muted text-foreground"
-      : "bg-card text-card-foreground";
+      : "surface-card text-card-foreground";
   const padding = size === "feature" ? "p-6" : "p-5";
-  const border = bordered || tone !== "white" ? "border shadow-sm" : "";
+  const border = bordered || tone !== "white" ? "border border-border" : "";
 
   return (
     <div

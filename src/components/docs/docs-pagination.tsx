@@ -33,11 +33,11 @@ export function DocsPagination({ pagination, className }: DocsPaginationProps) {
           href={previous.href}
           className="group hover:border-barq-yellow hover:bg-barq-yellow/5 flex flex-1 flex-col items-start gap-1 rounded-lg border p-4 transition-colors"
         >
-          <div className="text-muted-foreground group-hover:text-barq-yellow flex items-center gap-1 text-sm">
+          <div className="text-muted-foreground group-hover:text-brand-text flex items-center gap-1 text-sm">
             <ChevronLeft className="h-4 w-4" />
             <span>Previous</span>
           </div>
-          <span className="group-hover:text-barq-yellow font-medium">
+          <span className="group-hover:text-brand-text font-medium">
             {previous.title}
           </span>
         </Link>
@@ -51,11 +51,11 @@ export function DocsPagination({ pagination, className }: DocsPaginationProps) {
           href={next.href}
           className="group hover:border-barq-yellow hover:bg-barq-yellow/5 flex flex-1 flex-col items-end gap-1 rounded-lg border p-4 text-right transition-colors"
         >
-          <div className="text-muted-foreground group-hover:text-barq-yellow flex items-center gap-1 text-sm">
+          <div className="text-muted-foreground group-hover:text-brand-text flex items-center gap-1 text-sm">
             <span>Next</span>
             <ChevronRight className="h-4 w-4" />
           </div>
-          <span className="group-hover:text-barq-yellow font-medium">
+          <span className="group-hover:text-brand-text font-medium">
             {next.title}
           </span>
         </Link>

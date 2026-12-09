@@ -26,7 +26,7 @@ export function WelcomeBannerWidget() {
 
   if (isLoading) {
     return (
-      <Card className="from-primary/10 to-primary/5 bg-gradient-to-r">
+      <Card className="border-border border-l-brand-accent bg-card border-l-4 shadow-xs">
         <CardContent className="py-6">
           <div className="space-y-2">
             <Skeleton className="h-8 w-64" />
@@ -40,12 +40,14 @@ export function WelcomeBannerWidget() {
   const displayName = hasLinkedPerson ? person?.firstName || "User" : "User";
 
   return (
-    <Card className="from-primary/10 to-primary/5 border-none bg-gradient-to-r">
+    <Card className="border-border border-l-brand-accent bg-card border-l-4 shadow-xs">
       <CardContent className="py-6">
-        <h1 className="text-2xl font-bold tracking-tight">
+        <h1 className="text-foreground text-2xl font-bold tracking-tight">
           {getGreeting()}, {displayName}
         </h1>
-        <p className="text-muted-foreground mt-1">{getFormattedDate()}</p>
+        <p className="text-muted-foreground mt-1 text-sm">
+          {getFormattedDate()}
+        </p>
       </CardContent>
     </Card>
   );

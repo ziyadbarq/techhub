@@ -137,7 +137,7 @@ function SidebarComponent({ className }: SidebarProps) {
         role="navigation"
         aria-label="Main navigation"
         className={cn(
-          "bg-sidebar fixed top-0 left-0 z-40 flex h-screen flex-col border-r transition-all duration-300",
+          "bg-sidebar border-sidebar-border fixed top-0 left-0 z-40 flex h-screen flex-col border-r transition-all duration-300",
           isCollapsed ? "w-16" : "w-64",
           isMobileOpen ? "translate-x-0" : "-translate-x-full md:translate-x-0",
           className,
@@ -275,7 +275,7 @@ const CollapsibleGroupHeader = React.memo(function CollapsibleGroupHeader({
 }: CollapsibleGroupHeaderProps) {
   if (!group.collapsible) {
     return (
-      <h3 className="text-muted-foreground px-3 text-xs font-semibold tracking-wider whitespace-nowrap uppercase">
+      <h3 className="text-sidebar-muted px-3 text-xs font-semibold tracking-wider whitespace-nowrap uppercase">
         {group.title}
       </h3>
     );
@@ -284,7 +284,7 @@ const CollapsibleGroupHeader = React.memo(function CollapsibleGroupHeader({
   return (
     <button
       onClick={onToggle}
-      className="text-muted-foreground hover:text-foreground flex w-full min-w-0 items-center gap-2 px-3 py-1 text-xs font-semibold tracking-wider uppercase transition-colors"
+      className="text-sidebar-muted hover:text-sidebar-foreground flex w-full min-w-0 items-center gap-2 px-3 py-1 text-xs font-semibold tracking-wider uppercase transition-colors"
       aria-expanded={isExpanded}
       aria-label={`${isExpanded ? "Collapse" : "Expand"} ${group.title} group`}
     >
@@ -397,11 +397,11 @@ const NestedNavItem = React.memo(function NestedNavItem({
         // icon and label never shift sideways when an item becomes active.
         "relative flex min-w-0 items-center gap-3 rounded-lg border-l-3 border-transparent px-3 py-2.5 text-sm font-medium transition-colors duration-200",
         // Default state
-        "hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
+        "text-sidebar-foreground/85 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
         // Active state - accent background with yellow border (exact match only)
         isActive &&
           !isSection &&
-          "bg-sidebar-accent text-sidebar-accent-foreground border-barq-yellow font-semibold",
+          "bg-sidebar-accent text-sidebar-accent-foreground border-brand-accent font-semibold",
         // Section state - subtle highlight (parent of active route, or prefix match)
         isSection && "bg-sidebar-accent/50",
         // Collapsed state centering

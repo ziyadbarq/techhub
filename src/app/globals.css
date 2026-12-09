@@ -52,13 +52,7 @@
 }
 
 @layer base {
-  * {
-    border-color: hsl(var(--border));
-  }
-
   body {
-    background-color: hsl(var(--background));
-    color: hsl(var(--foreground));
     font-family: var(--font-barq);
     font-feature-settings:
       "rlig" 1,
@@ -82,17 +76,17 @@
   }
 
   ::-webkit-scrollbar-thumb {
-    background-color: hsl(var(--foreground) / 0.2);
+    background-color: color-mix(in oklch, var(--foreground) 22%, transparent);
     border-radius: 0.25rem;
   }
 
   ::-webkit-scrollbar-thumb:hover {
-    background-color: hsl(var(--foreground) / 0.4);
+    background-color: color-mix(in oklch, var(--foreground) 40%, transparent);
   }
 
   /* Dark mode specific scrollbar for better visibility */
   .dark ::-webkit-scrollbar-thumb {
-    background-color: hsl(var(--foreground) / 0.3);
+    background-color: color-mix(in oklch, var(--foreground) 28%, transparent);
   }
 
   .dark ::-webkit-scrollbar-thumb:hover {
@@ -147,9 +141,22 @@
   --color-chart-4: var(--chart-4);
   --color-chart-5: var(--chart-5);
 
+  /* Brand Fill vs. Brand Text (WCAG-AA split) */
+  --color-brand-accent: var(--brand-accent);
+  --color-brand-accent-foreground: var(--brand-accent-foreground);
+  --color-brand-text: var(--brand-text);
+
+  /* Header Chrome Tokens */
+  --color-header: var(--header);
+  --color-header-foreground: var(--header-foreground);
+  --color-header-muted: var(--header-muted);
+  --color-header-accent: var(--header-accent);
+  --color-header-border: var(--header-border);
+
   /* Sidebar Tokens */
   --color-sidebar: var(--sidebar);
   --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-muted: var(--sidebar-muted);
   --color-sidebar-primary: var(--sidebar-primary);
   --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
   --color-sidebar-accent: var(--sidebar-accent);
@@ -162,105 +169,190 @@
 /* ============================================
    THEME COLORS - OKLCH Color Space
    ============================================
-   Light mode base theme - Enhanced for better visual hierarchy
+   Light mode: Barq Obsidian dark chrome (#16181D)
+   + Cool off-white workspace canvas + pure white cards
    ============================================ */
 :root {
   --radius: 0.625rem;
-  --background: oklch(0.99 0 0); /* Slightly off-white for better contrast */
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0); /* Pure white for cards to stand out */
-  --card-foreground: oklch(0.145 0 0);
+
+  /* Workspace Surfaces (WCAG AA >= 4.5:1) */
+  --background: oklch(0.962 0.005 250);
+  --foreground: oklch(0.165 0.012 260);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.165 0.012 260);
   --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
+  --popover-foreground: oklch(0.165 0.012 260);
+  --primary: oklch(0.205 0.012 260);
   --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.95 0 0); /* Slightly darker for better distinction */
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.96 0 0); /* Better contrast for muted sections */
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.95 0 0); /* Matches secondary for consistency */
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  /* Text on red (badges, delete buttons): never left to inherit. */
+  --secondary: oklch(0.935 0.006 250);
+  --secondary-foreground: oklch(0.205 0.012 260);
+  --muted: oklch(0.935 0.006 250);
+  --muted-foreground: oklch(0.44 0.012 250);
+  --accent: oklch(0.93 0.008 250);
+  --accent-foreground: oklch(0.165 0.012 260);
+  --destructive: oklch(0.55 0.23 26);
   --destructive-foreground: oklch(0.985 0 0);
-  --success: oklch(0.68 0.19 145);
-  --warning: oklch(0.76 0.17 65);
-  --info: oklch(0.61 0.24 255);
-  --border: oklch(0.9 0 0); /* More visible borders */
-  --input: oklch(0.94 0 0); /* Slightly darker for input fields */
-  --ring: oklch(0.708 0 0);
-  --chart-1: oklch(0.646 0.222 41.116);
-  --chart-2: oklch(0.6 0.118 184.704);
-  --chart-3: oklch(0.398 0.07 227.392);
-  --chart-4: oklch(0.828 0.189 84.429);
-  --chart-5: oklch(0.769 0.188 70.08);
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.9 0 0); /* More visible sidebar borders */
-  --sidebar-ring: oklch(0.708 0 0);
+  --success: oklch(0.58 0.17 148);
+  --success-foreground: oklch(0.985 0 0);
+  --warning: oklch(0.72 0.16 68);
+  --warning-foreground: oklch(0.18 0.01 260);
+  --info: oklch(0.56 0.21 255);
+  --info-foreground: oklch(0.985 0 0);
+  --border: oklch(0.875 0.008 250);
+  --input: oklch(0.84 0.008 250);
+  --ring: oklch(0.52 0.015 255);
+
+  /* Brand Fill vs. Brand Text (AA safe on white) */
+  --brand-accent: #ffda00;
+  --brand-accent-foreground: #16181d;
+  --brand-text: oklch(0.52 0.145 75);
+
+  /* Chart Colors */
+  --chart-1: oklch(0.6 0.21 41);
+  --chart-2: oklch(0.55 0.13 185);
+  --chart-3: oklch(0.42 0.09 230);
+  --chart-4: oklch(0.74 0.17 82);
+  --chart-5: oklch(0.68 0.18 65);
+
+  /* Barq Obsidian Chrome (Dark Header & Dark Sidebar in Light Mode) */
+  --header: oklch(0.205 0.012 260);
+  --header-foreground: oklch(0.96 0.004 260);
+  --header-muted: oklch(0.73 0.01 260);
+  --header-accent: oklch(0.275 0.014 260);
+  --header-border: oklch(1 0 0 / 10%);
+
+  --sidebar: oklch(0.205 0.012 260);
+  --sidebar-foreground: oklch(0.96 0.004 260);
+  --sidebar-muted: oklch(0.73 0.01 260);
+  --sidebar-primary: #ffda00;
+  --sidebar-primary-foreground: #16181d;
+  --sidebar-accent: oklch(0.275 0.014 260);
+  --sidebar-accent-foreground: oklch(0.985 0 0);
+  --sidebar-border: oklch(1 0 0 / 10%);
+  --sidebar-ring: #ffda00;
+
+  /* Refined Enterprise 3D Elevation & Gradient Tokens (Light) */
+  --surface-card-bg: linear-gradient(
+    180deg,
+    oklch(1 0 0) 0%,
+    oklch(0.986 0.003 250) 100%
+  );
+  --surface-floating-bg: linear-gradient(
+    180deg,
+    oklch(1 0 0) 0%,
+    oklch(0.992 0.002 250) 100%
+  );
+  --shadow-surface:
+    inset 0 1px 0 oklch(1 0 0 / 90%), 0 1px 2px oklch(0.18 0.015 260 / 6%),
+    0 4px 12px -2px oklch(0.18 0.015 260 / 7%);
+  --shadow-surface-hover:
+    inset 0 1px 0 oklch(1 0 0 / 95%), 0 4px 8px -2px oklch(0.18 0.015 260 / 8%),
+    0 14px 28px -6px oklch(0.18 0.015 260 / 12%);
+  --shadow-floating:
+    inset 0 1px 0 oklch(1 0 0 / 95%),
+    0 8px 16px -4px oklch(0.18 0.015 260 / 10%),
+    0 24px 48px -12px oklch(0.18 0.015 260 / 18%);
+  --shadow-button:
+    inset 0 1px 0 oklch(1 0 0 / 28%), 0 1px 2px oklch(0.18 0.015 260 / 12%),
+    0 2px 6px -1px oklch(0.18 0.015 260 / 10%);
+  --shadow-input:
+    inset 0 1px 2px oklch(0.18 0.015 260 / 7%), 0 1px 0 oklch(1 0 0 / 80%);
+  --chrome-header-bg: linear-gradient(
+    180deg,
+    oklch(0.245 0.014 260) 0%,
+    oklch(0.195 0.012 260) 100%
+  );
 }
 
 /* ============================================
    DARK MODE THEME
    ============================================
-   Dark mode color overrides - Adjusted for proper gray tones
+   Deep Obsidian chrome < Slate-charcoal canvas < Elevated cards
    ============================================ */
 .dark {
-  --background: oklch(
-    0.2 0 0
-  ); /* Elevated from 0.145 - proper dark gray background */
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(
-    0.25 0 0
-  ); /* Elevated from 0.205 - medium-dark gray for cards */
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(
-    0.25 0 0
-  ); /* Elevated from 0.205 - medium-dark gray for dialogs/popovers */
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(
-    0.3 0 0
-  ); /* Elevated from 0.269 - lighter gray for secondary elements */
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(
-    0.28 0 0
-  ); /* Elevated from 0.269 - subtle gray for muted sections */
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.3 0 0); /* Elevated from 0.269 - lighter gray for accents */
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
+  --background: oklch(0.195 0.01 260);
+  --foreground: oklch(0.97 0.004 260);
+  --card: oklch(0.24 0.011 260);
+  --card-foreground: oklch(0.97 0.004 260);
+  --popover: oklch(0.26 0.012 260);
+  --popover-foreground: oklch(0.97 0.004 260);
+  --primary: oklch(0.94 0.005 260);
+  --primary-foreground: oklch(0.18 0.01 260);
+  --secondary: oklch(0.295 0.012 260);
+  --secondary-foreground: oklch(0.97 0.004 260);
+  --muted: oklch(0.275 0.011 260);
+  --muted-foreground: oklch(0.74 0.01 260);
+  --accent: oklch(0.3 0.012 260);
+  --accent-foreground: oklch(0.97 0.004 260);
+  --destructive: oklch(0.68 0.2 24);
   --destructive-foreground: oklch(0.985 0 0);
-  --success: oklch(0.68 0.19 145);
-  --warning: oklch(0.76 0.17 65);
-  --info: oklch(0.61 0.24 255);
-  --border: oklch(1 0 0 / 15%); /* Slightly more visible borders */
-  --input: oklch(1 0 0 / 18%); /* Slightly more visible input backgrounds */
-  --ring: oklch(0.556 0 0);
-  --chart-1: oklch(0.488 0.243 264.376);
-  --chart-2: oklch(0.696 0.17 162.48);
-  --chart-3: oklch(0.769 0.188 70.08);
-  --chart-4: oklch(0.627 0.265 303.9);
-  --chart-5: oklch(0.645 0.246 16.439);
-  --sidebar: oklch(
-    0.23 0 0
-  ); /* Elevated from 0.205 - proper dark gray for sidebar */
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(
-    0.3 0 0
-  ); /* Elevated from 0.269 - lighter gray for sidebar accents */
+  --success: oklch(0.68 0.18 148);
+  --success-foreground: oklch(0.16 0.01 260);
+  --warning: oklch(0.78 0.16 70);
+  --warning-foreground: oklch(0.16 0.01 260);
+  --info: oklch(0.68 0.2 255);
+  --info-foreground: oklch(0.16 0.01 260);
+  --border: oklch(1 0 0 / 13%);
+  --input: oklch(1 0 0 / 17%);
+  --ring: oklch(0.68 0.015 260);
+
+  /* Brand Fill vs. Brand Text (Bright Barq Yellow is 13:1 on obsidian) */
+  --brand-accent: #ffda00;
+  --brand-accent-foreground: #16181d;
+  --brand-text: #ffda00;
+
+  --chart-1: oklch(0.62 0.21 260);
+  --chart-2: oklch(0.7 0.17 162);
+  --chart-3: oklch(0.8 0.18 75);
+  --chart-4: oklch(0.68 0.22 304);
+  --chart-5: oklch(0.68 0.21 18);
+
+  /* Deep Obsidian Chrome (sits deeper than canvas) */
+  --header: oklch(0.165 0.01 260);
+  --header-foreground: oklch(0.97 0.004 260);
+  --header-muted: oklch(0.73 0.01 260);
+  --header-accent: oklch(0.24 0.012 260);
+  --header-border: oklch(1 0 0 / 10%);
+
+  --sidebar: oklch(0.165 0.01 260);
+  --sidebar-foreground: oklch(0.97 0.004 260);
+  --sidebar-muted: oklch(0.73 0.01 260);
+  --sidebar-primary: #ffda00;
+  --sidebar-primary-foreground: #16181d;
+  --sidebar-accent: oklch(0.24 0.012 260);
   --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(
-    1 0 0 / 15%
-  ); /* Slightly more visible sidebar borders */
-  --sidebar-ring: oklch(0.556 0 0);
+  --sidebar-border: oklch(1 0 0 / 10%);
+  --sidebar-ring: #ffda00;
+
+  /* Refined Enterprise 3D Elevation & Gradient Tokens (Dark) */
+  --surface-card-bg: linear-gradient(
+    180deg,
+    oklch(0.258 0.011 260) 0%,
+    oklch(0.228 0.011 260) 100%
+  );
+  --surface-floating-bg: linear-gradient(
+    180deg,
+    oklch(0.278 0.012 260) 0%,
+    oklch(0.24 0.012 260) 100%
+  );
+  --shadow-surface:
+    inset 0 1px 0 oklch(1 0 0 / 8%), 0 1px 2px oklch(0 0 0 / 28%),
+    0 6px 16px -4px oklch(0 0 0 / 34%);
+  --shadow-surface-hover:
+    inset 0 1px 0 oklch(1 0 0 / 14%), 0 6px 12px -2px oklch(0 0 0 / 36%),
+    0 18px 34px -8px oklch(0 0 0 / 48%);
+  --shadow-floating:
+    inset 0 1px 0 oklch(1 0 0 / 12%), 0 12px 24px -6px oklch(0 0 0 / 45%),
+    0 28px 56px -12px oklch(0 0 0 / 60%);
+  --shadow-button:
+    inset 0 1px 0 oklch(1 0 0 / 16%), 0 1px 2px oklch(0 0 0 / 32%),
+    0 3px 8px -2px oklch(0 0 0 / 28%);
+  --shadow-input: inset 0 1px 3px oklch(0 0 0 / 35%), 0 1px 0 oklch(1 0 0 / 5%);
+  --chrome-header-bg: linear-gradient(
+    180deg,
+    oklch(0.205 0.012 260) 0%,
+    oklch(0.155 0.01 260) 100%
+  );
 }
 
 /* ============================================
@@ -311,6 +403,77 @@
   }
 
   /* ============================================
+     REFINED ENTERPRISE 3D ELEVATION UTILITIES
+     ============================================ */
+  .surface-card {
+    background: var(--surface-card-bg);
+    box-shadow: var(--shadow-surface);
+  }
+
+  .surface-interactive {
+    background: var(--surface-card-bg);
+    box-shadow: var(--shadow-surface);
+    transition:
+      transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 200ms cubic-bezier(0.22, 1, 0.36, 1),
+      border-color 200ms ease;
+  }
+
+  .surface-interactive:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-surface-hover);
+  }
+
+  .surface-floating {
+    background: var(--surface-floating-bg);
+    box-shadow: var(--shadow-floating);
+  }
+
+  .surface-obsidian {
+    background:
+      radial-gradient(
+        circle at 15% 15%,
+        color-mix(in oklch, var(--brand-accent) 11%, transparent) 0%,
+        transparent 52%
+      ),
+      linear-gradient(
+        160deg,
+        oklch(0.225 0.014 260) 0%,
+        oklch(0.155 0.011 260) 100%
+      );
+    color: var(--header-foreground);
+    box-shadow:
+      inset 0 1px 0 oklch(1 0 0 / 9%),
+      0 10px 30px -10px oklch(0 0 0 / 40%);
+  }
+
+  .btn-tactile {
+    box-shadow: var(--shadow-button);
+    transition:
+      transform 140ms ease,
+      box-shadow 140ms ease,
+      background-color 140ms ease,
+      border-color 140ms ease;
+  }
+
+  .btn-tactile:hover:not(:disabled) {
+    transform: translateY(-0.5px);
+  }
+
+  .btn-tactile:active:not(:disabled) {
+    transform: translateY(0.5px);
+  }
+
+  .input-recessed {
+    box-shadow: var(--shadow-input);
+  }
+
+  .chrome-header-gradient {
+    background: var(--chrome-header-bg);
+    box-shadow: inset 0 1px 0 oklch(1 0 0 / 8%);
+  }
+
+  /* ============================================
      Custom checkbox (Flowbit / workflows)
      ============================================
      Replaces the OS-native square with a themed one that:
@@ -348,14 +511,14 @@
     border-color: var(--color-brand-yellow-deep);
   }
   .custom-checkbox:checked {
-    background-color: var(--color-brand-yellow);
+    background-color: var(--brand-accent);
     border-color: var(--color-brand-yellow-deep);
   }
   .custom-checkbox:checked::after {
     content: "";
     width: 0.35rem;
     height: 0.65rem;
-    border: solid var(--color-ink-deep);
+    border: solid var(--brand-accent-foreground);
     border-width: 0 2px 2px 0;
     transform: rotate(45deg) translate(-1px, -1px);
     display: block;
@@ -366,14 +529,14 @@
     background-color: var(--color-surface-soft);
   }
   .custom-checkbox:indeterminate {
-    background-color: var(--color-brand-yellow);
+    background-color: var(--brand-accent);
     border-color: var(--color-brand-yellow-deep);
   }
   .custom-checkbox:indeterminate::after {
     content: "";
     width: 0.6rem;
     height: 2px;
-    background-color: var(--color-ink-deep);
+    background-color: var(--brand-accent-foreground);
     border: 0;
     transform: none;
   }

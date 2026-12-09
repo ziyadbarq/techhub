@@ -106,13 +106,13 @@ function QuickLink({ title, description, icon: Icon, href }: QuickLinkProps) {
       className="group hover:border-barq-yellow hover:bg-barq-yellow/5 flex items-start gap-4 rounded-lg border p-4 transition-all"
     >
       <div className="bg-barq-yellow/10 group-hover:bg-barq-yellow/20 flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg transition-colors">
-        <Icon className="text-barq-yellow h-5 w-5" />
+        <Icon className="text-brand-text h-5 w-5" />
       </div>
       <div className="min-w-0 flex-1">
-        <h3 className="group-hover:text-barq-yellow font-medium">{title}</h3>
+        <h3 className="group-hover:text-brand-text font-medium">{title}</h3>
         <p className="text-muted-foreground mt-1 text-sm">{description}</p>
       </div>
-      <ArrowRight className="text-muted-foreground group-hover:text-barq-yellow h-5 w-5 flex-shrink-0 transition-transform group-hover:translate-x-1" />
+      <ArrowRight className="text-muted-foreground group-hover:text-brand-text h-5 w-5 flex-shrink-0 transition-transform group-hover:translate-x-1" />
     </Link>
   );
 }
@@ -132,7 +132,7 @@ function ActivityFeed({ activities }: { activities: ActivityItem[] }) {
       case "create":
         return "text-success";
       case "update":
-        return "text-barq-yellow";
+        return "text-brand-text";
       case "delete":
         return "text-destructive";
       default:
@@ -337,7 +337,7 @@ export default function AdminDashboardPage() {
       <Card className="bg-barq-yellow/5 border-barq-yellow/20">
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
-            <Activity className="text-barq-yellow h-5 w-5" />
+            <Activity className="text-brand-text h-5 w-5" />
             System Status
           </CardTitle>
         </CardHeader>

@@ -126,18 +126,18 @@ export function Header() {
   }, [router]);
 
   return (
-    <header className="bg-background/95 supports-[backdrop-filter]:bg-background/60 sticky top-0 z-30 flex h-16 items-center gap-4 border-b pr-4 pl-16 backdrop-blur md:pr-6 md:pl-6">
+    <header className="chrome-header-gradient text-header-foreground border-header-border sticky top-0 z-30 flex h-16 items-center gap-4 border-b pr-4 pl-16 shadow-[0_4px_16px_-4px_rgba(0,0,0,0.28)] md:pr-6 md:pl-6">
       {/* Breadcrumbs */}
       <nav
         className="flex flex-1 items-center gap-2 text-sm"
         aria-label="Breadcrumb"
       >
         {isDocsRoute && docsBreadcrumbs ? (
-          <ol className="text-muted-foreground flex items-center space-x-2">
+          <ol className="text-header-muted flex items-center space-x-2">
             <li>
               <Link
                 href="/dashboard"
-                className="hover:text-foreground transition-colors"
+                className="hover:text-header-foreground transition-colors"
               >
                 <House className="h-4 w-4" />
                 <span className="sr-only">Home</span>
@@ -154,7 +154,7 @@ export function Header() {
                   {crumb.path && !isLast ? (
                     <Link
                       href={crumb.path}
-                      className="hover:text-foreground transition-colors"
+                      className="hover:text-header-foreground transition-colors"
                     >
                       {crumb.label}
                     </Link>
@@ -162,7 +162,7 @@ export function Header() {
                     <span
                       className={cn(
                         "transition-colors",
-                        isLast ? "text-foreground font-medium" : "",
+                        isLast ? "text-header-foreground font-medium" : "",
                       )}
                     >
                       {crumb.label}
@@ -175,14 +175,14 @@ export function Header() {
         ) : breadcrumbs.length > 0 ? (
           breadcrumbs.map((crumb, index) => (
             <div key={crumb.path} className="flex items-center gap-2">
-              {index > 0 && <span className="text-muted-foreground">/</span>}
+              {index > 0 && <span className="text-header-muted">/</span>}
               <Link
                 href={crumb.path}
                 className={cn(
-                  "hover:text-foreground",
+                  "hover:text-header-foreground transition-colors",
                   index === breadcrumbs.length - 1
-                    ? "text-foreground font-medium"
-                    : "text-muted-foreground",
+                    ? "text-header-foreground font-medium"
+                    : "text-header-muted",
                 )}
               >
                 {crumb.label}
@@ -190,7 +190,7 @@ export function Header() {
             </div>
           ))
         ) : (
-          <span className="font-medium">Dashboard</span>
+          <span className="text-header-foreground font-medium">Dashboard</span>
         )}
       </nav>
 
@@ -201,7 +201,7 @@ export function Header() {
           variant="ghost"
           size="icon"
           onClick={() => setOpen(true)}
-          className="hover:bg-accent h-12 w-12 transition-colors md:h-9 md:w-9"
+          className="text-header-muted hover:text-header-foreground hover:bg-header-accent h-12 w-12 transition-colors md:h-9 md:w-9"
           aria-label="Search (⌘K)"
         >
           <Search className="h-5 w-5" />
@@ -216,7 +216,7 @@ export function Header() {
           variant="ghost"
           size="icon"
           onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
-          className="hover:bg-accent h-12 w-12 transition-colors md:h-9 md:w-9"
+          className="text-header-muted hover:text-header-foreground hover:bg-header-accent h-12 w-12 transition-colors md:h-9 md:w-9"
           aria-label={`Switch to ${resolvedTheme === "dark" ? "light" : "dark"} mode`}
           aria-pressed={resolvedTheme === "dark"}
         >
@@ -231,7 +231,7 @@ export function Header() {
             <Button
               variant="ghost"
               size="icon"
-              className="h-12 w-12 rounded-full md:h-9 md:w-9"
+              className="text-header-muted hover:text-header-foreground hover:bg-header-accent h-12 w-12 rounded-full md:h-9 md:w-9"
               aria-label="Open user menu"
             >
               <User className="h-5 w-5" />

@@ -38,9 +38,9 @@ export function FeatureCard({
       whileHover={{ y: -4 }}
       className="h-full"
     >
-      <Card className="group hover:border-barq-yellow/50 h-full border-2 transition-all hover:shadow-lg">
+      <Card className="surface-interactive group hover:border-brand-accent/60 h-full border">
         <CardHeader>
-          <div className="bg-barq-yellow/10 text-barq-yellow mb-4 inline-flex h-12 w-12 items-center justify-center rounded-lg transition-transform group-hover:scale-110">
+          <div className="bg-brand-accent/15 text-brand-text mb-4 inline-flex h-12 w-12 items-center justify-center rounded-lg transition-transform group-hover:scale-110">
             <Icon className="h-6 w-6" />
           </div>
           <CardTitle className="text-xl">{title}</CardTitle>

@@ -21,10 +21,10 @@ function TechBadge({ name, description, index }: TechBadgeProps) {
     >
       <Badge
         variant="outline"
-        className="group-hover:border-barq-yellow group-hover:bg-barq-yellow/10 px-4 py-2 text-sm transition-all"
+        className="text-header-foreground group-hover:border-brand-accent/60 group-hover:bg-brand-accent/15 border-white/15 bg-white/[0.06] px-4 py-2 text-sm transition-all"
       >
         <span className="font-semibold">{name}</span>
-        <span className="text-muted-foreground ml-2">{description}</span>
+        <span className="text-header-muted ml-2">{description}</span>
       </Badge>
     </motion.div>
   );
@@ -49,8 +49,10 @@ export function TechStackBadges() {
   return (
     <div className="space-y-6">
       <div className="text-center">
-        <h3 className="mb-2 text-2xl font-bold">Enterprise-Grade Technology</h3>
-        <p className="text-muted-foreground">
+        <h3 className="text-header-foreground mb-2 text-2xl font-bold">
+          Enterprise-Grade Technology
+        </h3>
+        <p className="text-header-muted">
           Built with modern, battle-tested technologies for reliability and
           performance
         </p>

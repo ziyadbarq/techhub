@@ -32,8 +32,8 @@ export const MobileControls = React.memo(function MobileControls({
         variant="ghost"
         size="icon"
         className={cn(
-          "fixed top-4 z-50 h-12 w-12 transition-all duration-300 md:hidden",
-          isMobileOpen ? "left-[232px]" : "left-4",
+          "text-header-muted hover:text-header-foreground hover:bg-header-accent fixed top-2 z-50 h-12 w-12 transition-all duration-300 md:hidden",
+          isMobileOpen ? "left-[232px]" : "left-2",
         )}
         onClick={onToggleMobile}
         aria-label={isMobileOpen ? "Close menu" : "Open menu"}

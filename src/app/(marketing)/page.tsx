@@ -62,7 +62,7 @@ export default function LandingPage() {
       </SectionContainer>
 
       {/* Tech Stack Section */}
-      <SectionContainer id="technology" variant="alternate">
+      <SectionContainer id="technology" variant="obsidian">
         <TechStackBadges />
       </SectionContainer>
 

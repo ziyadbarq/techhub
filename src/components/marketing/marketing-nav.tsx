@@ -22,14 +22,14 @@ export function MarketingNav() {
   }, []);
 
   return (
-    <header className="bg-background/95 supports-[backdrop-filter]:bg-background/60 sticky top-0 z-50 w-full border-b backdrop-blur">
+    <header className="chrome-header-gradient text-header-foreground border-header-border sticky top-0 z-50 w-full border-b shadow-[0_4px_16px_-4px_rgba(0,0,0,0.28)]">
       <div className="container mx-auto flex h-16 items-center justify-between px-4 md:px-6">
         {/* Logo */}
         <Link
           href="/"
           className="flex items-center transition-opacity hover:opacity-80"
         >
-          <Logo className="h-8 w-auto" priority />
+          <Logo className="h-8 w-auto brightness-0 invert" priority />
         </Link>
 
         {/* Right Side: Theme Toggle + Enter Button */}
@@ -41,7 +41,7 @@ export function MarketingNav() {
             onClick={() =>
               setTheme(resolvedTheme === "dark" ? "light" : "dark")
             }
-            className="hover:bg-accent h-9 w-9 transition-colors"
+            className="text-header-muted hover:text-header-foreground hover:bg-header-accent h-9 w-9 transition-colors"
             aria-label={
               mounted
                 ? `Switch to ${resolvedTheme === "dark" ? "light" : "dark"} mode`
@@ -57,7 +57,7 @@ export function MarketingNav() {
           {/* Enter/Dashboard Button */}
           <Button
             asChild
-            className="bg-barq-yellow text-barq-black hover:bg-barq-yellow/90"
+            className="bg-brand-accent text-brand-accent-foreground hover:bg-brand-accent/90 font-semibold"
           >
             <Link href="/login">Enter</Link>
           </Button>

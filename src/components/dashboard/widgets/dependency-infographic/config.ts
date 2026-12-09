@@ -208,7 +208,7 @@ export const getTierColors = (isDark: boolean) => ({
     bg: isDark ? "bg-barq-yellow/15" : "bg-barq-yellow/10",
     border: isDark ? "border-barq-yellow/50" : "border-barq-yellow/40",
     iconBg: isDark ? "bg-barq-yellow/25" : "bg-barq-yellow/20",
-    iconColor: "text-barq-yellow",
+    iconColor: "text-brand-text",
     badgeBg: isDark ? "bg-barq-yellow/25" : "bg-barq-yellow/20",
     badgeText: isDark ? "text-barq-yellow" : "text-yellow-700",
     hover: "hover:border-barq-yellow/70 hover:shadow-barq-yellow/15",

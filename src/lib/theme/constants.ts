@@ -183,7 +183,7 @@ export const CSS_VARIABLES = {
 export const BRAND_CLASSES = {
   // Primary brand color (yellow)
   primary: {
-    text: "text-barq-yellow",
+    text: "text-brand-text",
     bg: "bg-barq-yellow",
     bgSubtle: "bg-barq-yellow/10",
     bgHover: "hover:bg-barq-yellow/20",

@@ -12,7 +12,6 @@ import { authClient } from "@/lib/auth/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Logo } from "@/components/ui/logo";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -20,6 +19,7 @@ import { Shield, KeyRound, ArrowLeft } from "lucide-react";
 import { toast } from "sonner";
 import Link from "next/link";
 import { BRANDING, getCopyrightWithTagline } from "@/config/branding";
+import { AuthSplitLayout } from "@/components/auth/auth-split-layout";
 
 export default function TwoFactorChallengePage() {
   return (
@@ -102,172 +102,143 @@ function TwoFactorChallengeContent() {
   }
 
   return (
-    <div className="flex min-h-screen">
-      {/* Left side - Branding */}
-      <div className="from-barq-yellow/10 via-background to-background hidden w-1/2 flex-col justify-between bg-gradient-to-br p-12 lg:flex">
-        <div className="flex items-center gap-3">
-          <Logo width={100} height={32} />
-          <div>
-            <h1 className="text-barq-yellow text-2xl font-bold tracking-tight">
-              {BRANDING.app.name}
-            </h1>
-            <p className="text-muted-foreground text-sm">
-              {BRANDING.taglines.short}
-            </p>
+    <AuthSplitLayout
+      accentTitle={BRANDING.app.name}
+      title="Two-Factor Verification"
+      subtitle={BRANDING.taglines.short}
+      footerText={getCopyrightWithTagline(BRANDING.taglines.short)}
+      wrapInCard={false}
+      features={[
+        {
+          icon: Shield,
+          title: "Enhanced Security",
+          description:
+            "Two-factor authentication adds an extra layer of protection to your account.",
+        },
+        {
+          icon: KeyRound,
+          title: "Time-Based Codes",
+          description:
+            "Use your authenticator app to generate a unique 6-digit code.",
+        },
+      ]}
+    >
+      <div className="space-y-6">
+        <div className="flex flex-col space-y-2 text-center">
+          <div className="flex items-center justify-center">
+            <div className="bg-brand-accent/15 text-brand-text flex h-16 w-16 items-center justify-center rounded-full">
+              <Shield className="h-8 w-8" />
+            </div>
           </div>
+          <h1 className="text-2xl font-semibold tracking-tight">
+            Two-Factor Authentication
+          </h1>
+          <p className="text-muted-foreground text-sm">
+            {useBackupCode
+              ? "Enter one of your backup codes to sign in"
+              : "Enter the 6-digit code from your authenticator app"}
+          </p>
         </div>
 
-        <div className="space-y-6">
-          <div className="flex items-start gap-4">
-            <div className="bg-barq-yellow/10 text-barq-yellow flex h-12 w-12 shrink-0 items-center justify-center rounded-lg">
-              <Shield className="h-6 w-6" />
-            </div>
-            <div>
-              <h3 className="font-semibold">Enhanced Security</h3>
-              <p className="text-muted-foreground text-sm">
-                Two-factor authentication adds an extra layer of protection to
-                your account.
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-start gap-4">
-            <div className="bg-barq-yellow/10 text-barq-yellow flex h-12 w-12 shrink-0 items-center justify-center rounded-lg">
-              <KeyRound className="h-6 w-6" />
-            </div>
-            <div>
-              <h3 className="font-semibold">Time-Based Codes</h3>
-              <p className="text-muted-foreground text-sm">
-                Use your authenticator app to generate a unique 6-digit code.
-              </p>
-            </div>
-          </div>
-        </div>
-
-        <div className="text-muted-foreground text-sm">
-          {getCopyrightWithTagline(BRANDING.taglines.short)}
-        </div>
-      </div>
-
-      {/* Right side - 2FA Form */}
-      <div className="flex w-full flex-col items-center justify-center p-8 lg:w-1/2">
-        <div className="w-full max-w-md space-y-6">
-          <div className="flex flex-col space-y-2 text-center">
-            <div className="flex items-center justify-center">
-              <div className="bg-barq-yellow/10 text-barq-yellow flex h-16 w-16 items-center justify-center rounded-full">
-                <Shield className="h-8 w-8" />
-              </div>
-            </div>
-            <h1 className="text-2xl font-semibold tracking-tight">
-              Two-Factor Authentication
-            </h1>
-            <p className="text-muted-foreground text-sm">
-              {useBackupCode
-                ? "Enter one of your backup codes to sign in"
-                : "Enter the 6-digit code from your authenticator app"}
-            </p>
-          </div>
-
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-lg">Verification Code</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <form onSubmit={handleVerify} className="space-y-4">
-                <div className="space-y-2">
-                  <Label htmlFor="code">
-                    {useBackupCode ? "Backup Code" : "6-Digit Code"}
-                  </Label>
-                  <Input
-                    id="code"
-                    type="text"
-                    placeholder={useBackupCode ? "Enter backup code" : "000000"}
-                    value={code}
-                    onChange={(e) => {
-                      const value = e.target.value;
-                      if (useBackupCode) {
-                        setCode(value);
-                      } else {
-                        setCode(value.replace(/\D/g, "").slice(0, 6));
-                      }
-                    }}
-                    disabled={isVerifying}
-                    maxLength={useBackupCode ? 50 : 6}
-                    autoFocus
-                    autoComplete="one-time-code"
-                  />
-                </div>
-
-                <div className="flex items-center space-x-2">
-                  <Checkbox
-                    id="trustDevice"
-                    checked={trustDevice}
-                    onCheckedChange={(checked) =>
-                      setTrustDevice(checked as boolean)
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-lg">Verification Code</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <form onSubmit={handleVerify} className="space-y-4">
+              <div className="space-y-2">
+                <Label htmlFor="code">
+                  {useBackupCode ? "Backup Code" : "6-Digit Code"}
+                </Label>
+                <Input
+                  id="code"
+                  type="text"
+                  placeholder={useBackupCode ? "Enter backup code" : "000000"}
+                  value={code}
+                  onChange={(e) => {
+                    const value = e.target.value;
+                    if (useBackupCode) {
+                      setCode(value);
+                    } else {
+                      setCode(value.replace(/\D/g, "").slice(0, 6));
                     }
-                  />
-                  <label
-                    htmlFor="trustDevice"
-                    className="text-sm leading-none font-medium peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
-                  >
-                    Trust this device for 30 days
-                  </label>
-                </div>
+                  }}
+                  disabled={isVerifying}
+                  maxLength={useBackupCode ? 50 : 6}
+                  autoFocus
+                  autoComplete="one-time-code"
+                />
+              </div>
 
-                <Button
-                  type="submit"
-                  className="w-full"
-                  disabled={
-                    isVerifying ||
-                    !code ||
-                    (useBackupCode ? code.length < 8 : code.length !== 6)
+              <div className="flex items-center space-x-2">
+                <Checkbox
+                  id="trustDevice"
+                  checked={trustDevice}
+                  onCheckedChange={(checked) =>
+                    setTrustDevice(checked as boolean)
                   }
+                />
+                <label
+                  htmlFor="trustDevice"
+                  className="text-sm leading-none font-medium peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
                 >
-                  {isVerifying ? "Verifying..." : "Verify & Sign In"}
+                  Trust this device for 30 days
+                </label>
+              </div>
+
+              <Button
+                type="submit"
+                className="w-full"
+                disabled={
+                  isVerifying ||
+                  !code ||
+                  (useBackupCode ? code.length < 8 : code.length !== 6)
+                }
+              >
+                {isVerifying ? "Verifying..." : "Verify & Sign In"}
+              </Button>
+
+              <div className="space-y-2">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="w-full"
+                  onClick={() => {
+                    setUseBackupCode(!useBackupCode);
+                    setCode("");
+                  }}
+                >
+                  {useBackupCode
+                    ? "Use authenticator app instead"
+                    : "Use backup code instead"}
                 </Button>
 
-                <div className="space-y-2">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    className="w-full"
-                    onClick={() => {
-                      setUseBackupCode(!useBackupCode);
-                      setCode("");
-                    }}
-                  >
-                    {useBackupCode
-                      ? "Use authenticator app instead"
-                      : "Use backup code instead"}
-                  </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="w-full"
+                  asChild
+                >
+                  <Link href="/login">
+                    <ArrowLeft className="mr-2 h-4 w-4" />
+                    Back to login
+                  </Link>
+                </Button>
+              </div>
+            </form>
+          </CardContent>
+        </Card>
 
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    className="w-full"
-                    asChild
-                  >
-                    <Link href="/login">
-                      <ArrowLeft className="mr-2 h-4 w-4" />
-                      Back to login
-                    </Link>
-                  </Button>
-                </div>
-              </form>
-            </CardContent>
-          </Card>
-
-          <Alert>
-            <KeyRound className="h-4 w-4" />
-            <AlertDescription>
-              Having trouble? Contact your IT administrator for assistance.
-            </AlertDescription>
-          </Alert>
-        </div>
+        <Alert>
+          <KeyRound className="h-4 w-4" />
+          <AlertDescription>
+            Having trouble? Contact your IT administrator for assistance.
+          </AlertDescription>
+        </Alert>
       </div>
-    </div>
+    </AuthSplitLayout>
   );
 }
 

@@ -51,9 +51,9 @@ function ValuePropCard({
       transition={{ delay: index * 0.1, duration: 0.5 }}
       className="h-full"
     >
-      <Card className="border-t-barq-yellow h-full border-t-4">
+      <Card className="surface-interactive border-t-barq-yellow h-full border-t-4">
         <CardHeader>
-          <div className="bg-barq-yellow/10 text-barq-yellow mb-3 inline-flex h-12 w-12 items-center justify-center rounded-lg">
+          <div className="bg-brand-accent/15 text-brand-text mb-3 inline-flex h-12 w-12 items-center justify-center rounded-lg">
             <Icon className="h-6 w-6" />
           </div>
           <CardTitle className="text-xl">{title}</CardTitle>
@@ -144,13 +144,13 @@ export function ValuePropositionSection() {
         >
           <Badge
             variant="outline"
-            className="border-barq-yellow text-barq-yellow"
+            className="border-brand-text/40 bg-brand-accent/10 text-brand-text"
           >
             Enterprise ITAM
           </Badge>
           <Badge
             variant="outline"
-            className="border-barq-yellow text-barq-yellow"
+            className="border-brand-text/40 bg-brand-accent/10 text-brand-text"
           >
             Compliance Ready
           </Badge>
@@ -188,30 +188,30 @@ export function ValuePropositionSection() {
         whileInView={{ opacity: 1, y: 0 }}
         viewport={{ once: true }}
         transition={{ delay: 0.4, duration: 0.5 }}
-        className="bg-barq-yellow/5 border-barq-yellow/20 rounded-lg border p-8"
+        className="surface-obsidian border-header-border rounded-2xl border p-8"
       >
         <TooltipProvider delayDuration={200}>
-          <div className="grid gap-8 text-center md:grid-cols-4">
+          <div className="grid gap-8 text-center md:grid-cols-4 md:divide-x md:divide-white/10">
             {/* Entity Types */}
             <Tooltip>
               <TooltipTrigger asChild>
                 <div className="cursor-help transition-transform hover:scale-105">
-                  <p className="text-barq-yellow mb-2 text-4xl font-bold">
+                  <p className="text-brand-accent mb-2 text-4xl font-bold">
                     26+
                   </p>
-                  <p className="text-muted-foreground text-sm">
+                  <p className="text-header-muted text-sm font-medium">
                     Entity Types Tracked
                   </p>
                 </div>
               </TooltipTrigger>
               <TooltipContent className="max-w-sm" side="top">
                 <div className="space-y-3">
-                  <p className="text-barq-yellow text-sm font-semibold">
+                  <p className="text-brand-text text-sm font-semibold">
                     Entity Breakdown:
                   </p>
                   <div className="space-y-2.5">
                     <div>
-                      <p className="text-barq-yellow/90 text-xs font-medium">
+                      <p className="text-brand-text/90 text-xs font-medium">
                         Layer 1 (Foundation): 11 entities
                       </p>
                       <p className="text-muted-foreground mt-0.5 ml-3 text-xs leading-relaxed">
@@ -220,7 +220,7 @@ export function ValuePropositionSection() {
                       </p>
                     </div>
                     <div>
-                      <p className="text-barq-yellow/90 text-xs font-medium">
+                      <p className="text-brand-text/90 text-xs font-medium">
                         Layer 2 (Assets): 9 entities
                       </p>
                       <p className="text-muted-foreground mt-0.5 ml-3 text-xs leading-relaxed">
@@ -229,7 +229,7 @@ export function ValuePropositionSection() {
                       </p>
                     </div>
                     <div>
-                      <p className="text-barq-yellow/90 text-xs font-medium">
+                      <p className="text-brand-text/90 text-xs font-medium">
                         Layer 3 (Advanced ITAM): 26 entities
                       </p>
                       <p className="text-muted-foreground mt-0.5 ml-3 text-xs leading-relaxed">
@@ -246,52 +246,52 @@ export function ValuePropositionSection() {
             <Tooltip>
               <TooltipTrigger asChild>
                 <div className="cursor-help transition-transform hover:scale-105">
-                  <p className="text-barq-yellow mb-2 text-4xl font-bold">
+                  <p className="text-brand-accent mb-2 text-4xl font-bold">
                     115+
                   </p>
-                  <p className="text-muted-foreground text-sm">
+                  <p className="text-header-muted text-sm font-medium">
                     Use Cases Implemented
                   </p>
                 </div>
               </TooltipTrigger>
               <TooltipContent className="max-w-xs" side="top">
                 <div className="space-y-3">
-                  <p className="text-barq-yellow text-sm font-semibold">
+                  <p className="text-brand-text text-sm font-semibold">
                     Use Case Breakdown:
                   </p>
                   <div className="space-y-1.5 text-xs">
                     <p>
-                      <span className="text-barq-yellow/90 font-medium">
+                      <span className="text-brand-text/90 font-medium">
                         Asset Disposals:
                       </span>{" "}
                       11 use cases
                     </p>
                     <p>
-                      <span className="text-barq-yellow/90 font-medium">
+                      <span className="text-brand-text/90 font-medium">
                         Asset Kits:
                       </span>{" "}
                       19 use cases
                     </p>
                     <p>
-                      <span className="text-barq-yellow/90 font-medium">
+                      <span className="text-brand-text/90 font-medium">
                         Asset Reservations:
                       </span>{" "}
                       17 use cases
                     </p>
                     <p>
-                      <span className="text-barq-yellow/90 font-medium">
+                      <span className="text-brand-text/90 font-medium">
                         CMDB:
                       </span>{" "}
                       28 use cases
                     </p>
                     <p>
-                      <span className="text-barq-yellow/90 font-medium">
+                      <span className="text-brand-text/90 font-medium">
                         Contract Management:
                       </span>{" "}
                       17 use cases
                     </p>
                     <p>
-                      <span className="text-barq-yellow/90 font-medium">
+                      <span className="text-brand-text/90 font-medium">
                         License Management:
                       </span>{" "}
                       23 use cases
@@ -308,21 +308,21 @@ export function ValuePropositionSection() {
             <Tooltip>
               <TooltipTrigger asChild>
                 <div className="cursor-help transition-transform hover:scale-105">
-                  <p className="text-barq-yellow mb-2 text-4xl font-bold">
+                  <p className="text-brand-accent mb-2 text-4xl font-bold">
                     100%
                   </p>
-                  <p className="text-muted-foreground text-sm">
+                  <p className="text-header-muted text-sm font-medium">
                     Audit Trail Coverage
                   </p>
                 </div>
               </TooltipTrigger>
               <TooltipContent className="max-w-sm" side="top">
                 <div className="space-y-3">
-                  <p className="text-barq-yellow text-sm font-semibold">
+                  <p className="text-brand-text text-sm font-semibold">
                     What's Tracked:
                   </p>
                   <div className="space-y-2">
-                    <p className="text-barq-yellow/90 text-xs font-medium">
+                    <p className="text-brand-text/90 text-xs font-medium">
                       All entity changes logged with:
                     </p>
                     <div className="text-muted-foreground ml-3 space-y-1 text-xs">
@@ -356,22 +356,22 @@ export function ValuePropositionSection() {
             <Tooltip>
               <TooltipTrigger asChild>
                 <div className="cursor-help transition-transform hover:scale-105">
-                  <p className="text-barq-yellow mb-2 text-4xl font-bold">
+                  <p className="text-brand-accent mb-2 text-4xl font-bold">
                     24/7
                   </p>
-                  <p className="text-muted-foreground text-sm">
+                  <p className="text-header-muted text-sm font-medium">
                     Compliance Ready
                   </p>
                 </div>
               </TooltipTrigger>
               <TooltipContent className="max-w-xs" side="top">
                 <div className="space-y-3">
-                  <p className="text-barq-yellow text-sm font-semibold">
+                  <p className="text-brand-text text-sm font-semibold">
                     Compliance Requirements Met:
                   </p>
                   <div className="space-y-2.5 text-xs">
                     <div>
-                      <p className="text-barq-yellow/90 font-medium">
+                      <p className="text-brand-text/90 font-medium">
                         Documentation & Audit:
                       </p>
                       <div className="text-muted-foreground mt-1 ml-3 space-y-0.5">
@@ -380,7 +380,7 @@ export function ValuePropositionSection() {
                       </div>
                     </div>
                     <div>
-                      <p className="text-barq-yellow/90 font-medium">
+                      <p className="text-brand-text/90 font-medium">
                         Data Security:
                       </p>
                       <div className="text-muted-foreground mt-1 ml-3 space-y-0.5">
@@ -389,7 +389,7 @@ export function ValuePropositionSection() {
                       </div>
                     </div>
                     <div>
-                      <p className="text-barq-yellow/90 font-medium">
+                      <p className="text-brand-text/90 font-medium">
                         Access Control:
                       </p>
                       <div className="text-muted-foreground mt-1 ml-3 space-y-0.5">

@@ -28,7 +28,7 @@ function StatCard({
   value,
   icon,
   description,
-  color = "text-barq-yellow",
+  color = "text-brand-text",
 }: StatCardProps) {
   return (
     <Card className="transition-shadow hover:shadow-md">
@@ -97,7 +97,7 @@ export function PermissionsSummaryCard({
         value={stats.system}
         icon={<ShieldCheck className="h-[30px] w-[30px]" />}
         description="Built-in system permissions"
-        color="text-barq-yellow"
+        color="text-brand-text"
       />
       <StatCard
         title="Active Permissions"

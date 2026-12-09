@@ -79,7 +79,7 @@ export function ExpiringWarrantiesWidget({
         <div className="flex items-center justify-between">
           <div>
             <CardTitle className="flex items-center gap-2">
-              <Shield className="text-barq-yellow h-5 w-5" />
+              <Shield className="text-brand-text h-5 w-5" />
               Expiring Warranties
             </CardTitle>
             <CardDescription>

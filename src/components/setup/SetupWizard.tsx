@@ -258,7 +258,7 @@ export function SetupWizard({ initialStatus, initialError }: SetupWizardProps) {
                       isComplete
                         ? "bg-green-500/10 text-green-500"
                         : isActive
-                          ? "bg-barq-yellow/10 text-barq-yellow"
+                          ? "bg-barq-yellow/10 text-brand-text"
                           : "bg-muted text-muted-foreground"
                     }`}
                   >
@@ -354,7 +354,7 @@ export function SetupWizard({ initialStatus, initialError }: SetupWizardProps) {
                       isComplete
                         ? "bg-green-500/10 text-green-500"
                         : isActive
-                          ? "bg-barq-yellow/10 text-barq-yellow"
+                          ? "bg-barq-yellow/10 text-brand-text"
                           : "bg-muted text-muted-foreground"
                     }`}
                   >
@@ -580,7 +580,7 @@ function PrerequisitesStep({
 
       <div className="bg-muted/50 rounded-lg p-4">
         <div className="flex items-center gap-2 text-sm">
-          <Shield className="text-barq-yellow h-4 w-4 flex-shrink-0" />
+          <Shield className="text-brand-text h-4 w-4 flex-shrink-0" />
           <p className="text-muted-foreground text-xs">
             This page remains available until a System Administrator has been
             assigned. Once setup is complete, it will be permanently locked.
@@ -773,7 +773,7 @@ function AccountStep({
 
           <div className="bg-muted/50 rounded-lg p-4">
             <div className="flex items-center gap-2 text-sm">
-              <Shield className="text-barq-yellow h-4 w-4 flex-shrink-0" />
+              <Shield className="text-brand-text h-4 w-4 flex-shrink-0" />
               <p className="text-muted-foreground text-xs">
                 {status.recoveryMode
                   ? "The existing first account will be assigned the System Administrator role with all 269 permissions across 14 groups."

@@ -68,7 +68,7 @@ export function DependencyInfographic() {
         <CardHeader className="pb-2">
           <div className="flex items-center gap-2">
             <div className="bg-barq-yellow/15 flex h-8 w-8 items-center justify-center rounded-lg">
-              <GitBranch className="text-barq-yellow h-4 w-4" />
+              <GitBranch className="text-brand-text h-4 w-4" />
             </div>
             <div>
               <CardTitle className="text-base font-semibold">

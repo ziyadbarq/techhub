@@ -45,9 +45,9 @@ function UseCaseCard({
       transition={{ delay: index * 0.15, duration: 0.5 }}
       className="h-full"
     >
-      <Card className="border-l-barq-yellow h-full border-l-4">
+      <Card className="surface-interactive border-l-barq-yellow h-full border-l-4">
         <CardHeader>
-          <div className="bg-barq-yellow/10 text-barq-yellow mb-2 inline-flex h-10 w-10 items-center justify-center rounded-full">
+          <div className="bg-brand-accent/15 text-brand-text mb-2 inline-flex h-10 w-10 items-center justify-center rounded-full">
             <Icon className="h-5 w-5" />
           </div>
           <CardTitle className="text-lg">{team}</CardTitle>

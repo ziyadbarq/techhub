@@ -78,10 +78,7 @@ export function RoleTable({
   const getStatusBadge = (isActive: boolean, isSystem: boolean) => {
     if (isSystem) {
       return (
-        <Badge
-          variant="outline"
-          className="border-barq-yellow text-barq-yellow"
-        >
+        <Badge variant="outline" className="border-barq-yellow text-brand-text">
           System
         </Badge>
       );

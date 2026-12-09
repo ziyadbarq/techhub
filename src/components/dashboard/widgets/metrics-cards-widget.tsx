@@ -36,7 +36,7 @@ function MetricCard({
   icon,
   description,
   trend,
-  color = "text-barq-yellow",
+  color = "text-brand-text",
 }: MetricCardProps) {
   return (
     <Card className="transition-shadow hover:shadow-md">

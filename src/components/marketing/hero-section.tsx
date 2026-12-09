@@ -30,16 +30,10 @@ export function HeroSection() {
             transition={{ duration: 0.6 }}
             className="mb-6 max-w-4xl text-4xl font-bold tracking-tight sm:text-5xl md:text-6xl lg:text-7xl"
           >
-            <span className="from-barq-yellow to-barq-yellow/70 bg-gradient-to-r bg-clip-text text-transparent">
+            <span className="bg-brand-accent text-brand-accent-foreground dark:text-brand-text inline-block rounded-xl px-3 py-0.5 dark:bg-transparent dark:px-0">
               {firstWord}
+              {secondWord ? ` ${secondWord}` : ""}
             </span>{" "}
-            {secondWord && (
-              <>
-                <span className="from-barq-yellow to-barq-yellow/70 bg-gradient-to-r bg-clip-text text-transparent">
-                  {secondWord}
-                </span>{" "}
-              </>
-            )}
             {restOfTagline}
           </motion.h1>
 
@@ -93,7 +87,7 @@ export function HeroSection() {
               animate={{ y: [0, 8, 0] }}
               transition={{ repeat: Infinity, duration: 1.5 }}
             >
-              <ChevronDown className="text-barq-yellow h-6 w-6" />
+              <ChevronDown className="text-brand-text h-6 w-6" />
             </motion.div>
           </motion.div>
         </div>

@@ -105,7 +105,7 @@ export default async function AssignPermissionsPage(
           {/* System Role Warning */}
           {role.isSystem && (
             <div className="border-barq-yellow bg-barq-yellow/10 mb-6 rounded-lg border p-4">
-              <p className="text-barq-yellow text-sm">
+              <p className="text-brand-text text-sm">
                 <strong>System Role:</strong> This is a protected system role.
                 Modifying permissions may affect core system functionality.
               </p>

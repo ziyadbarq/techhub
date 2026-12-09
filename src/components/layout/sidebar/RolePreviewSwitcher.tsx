@@ -88,7 +88,7 @@ export function RolePreviewSwitcher({ isCollapsed }: RolePreviewSwitcherProps) {
           <Button
             variant="ghost"
             size={isCollapsed ? "icon" : "sm"}
-            className="w-full justify-start gap-2"
+            className="text-sidebar-muted hover:text-sidebar-foreground hover:bg-sidebar-accent w-full justify-start gap-2"
           >
             {isPreviewing ? (
               <ShieldCheck className="h-4 w-4" />

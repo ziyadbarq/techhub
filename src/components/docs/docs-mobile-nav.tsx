@@ -64,7 +64,7 @@ function CategoryItem({
       className={cn(
         "flex items-center gap-2 rounded-lg px-3 py-2 text-sm transition-colors",
         isActive
-          ? "bg-barq-yellow/10 text-barq-yellow font-medium"
+          ? "bg-barq-yellow/10 text-brand-text font-medium"
           : "text-muted-foreground hover:bg-accent hover:text-foreground",
       )}
     >
@@ -96,7 +96,7 @@ function CategoryGroup({
         className={cn(
           "flex w-full items-center justify-between rounded-lg px-3 py-2 text-sm font-medium transition-colors",
           hasActiveItem
-            ? "bg-barq-yellow/10 text-barq-yellow"
+            ? "bg-barq-yellow/10 text-brand-text"
             : "text-foreground hover:bg-accent",
         )}
       >
@@ -148,7 +148,7 @@ export function DocsMobileNav({ navigation, className }: DocsMobileNavProps) {
         <SheetContent side="left" className="w-80 p-0">
           <SheetHeader className="border-b px-4 py-3">
             <SheetTitle className="flex items-center gap-2 text-left">
-              <BookOpen className="text-barq-yellow h-5 w-5" />
+              <BookOpen className="text-brand-text h-5 w-5" />
               Documentation
             </SheetTitle>
           </SheetHeader>

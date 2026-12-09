@@ -132,7 +132,7 @@ export function QuickActionsWidget() {
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
-            <Zap className="text-barq-yellow h-5 w-5" />
+            <Zap className="text-brand-text h-5 w-5" />
             Quick Actions
           </CardTitle>
           <CardDescription>Shortcuts to common tasks</CardDescription>
@@ -152,7 +152,7 @@ export function QuickActionsWidget() {
     <Card>
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
-          <Zap className="text-barq-yellow h-5 w-5" />
+          <Zap className="text-brand-text h-5 w-5" />
           Quick Actions
         </CardTitle>
         <CardDescription>Shortcuts to common tasks</CardDescription>

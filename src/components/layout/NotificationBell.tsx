@@ -113,7 +113,7 @@ export function NotificationBell() {
         <Button
           variant="ghost"
           size="icon"
-          className="relative h-12 w-12 md:h-9 md:w-9"
+          className="text-header-muted hover:text-header-foreground hover:bg-header-accent relative h-12 w-12 transition-colors md:h-9 md:w-9"
           aria-label={
             unreadCount > 0
               ? "Notifications, " + unreadCount + " unread"

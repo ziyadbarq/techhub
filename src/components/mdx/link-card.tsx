@@ -68,14 +68,14 @@ export function LinkCard({
         {/* Icon */}
         {IconComponent && (
           <div className="bg-muted group-hover:bg-barq-yellow/10 mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-md transition-colors">
-            <IconComponent className="text-muted-foreground group-hover:text-barq-yellow h-5 w-5 transition-colors" />
+            <IconComponent className="text-muted-foreground group-hover:text-brand-text h-5 w-5 transition-colors" />
           </div>
         )}
 
         <div className="min-w-0 flex-1">
           {/* Title */}
           <div className="flex items-center gap-2">
-            <span className="group-hover:text-barq-yellow truncate font-medium transition-colors">
+            <span className="group-hover:text-brand-text truncate font-medium transition-colors">
               {title}
             </span>
             {isExternal ? (

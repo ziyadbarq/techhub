@@ -14,7 +14,6 @@ import Link from "next/link";
 import Image from "next/image";
 import { ChevronLeft } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
-import { useTheme } from "next-themes";
 import { cn } from "@/lib/utils";
 import { BRANDING } from "@/config/branding";
 import { Button } from "@/components/ui/button";
@@ -36,18 +35,16 @@ export const SidebarHeader = React.memo(function SidebarHeader({
   shortcutKey,
   mounted,
 }: SidebarHeaderProps) {
-  const { resolvedTheme } = useTheme();
-
   return (
     <div
-      className="relative flex h-16 items-center border-b px-4"
+      className="chrome-header-gradient border-sidebar-border relative flex h-16 items-center border-b px-4"
       role="banner"
       aria-label="Site header"
     >
       <div className="flex items-center gap-2">
         <Link
           href="/dashboard"
-          className="hover:text-sidebar-accent-foreground flex items-center gap-2 font-semibold transition-colors"
+          className="text-sidebar-foreground hover:text-sidebar-accent-foreground flex items-center gap-2 font-semibold transition-colors"
           aria-label={`${BRANDING.app.name} Dashboard`}
         >
           {/* Logo Icon */}
@@ -58,10 +55,7 @@ export const SidebarHeader = React.memo(function SidebarHeader({
                 alt={`${BRANDING.app.name} Logo`}
                 width={32}
                 height={32}
-                className={cn(
-                  "h-8 w-8 object-contain transition-all",
-                  resolvedTheme === "dark" && "brightness-0 invert",
-                )}
+                className="h-8 w-8 object-contain brightness-0 invert transition-all"
                 priority
               />
             ) : (
@@ -92,7 +86,7 @@ export const SidebarHeader = React.memo(function SidebarHeader({
         variant="ghost"
         size="icon"
         className={cn(
-          "border-border/40 hover:border-border hover:bg-sidebar-accent bg-background absolute top-1/2 z-[100] hidden -translate-y-1/2 border shadow-md transition-all duration-200 md:flex",
+          "border-sidebar-border bg-sidebar text-sidebar-muted hover:text-sidebar-foreground hover:bg-sidebar-accent absolute top-1/2 z-[100] hidden -translate-y-1/2 border shadow-md transition-all duration-200 md:flex",
           isCollapsed ? "-right-4 size-7 rounded-full" : "right-2",
         )}
         onClick={onToggleCollapse}

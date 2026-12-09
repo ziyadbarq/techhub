@@ -149,7 +149,7 @@ export function LoginForm() {
 
           <Link
             href="/forgot-password"
-            className="text-barq-yellow hover:text-barq-yellow/80 text-sm font-medium underline-offset-4 hover:underline"
+            className="text-brand-text hover:text-brand-text/80 text-sm font-medium underline-offset-4 hover:underline"
           >
             Forgot password?
           </Link>
@@ -159,7 +159,7 @@ export function LoginForm() {
           <div className="flex items-center justify-center">
             <Link
               href="/register"
-              className="text-barq-yellow hover:text-barq-yellow/80 text-sm font-medium underline-offset-4 hover:underline"
+              className="text-brand-text hover:text-brand-text/80 text-sm font-medium underline-offset-4 hover:underline"
             >
               Need an account?
             </Link>

@@ -8,7 +8,7 @@ interface SectionContainerProps {
   children: ReactNode;
   className?: string;
   id?: string;
-  variant?: "default" | "alternate";
+  variant?: "default" | "alternate" | "obsidian";
 }
 
 /**
@@ -16,7 +16,7 @@ interface SectionContainerProps {
  * Reusable wrapper for landing page sections with:
  * - Consistent padding and spacing
  * - Scroll-triggered fade-in animations
- * - Optional alternate background
+ * - Distinct slate-gradient alternate and obsidian showcase bands
  */
 export function SectionContainer({
   children,
@@ -32,8 +32,11 @@ export function SectionContainer({
       viewport={{ once: true, margin: "-100px" }}
       transition={{ duration: 0.6, ease: "easeOut" }}
       className={cn(
-        "w-full py-16 md:py-24 lg:py-32",
-        variant === "alternate" && "bg-muted/30",
+        "w-full py-16 md:py-24 lg:py-28",
+        variant === "alternate" &&
+          "border-border from-secondary/85 via-secondary/55 to-secondary/85 dark:from-card/65 dark:via-card/40 dark:to-card/65 border-y bg-gradient-to-b",
+        variant === "obsidian" &&
+          "surface-obsidian border-header-border border-y",
         className,
       )}
     >

@@ -24,17 +24,18 @@ interface BaseProps {
 // Same variant names the workflows pages already use, rendered with
 // TechHub's shadcn button styles so the module matches the rest of the app.
 const VARIANT_STYLES: Record<Variant, string> = {
-  primary: "bg-primary text-primary-foreground shadow-xs hover:bg-primary/90",
-  yellow: "bg-barq-yellow text-barq-black shadow-xs hover:bg-barq-yellow/90",
-  blue: "bg-primary text-primary-foreground shadow-xs hover:bg-primary/90",
+  primary: "btn-tactile bg-primary text-primary-foreground hover:bg-primary/90",
+  yellow:
+    "btn-tactile bg-brand-accent text-brand-accent-foreground hover:bg-brand-accent/90 font-semibold",
+  blue: "btn-tactile bg-primary text-primary-foreground hover:bg-primary/90",
   secondary:
-    "border bg-background shadow-xs hover:bg-accent hover:text-accent-foreground dark:border-input dark:bg-input/30 dark:hover:bg-input/50",
+    "btn-tactile border bg-card hover:bg-accent hover:text-accent-foreground dark:border-input dark:bg-input/30 dark:hover:bg-input/50",
   "on-dark":
-    "bg-secondary text-secondary-foreground shadow-xs hover:bg-secondary/80",
+    "btn-tactile bg-secondary text-secondary-foreground hover:bg-secondary/80",
   ghost: "hover:bg-accent hover:text-accent-foreground dark:hover:bg-accent/50",
-  success: "bg-emerald-600 text-white shadow-xs hover:bg-emerald-600/90",
+  success: "btn-tactile bg-emerald-600 text-white hover:bg-emerald-600/90",
   danger:
-    "bg-destructive text-white shadow-xs hover:bg-destructive/90 dark:bg-destructive/60",
+    "btn-tactile bg-destructive text-white hover:bg-destructive/90 dark:bg-destructive/60",
 };
 
 const SIZE_STYLES: Record<Size, string> = {
