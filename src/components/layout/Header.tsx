@@ -122,7 +122,7 @@ export function Header() {
   // Handle sign out - memoized to prevent unnecessary re-renders
   const handleSignOut = useCallback(async () => {
     await authClient.signOut();
-    router.push("/login");
+    router.push("/login?logged_out=1");
   }, [router]);
 
   return (

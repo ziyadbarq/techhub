@@ -62,6 +62,14 @@ export function MarketingFooter() {
                   Get Started
                 </Link>
               </li>
+              <li>
+                <Link
+                  href="/login?method=password"
+                  className="text-header-muted hover:text-brand-accent transition-colors"
+                >
+                  Admin Sign In
+                </Link>
+              </li>
             </ul>
           </div>
 

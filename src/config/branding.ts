@@ -153,7 +153,7 @@ export const BRANDING = {
     },
     login: {
       heading: "Welcome Back",
-      subheading: "Sign in to access your dashboard",
+      subheading: "Sign in with your barq work account",
     },
     forgotPassword: {
       heading: "Reset Your Password",

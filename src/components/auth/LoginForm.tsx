@@ -24,7 +24,15 @@ import {
 import { AlertCircle, Loader2 } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 
-export function LoginForm() {
+type LoginFormProps = {
+  autoFocus?: boolean;
+  isPrimary?: boolean;
+};
+
+export function LoginForm({
+  autoFocus = true,
+  isPrimary = true,
+}: LoginFormProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [error, setError] = useState<string | null>(null);
@@ -47,10 +55,12 @@ export function LoginForm() {
     },
   });
 
-  // Auto-focus email field on mount
+  // Auto-focus email field when requested (e.g. when the form is expanded)
   useEffect(() => {
-    emailRef.current?.focus();
-  }, []);
+    if (autoFocus) {
+      emailRef.current?.focus();
+    }
+  }, [autoFocus]);
 
   const onSubmit = async (data: LoginInput) => {
     try {
@@ -168,7 +178,11 @@ export function LoginForm() {
 
         <Button
           type="submit"
-          className="bg-barq-yellow text-barq-black hover:bg-barq-yellow/90 w-full"
+          className={
+            isPrimary
+              ? "bg-barq-yellow text-barq-black hover:bg-barq-yellow/90 w-full"
+              : "w-full"
+          }
           size="lg"
           disabled={isLoading}
         >

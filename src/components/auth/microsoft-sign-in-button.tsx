@@ -9,16 +9,22 @@ import { safeReturnPath } from "@/lib/auth/safe-return-path";
 type Props = {
   callbackURL: string;
   reauthenticate?: boolean;
+  emphasis?: "primary" | "outline";
+  configured?: boolean;
 };
 
 /** Same Microsoft button and Better Auth OAuth flow used on the main login page. */
 export function MicrosoftSignInButton({
   callbackURL,
   reauthenticate = false,
+  emphasis = "outline",
+  configured = true,
 }: Props) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const enabled = useClientSetting("NEXT_PUBLIC_ENABLE_MS_AUTH") !== "false";
+  const settingEnabled =
+    useClientSetting("NEXT_PUBLIC_ENABLE_MS_AUTH") !== "false";
+  const enabled = configured && settingEnabled;
 
   // Coming back from Microsoft without finishing (cancelled the passkey or
   // account prompt, pressed Back), Safari and Firefox restore this page from
@@ -76,9 +82,13 @@ export function MicrosoftSignInButton({
       <Button
         onClick={handleSignIn}
         type="button"
-        className="w-full"
+        className={
+          emphasis === "primary"
+            ? "bg-barq-yellow text-barq-black hover:bg-barq-yellow/90 w-full font-medium shadow-xs"
+            : "w-full"
+        }
         size="lg"
-        variant="outline"
+        variant={emphasis === "primary" ? "default" : "outline"}
         disabled={!enabled || busy}
       >
         <svg
@@ -95,8 +105,10 @@ export function MicrosoftSignInButton({
         {busy ? "Connecting to Microsoft…" : "Continue with Microsoft"}
       </Button>
       {!enabled ? (
-        <p className="text-center text-xs text-slate-500">
-          Microsoft authentication is currently disabled.
+        <p className="text-muted-foreground text-center text-xs">
+          {!configured
+            ? "Microsoft sign-in is not configured."
+            : "Microsoft authentication is currently disabled."}
         </p>
       ) : null}
       {error ? (

@@ -79,7 +79,7 @@ function BlockedContent() {
       {/* Actions */}
       <div className="space-y-4">
         <Button asChild className="w-full" size="lg">
-          <Link href="/login">
+          <Link href="/login?no_auto_sso=1">
             <ArrowLeft className="mr-2 h-4 w-4" />
             Back to Login
           </Link>

@@ -51,7 +51,7 @@ export function UserMenu() {
 
   const handleSignOut = async () => {
     await authClient.signOut();
-    router.push("/login");
+    router.push("/login?logged_out=1");
   };
 
   return (
