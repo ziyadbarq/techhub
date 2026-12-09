@@ -327,7 +327,8 @@ export const PROTECTED_ROUTES: Record<string, RouteProtection> = {
       PERMISSIONS.DATA_IMPORT_MANAGE,
       PERMISSIONS.ASSETS_CREATE,
     ],
-    description: "Import data from CSV or Excel files into any entity",
+    description:
+      "Import people, assets, CMDB, licenses, and more from Excel or CSV",
   },
   "/analytics": {
     requiredPermissions: [PERMISSIONS.ASSETS_VIEW],
@@ -640,6 +641,9 @@ export const PROTECTED_ROUTES: Record<string, RouteProtection> = {
     requiredPermissions: [PERMISSIONS.WORKFLOWS_EMAIL_TEMPLATES_MANAGE],
   },
   "/workflows/admin/emails": {
+    requiredPermissions: [PERMISSIONS.WORKFLOWS_EMAIL_TEMPLATES_MANAGE],
+  },
+  "/workflows/admin/emails/log": {
     requiredPermissions: [PERMISSIONS.WORKFLOWS_EMAIL_TEMPLATES_MANAGE],
   },
   "/workflows/admin/delegations": {

@@ -133,7 +133,7 @@ const GROUPS: ReadonlyArray<{ title: string; sections: Section[] }> = [
       {
         href: "/workflows/admin/emails",
         title: "Workflow emails",
-        body: "Turn each workflow email on or off, and see who was emailed.",
+        body: "Turn each email on or off, and review who was emailed.",
         icon: Mail,
       },
     ],

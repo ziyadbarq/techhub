@@ -88,8 +88,24 @@ model KnowledgeFolder {
   parent   KnowledgeFolder?  @relation("KnowledgeFolderTree", fields: [parentId], references: [id], onDelete: Restrict)
   children KnowledgeFolder[] @relation("KnowledgeFolderTree")
   articles KnowledgeArticle[]
+  owners   KnowledgeFolderOwner[]
 
   @@unique([parentId, name])
   @@index([parentId])
   @@map("knowledge_folders")
+}
+
+/// Users who can manage a folder and everything under it (subfolders + articles).
+/// Global Knowledge Base roles still bypass ownership checks.
+model KnowledgeFolderOwner {
+  id        String   @id @default(cuid())
+  folderId  String
+  userId    String
+  createdAt DateTime @default(now())
+
+  folder KnowledgeFolder @relation(fields: [folderId], references: [id], onDelete: Cascade)
+
+  @@unique([folderId, userId])
+  @@index([userId])
+  @@map("knowledge_folder_owners")
 }

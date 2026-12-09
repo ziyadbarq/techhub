@@ -447,6 +447,7 @@ export const ModelName = {
   KnowledgeRevision: 'KnowledgeRevision',
   KnowledgeAcknowledgement: 'KnowledgeAcknowledgement',
   KnowledgeFolder: 'KnowledgeFolder',
+  KnowledgeFolderOwner: 'KnowledgeFolderOwner',
   LicenseProduct: 'LicenseProduct',
   LicenseProductField: 'LicenseProductField',
   LicenseEntitlement: 'LicenseEntitlement',
@@ -525,7 +526,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "accessService" | "accessServiceAssignee" | "accessServiceRequestSnapshot" | "accessServiceSnapshotAssignee" | "requesterIdentitySnapshot" | "assetCategory" | "assetCategoryField" | "assetModel" | "stockLocation" | "stockMovement" | "asset" | "assetAssignment" | "warranty" | "attachmentType" | "attachment" | "user" | "account" | "session" | "verification" | "twoFactor" | "userPreferences" | "databaseBackup" | "cIClass" | "cIClassField" | "configurationItem" | "relationshipType" | "relationshipTypeScope" | "cIRelationship" | "ociSyncLog" | "contractType" | "contract" | "contractLinkedObject" | "assetDisposal" | "disposalApproval" | "disposalDocument" | "organizationUnit" | "person" | "location" | "vendor" | "vendorContact" | "exchangeRate" | "lifecycleModel" | "lifecycleState" | "lifecycleTransition" | "fieldDefinition" | "fieldTemplate" | "fieldTemplateItem" | "dataDomain" | "dataOwnership" | "verificationCampaign" | "verificationItem" | "auditLogEntry" | "intuneDevice" | "intuneComplianceHistory" | "intuneSyncLog" | "assetKit" | "assetKitItem" | "assetKitCheckout" | "assetKitCheckoutItem" | "knowledgeArticle" | "knowledgeRevision" | "knowledgeAcknowledgement" | "knowledgeFolder" | "licenseProduct" | "licenseProductField" | "licenseEntitlement" | "licenseAllocation" | "licenseAddon" | "licenseEntitlementAddon" | "maintenanceSchedule" | "maintenanceRecord" | "role" | "permission" | "rolePermission" | "userRole" | "auditLog" | "codeSequence" | "reportSchedule" | "request" | "requestFieldValue" | "stepInstance" | "requestLink" | "requestComment" | "requestAttachment" | "savedFilter" | "assetReservation" | "assetReservationConflict" | "businessProcess" | "service" | "serviceOwnership" | "serviceInfrastructure" | "serviceAsset" | "serviceRelationship" | "serviceHealthHistory" | "serviceSlaMetric" | "task" | "featureFlag" | "featureFlagAuditLog" | "systemSetting" | "auditEntry" | "fieldHistoryEntry" | "assigneeSnapshot" | "sLAEvent" | "sLAEscalationLog" | "notification" | "workflowEmailSetting" | "emailActionToken" | "calendar" | "maintenanceWindow" | "blackoutPeriod" | "holdReason" | "outcomeCode" | "delegation" | "watcher" | "watcherSubscription" | "watcherChannelPreference" | "form" | "formNotificationBinding" | "formVersion" | "formField" | "workflowDefinition" | "workflowVersion" | "workflowStep" | "rejectionPolicy" | "emailTemplate" | "formMember"
+    modelProps: "accessService" | "accessServiceAssignee" | "accessServiceRequestSnapshot" | "accessServiceSnapshotAssignee" | "requesterIdentitySnapshot" | "assetCategory" | "assetCategoryField" | "assetModel" | "stockLocation" | "stockMovement" | "asset" | "assetAssignment" | "warranty" | "attachmentType" | "attachment" | "user" | "account" | "session" | "verification" | "twoFactor" | "userPreferences" | "databaseBackup" | "cIClass" | "cIClassField" | "configurationItem" | "relationshipType" | "relationshipTypeScope" | "cIRelationship" | "ociSyncLog" | "contractType" | "contract" | "contractLinkedObject" | "assetDisposal" | "disposalApproval" | "disposalDocument" | "organizationUnit" | "person" | "location" | "vendor" | "vendorContact" | "exchangeRate" | "lifecycleModel" | "lifecycleState" | "lifecycleTransition" | "fieldDefinition" | "fieldTemplate" | "fieldTemplateItem" | "dataDomain" | "dataOwnership" | "verificationCampaign" | "verificationItem" | "auditLogEntry" | "intuneDevice" | "intuneComplianceHistory" | "intuneSyncLog" | "assetKit" | "assetKitItem" | "assetKitCheckout" | "assetKitCheckoutItem" | "knowledgeArticle" | "knowledgeRevision" | "knowledgeAcknowledgement" | "knowledgeFolder" | "knowledgeFolderOwner" | "licenseProduct" | "licenseProductField" | "licenseEntitlement" | "licenseAllocation" | "licenseAddon" | "licenseEntitlementAddon" | "maintenanceSchedule" | "maintenanceRecord" | "role" | "permission" | "rolePermission" | "userRole" | "auditLog" | "codeSequence" | "reportSchedule" | "request" | "requestFieldValue" | "stepInstance" | "requestLink" | "requestComment" | "requestAttachment" | "savedFilter" | "assetReservation" | "assetReservationConflict" | "businessProcess" | "service" | "serviceOwnership" | "serviceInfrastructure" | "serviceAsset" | "serviceRelationship" | "serviceHealthHistory" | "serviceSlaMetric" | "task" | "featureFlag" | "featureFlagAuditLog" | "systemSetting" | "auditEntry" | "fieldHistoryEntry" | "assigneeSnapshot" | "sLAEvent" | "sLAEscalationLog" | "notification" | "workflowEmailSetting" | "emailActionToken" | "calendar" | "maintenanceWindow" | "blackoutPeriod" | "holdReason" | "outcomeCode" | "delegation" | "watcher" | "watcherSubscription" | "watcherChannelPreference" | "form" | "formNotificationBinding" | "formVersion" | "formField" | "workflowDefinition" | "workflowVersion" | "workflowStep" | "rejectionPolicy" | "emailTemplate" | "formMember"
     txIsolationLevel: TransactionIsolationLevel
   }
   model: {
@@ -5188,6 +5189,80 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         count: {
           args: Prisma.KnowledgeFolderCountArgs<ExtArgs>
           result: runtime.Types.Utils.Optional<Prisma.KnowledgeFolderCountAggregateOutputType> | number
+        }
+      }
+    }
+    KnowledgeFolderOwner: {
+      payload: Prisma.$KnowledgeFolderOwnerPayload<ExtArgs>
+      fields: Prisma.KnowledgeFolderOwnerFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.KnowledgeFolderOwnerFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$KnowledgeFolderOwnerPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.KnowledgeFolderOwnerFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$KnowledgeFolderOwnerPayload>
+        }
+        findFirst: {
+          args: Prisma.KnowledgeFolderOwnerFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$KnowledgeFolderOwnerPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.KnowledgeFolderOwnerFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$KnowledgeFolderOwnerPayload>
+        }
+        findMany: {
+          args: Prisma.KnowledgeFolderOwnerFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$KnowledgeFolderOwnerPayload>[]
+        }
+        create: {
+          args: Prisma.KnowledgeFolderOwnerCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$KnowledgeFolderOwnerPayload>
+        }
+        createMany: {
+          args: Prisma.KnowledgeFolderOwnerCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.KnowledgeFolderOwnerCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$KnowledgeFolderOwnerPayload>[]
+        }
+        delete: {
+          args: Prisma.KnowledgeFolderOwnerDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$KnowledgeFolderOwnerPayload>
+        }
+        update: {
+          args: Prisma.KnowledgeFolderOwnerUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$KnowledgeFolderOwnerPayload>
+        }
+        deleteMany: {
+          args: Prisma.KnowledgeFolderOwnerDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.KnowledgeFolderOwnerUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.KnowledgeFolderOwnerUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$KnowledgeFolderOwnerPayload>[]
+        }
+        upsert: {
+          args: Prisma.KnowledgeFolderOwnerUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$KnowledgeFolderOwnerPayload>
+        }
+        aggregate: {
+          args: Prisma.KnowledgeFolderOwnerAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateKnowledgeFolderOwner>
+        }
+        groupBy: {
+          args: Prisma.KnowledgeFolderOwnerGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.KnowledgeFolderOwnerGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.KnowledgeFolderOwnerCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.KnowledgeFolderOwnerCountAggregateOutputType> | number
         }
       }
     }
@@ -11095,6 +11170,16 @@ export const KnowledgeFolderScalarFieldEnum = {
 export type KnowledgeFolderScalarFieldEnum = (typeof KnowledgeFolderScalarFieldEnum)[keyof typeof KnowledgeFolderScalarFieldEnum]
 
 
+export const KnowledgeFolderOwnerScalarFieldEnum = {
+  id: 'id',
+  folderId: 'folderId',
+  userId: 'userId',
+  createdAt: 'createdAt'
+} as const
+
+export type KnowledgeFolderOwnerScalarFieldEnum = (typeof KnowledgeFolderOwnerScalarFieldEnum)[keyof typeof KnowledgeFolderOwnerScalarFieldEnum]
+
+
 export const LicenseProductScalarFieldEnum = {
   id: 'id',
   name: 'name',
@@ -13404,6 +13489,7 @@ export type GlobalOmitConfig = {
   knowledgeRevision?: Prisma.KnowledgeRevisionOmit
   knowledgeAcknowledgement?: Prisma.KnowledgeAcknowledgementOmit
   knowledgeFolder?: Prisma.KnowledgeFolderOmit
+  knowledgeFolderOwner?: Prisma.KnowledgeFolderOwnerOmit
   licenseProduct?: Prisma.LicenseProductOmit
   licenseProductField?: Prisma.LicenseProductFieldOmit
   licenseEntitlement?: Prisma.LicenseEntitlementOmit

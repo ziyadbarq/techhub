@@ -3,6 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useTransition } from "react";
 
+import { Button, LinkButton, Select, TextInput } from "@/components/design";
+
 export function EmailLogFilters({
   types,
   type,
@@ -16,6 +18,7 @@ export function EmailLogFilters({
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
+  const hasFilters = Boolean(type || status || q);
 
   function apply(formData: FormData) {
     const next = new URLSearchParams();
@@ -34,51 +37,55 @@ export function EmailLogFilters({
   return (
     <form
       action={apply}
-      className="flex flex-wrap items-end gap-2"
+      className="flex flex-wrap items-end gap-3 rounded-lg border bg-[var(--color-surface-soft)] px-3 py-3"
       aria-busy={pending}
     >
-      <label className="space-y-1">
+      <label className="min-w-[10rem] flex-1 space-y-1">
         <span className="text-caption text-stone block">Type</span>
-        <select
+        <Select
           name="type"
           defaultValue={type}
-          className="border-input bg-background h-9 rounded-md border px-2 text-sm"
+          className="bg-background w-full"
         >
-          <option value="">All</option>
+          <option value="">All types</option>
           {types.map((t) => (
             <option key={t.key} value={t.key}>
               {t.label}
             </option>
           ))}
-        </select>
+        </Select>
       </label>
-      <label className="space-y-1">
+      <label className="min-w-[8rem] space-y-1">
         <span className="text-caption text-stone block">Result</span>
-        <select
+        <Select
           name="status"
           defaultValue={status}
-          className="border-input bg-background h-9 rounded-md border px-2 text-sm"
+          className="bg-background w-full"
         >
           <option value="">All</option>
           <option value="sent">Sent</option>
           <option value="failed">Not sent</option>
-        </select>
+        </Select>
       </label>
-      <label className="space-y-1">
+      <label className="min-w-[14rem] flex-[2] space-y-1">
         <span className="text-caption text-stone block">Search</span>
-        <input
+        <TextInput
           name="q"
           defaultValue={q}
-          placeholder="Email, name, reference…"
-          className="border-input bg-background h-9 w-48 rounded-md border px-2 text-sm"
+          placeholder="Name, email, or request ref…"
+          className="bg-background w-full"
         />
       </label>
-      <button
-        type="submit"
-        className="bg-primary text-primary-foreground h-9 rounded-md px-3 text-sm font-medium"
-      >
-        Filter
-      </button>
+      <div className="flex items-center gap-2 pb-0.5">
+        <Button type="submit" size="sm" disabled={pending}>
+          {pending ? "Filtering…" : "Apply"}
+        </Button>
+        {hasFilters ? (
+          <LinkButton href="/workflows/admin/emails" variant="ghost" size="sm">
+            Clear
+          </LinkButton>
+        ) : null}
+      </div>
     </form>
   );
 }

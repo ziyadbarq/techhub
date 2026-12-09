@@ -371,6 +371,12 @@ export type KnowledgeAcknowledgement = Prisma.KnowledgeAcknowledgementModel
  */
 export type KnowledgeFolder = Prisma.KnowledgeFolderModel
 /**
+ * Model KnowledgeFolderOwner
+ * Users who can manage a folder and everything under it (subfolders + articles).
+ * Global Knowledge Base roles still bypass ownership checks.
+ */
+export type KnowledgeFolderOwner = Prisma.KnowledgeFolderOwnerModel
+/**
  * Model LicenseProduct
  *
  */

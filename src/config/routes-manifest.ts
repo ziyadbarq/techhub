@@ -316,7 +316,8 @@ export const ROUTES_MANIFEST: RouteDefinition[] = [
     path: "/data-import",
     label: "Data Import",
     icon: Database,
-    description: "Import data from CSV or Excel files into any entity",
+    description:
+      "Import people, assets, CMDB, licenses, and more from Excel or CSV",
     requiredPermissions: ["DATA_IMPORT_MANAGE", "ASSETS_CREATE"],
     featureFlag: "DATA_IMPORT",
     visibleInNav: true,
@@ -1628,6 +1629,16 @@ export const ROUTES_MANIFEST: RouteDefinition[] = [
     visibleInNav: false,
     isChildRoute: true,
     parentRoute: "/workflows/admin",
+  },
+  {
+    path: "/workflows/admin/emails/log",
+    label: "Sent Workflow Emails",
+    icon: Mail,
+    requiredPermissions: ["WORKFLOWS_EMAIL_TEMPLATES_MANAGE"],
+    featureFlag: "WORKFLOW_ENGINE",
+    visibleInNav: false,
+    isChildRoute: true,
+    parentRoute: "/workflows/admin/emails",
   },
   {
     path: "/workflows/admin/delegations",

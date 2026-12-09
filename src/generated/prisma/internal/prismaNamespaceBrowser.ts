@@ -114,6 +114,7 @@ export const ModelName = {
   KnowledgeRevision: 'KnowledgeRevision',
   KnowledgeAcknowledgement: 'KnowledgeAcknowledgement',
   KnowledgeFolder: 'KnowledgeFolder',
+  KnowledgeFolderOwner: 'KnowledgeFolderOwner',
   LicenseProduct: 'LicenseProduct',
   LicenseProductField: 'LicenseProductField',
   LicenseEntitlement: 'LicenseEntitlement',
@@ -1396,6 +1397,16 @@ export const KnowledgeFolderScalarFieldEnum = {
 } as const
 
 export type KnowledgeFolderScalarFieldEnum = (typeof KnowledgeFolderScalarFieldEnum)[keyof typeof KnowledgeFolderScalarFieldEnum]
+
+
+export const KnowledgeFolderOwnerScalarFieldEnum = {
+  id: 'id',
+  folderId: 'folderId',
+  userId: 'userId',
+  createdAt: 'createdAt'
+} as const
+
+export type KnowledgeFolderOwnerScalarFieldEnum = (typeof KnowledgeFolderOwnerScalarFieldEnum)[keyof typeof KnowledgeFolderOwnerScalarFieldEnum]
 
 
 export const LicenseProductScalarFieldEnum = {

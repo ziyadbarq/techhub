@@ -52,7 +52,8 @@ export default async function DataImportPage() {
           <div>
             <h1 className="text-3xl font-bold tracking-tight">Data Import</h1>
             <p className="text-muted-foreground mt-1">
-              Import data from CSV or Excel files into any entity in the system
+              Import people, assets, CMDB items, licenses, contracts, and more
+              from Excel or CSV
             </p>
           </div>
           <div className="text-muted-foreground flex items-center gap-2 text-sm">

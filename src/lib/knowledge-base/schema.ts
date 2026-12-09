@@ -96,7 +96,7 @@ export const pdfMetadataSchema = metadata.extend({
 });
 
 export const knowledgeActionSchema = z.object({
-  action: z.enum(["publish", "archive"]),
+  action: z.enum(["publish", "delete"]),
   expectedVersion: z.number().int().positive(),
 });
 

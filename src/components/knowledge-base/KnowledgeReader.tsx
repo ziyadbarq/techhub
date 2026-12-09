@@ -12,15 +12,15 @@ import {
   Edit3,
   AlertCircle,
   Send,
-  Archive,
+  Trash2,
+  Link2,
   ExternalLink,
   Clock3,
   RotateCcw,
   ListTree,
   Tags,
 } from "lucide-react";
-import { usePermissions } from "@/hooks/use-permissions";
-import { PERMISSIONS } from "@/core/domain/value-objects/permission-key";
+import { toast } from "sonner";
 import { parseBlocks } from "@/lib/knowledge-base/schema";
 import { parseProperties } from "@/lib/knowledge-base/markdown";
 import { KnowledgeBlocksView, outlineOf } from "./KnowledgeBlocksView";
@@ -62,10 +62,6 @@ export function KnowledgeReader({
   draft: boolean;
   historicalVersion?: number;
 }) {
-  const { hasPermission } = usePermissions();
-  const mayPublish = hasPermission(PERMISSIONS.KNOWLEDGE_BASE_PUBLISH);
-  const mayArchive = hasPermission(PERMISSIONS.KNOWLEDGE_BASE_ARCHIVE);
-  const mayEdit = hasPermission(PERMISSIONS.KNOWLEDGE_BASE_UPDATE);
   const [document, setDocument] = useState<KnowledgeDocument | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -133,12 +129,12 @@ export function KnowledgeReader({
     return () => window.removeEventListener("scroll", onScroll);
   }, [document]);
 
-  async function action(name: "publish" | "archive") {
+  async function action(name: "publish" | "delete") {
     if (!document || busy) return;
     if (
-      name === "archive" &&
+      name === "delete" &&
       !window.confirm(
-        "Archive this article? Its published version will no longer be available.",
+        "Delete this article permanently? Revisions, acknowledgements, and files cannot be recovered.",
       )
     )
       return;
@@ -159,19 +155,36 @@ export function KnowledgeReader({
       const result = await response.json();
       if (!response.ok)
         throw new Error(result.error || "Unable to update publication status.");
-      setSuccess(
-        name === "publish"
-          ? "The latest revision is now published."
-          : "This article was archived.",
-      );
-      if (name === "publish") await reload();
-      else window.location.assign("/knowledge-base");
+      if (name === "publish") {
+        setSuccess("The latest revision is now published.");
+        await reload();
+      } else {
+        toast.success("Article deleted permanently");
+        window.location.assign("/knowledge-base");
+      }
     } catch (reason) {
       setError(
         reason instanceof Error ? reason.message : "Unable to update article.",
       );
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function copyShareLink() {
+    const shareUrl = `${window.location.origin}/knowledge-base/${encodeURIComponent(articleId)}`;
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      toast.success("Link copied", {
+        description:
+          document?.classification === "RESTRICTED"
+            ? "Recipient must be signed in with restricted Knowledge Base access."
+            : "Recipient must be signed in to TechHub to open this policy.",
+      });
+    } catch {
+      toast.error("Could not copy the link", {
+        description: shareUrl,
+      });
     }
   }
 
@@ -249,27 +262,6 @@ export function KnowledgeReader({
       ? "?draft=1"
       : "";
 
-  const showPendingLink =
-    !draft &&
-    !historicalVersion &&
-    document.canEdit &&
-    !!document.publishedVersion &&
-    isPending;
-  const showPublishedLink =
-    (!!draft || !!historicalVersion) && !!document.publishedVersion;
-  const showEdit = mayEdit && document.canEdit;
-  const showPublish =
-    mayPublish &&
-    document.canEdit &&
-    !historicalVersion &&
-    (draft || !document.publishedVersion);
-  const showArchive = mayArchive && document.canEdit;
-  const hasActions =
-    showPendingLink ||
-    showPublishedLink ||
-    showEdit ||
-    showPublish ||
-    showArchive;
   // A policy this reader is asked to agree to (the published version).
   const agreementHere =
     document.requiresAcknowledgement &&
@@ -298,7 +290,7 @@ export function KnowledgeReader({
           Published version
         </Link>
       )}
-      {mayEdit && document.canEdit && (
+      {document.canEdit && (
         <Link
           href={`/knowledge-base/${articleId}/edit`}
           className="hover:bg-muted inline-flex items-center gap-2 rounded-xl border px-4 py-2 text-sm font-semibold"
@@ -306,8 +298,7 @@ export function KnowledgeReader({
           <Edit3 className="h-4 w-4" /> Edit
         </Link>
       )}
-      {mayPublish &&
-        document.canEdit &&
+      {document.canEdit &&
         !historicalVersion &&
         (draft || !document.publishedVersion) && (
           <button
@@ -321,16 +312,26 @@ export function KnowledgeReader({
             <Send className="h-4 w-4" /> Publish v{document.latestVersion}
           </button>
         )}
-      {mayArchive && document.canEdit && (
+      <button
+        type="button"
+        disabled={busy}
+        onClick={() => {
+          void copyShareLink();
+        }}
+        className="hover:bg-muted inline-flex items-center gap-2 rounded-xl border px-4 py-2 text-sm font-semibold"
+      >
+        <Link2 className="h-4 w-4" /> Copy link
+      </button>
+      {document.canEdit && (
         <button
           type="button"
           disabled={busy}
           onClick={() => {
-            void action("archive");
+            void action("delete");
           }}
           className="inline-flex items-center gap-2 rounded-xl border border-red-300/30 px-4 py-2 text-sm font-semibold text-red-600 disabled:opacity-50 dark:text-red-300"
         >
-          <Archive className="h-4 w-4" /> Archive
+          <Trash2 className="h-4 w-4" /> Delete
         </button>
       )}
     </>
@@ -436,37 +437,33 @@ export function KnowledgeReader({
             properties and details under it scroll on their own when taller
             than the screen. */}
         <aside className="flex flex-col gap-5 lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)]">
-          {hasActions || agreementHere ? (
-            <div className="bg-card hidden shrink-0 rounded-xl border p-5 shadow-sm lg:block">
-              <p className="text-muted-foreground text-xs">
-                Version {document.version} ·{" "}
-                {historicalVersion
-                  ? "historical revision"
-                  : draft || !document.publishedVersion
-                    ? "working revision"
-                    : "published"}
-              </p>
-              {hasActions ? (
-                <div className="mt-3 flex flex-wrap gap-2">{actionButtons}</div>
-              ) : null}
-              {agreementHere ? (
-                document.acknowledgedAt ? (
-                  <p className="mt-3 flex items-center gap-1.5 text-xs text-emerald-700 dark:text-emerald-300">
-                    <ShieldCheck className="h-4 w-4" /> You agreed to this
-                    version · {formatDate(document.acknowledgedAt)}
-                  </p>
-                ) : (
-                  <a
-                    href="#kb-agreement"
-                    className="mt-3 flex items-center justify-between gap-2 rounded-lg bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-900 hover:bg-amber-100 dark:bg-amber-400/10 dark:text-amber-200"
-                  >
-                    Your agreement is needed
-                    <span aria-hidden>↓</span>
-                  </a>
-                )
-              ) : null}
-            </div>
-          ) : null}
+          <div className="bg-card hidden shrink-0 rounded-xl border p-5 shadow-sm lg:block">
+            <p className="text-muted-foreground text-xs">
+              Version {document.version} ·{" "}
+              {historicalVersion
+                ? "historical revision"
+                : draft || !document.publishedVersion
+                  ? "working revision"
+                  : "published"}
+            </p>
+            <div className="mt-3 flex flex-wrap gap-2">{actionButtons}</div>
+            {agreementHere ? (
+              document.acknowledgedAt ? (
+                <p className="mt-3 flex items-center gap-1.5 text-xs text-emerald-700 dark:text-emerald-300">
+                  <ShieldCheck className="h-4 w-4" /> You agreed to this version
+                  · {formatDate(document.acknowledgedAt)}
+                </p>
+              ) : (
+                <a
+                  href="#kb-agreement"
+                  className="mt-3 flex items-center justify-between gap-2 rounded-lg bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-900 hover:bg-amber-100 dark:bg-amber-400/10 dark:text-amber-200"
+                >
+                  Your agreement is needed
+                  <span aria-hidden>↓</span>
+                </a>
+              )
+            ) : null}
+          </div>
           <div className="min-h-0 space-y-5 lg:overflow-y-auto lg:overscroll-contain lg:pr-1">
             {outline.length > 1 ? (
               <nav

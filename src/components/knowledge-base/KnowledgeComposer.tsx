@@ -74,6 +74,7 @@ type ExistingArticle = Metadata & {
   fileName: string | null;
   latestVersion: number;
   publishedVersion: number | null;
+  canEdit?: boolean;
 };
 
 const MAX_PDF_BYTES = 10 * 1024 * 1024;
@@ -165,7 +166,12 @@ const initialMetadata: Metadata = {
   folderId: null,
 };
 
-type FolderOption = { id: string; parentId: string | null; name: string };
+type FolderOption = {
+  id: string;
+  parentId: string | null;
+  name: string;
+  canManage?: boolean;
+};
 
 function folderLabel(folder: FolderOption, all: FolderOption[]): string {
   const names = [folder.name];
@@ -206,8 +212,12 @@ export function KnowledgeComposer({
 }) {
   const router = useRouter();
   const { hasPermission } = usePermissions();
-  const canPublish = hasPermission(PERMISSIONS.KNOWLEDGE_BASE_PUBLISH);
   const canRestrict = hasPermission(PERMISSIONS.KNOWLEDGE_BASE_RESTRICTED_VIEW);
+  const [canPublish, setCanPublish] = useState(
+    () =>
+      hasPermission(PERMISSIONS.KNOWLEDGE_BASE_PUBLISH) ||
+      hasPermission(PERMISSIONS.KNOWLEDGE_BASE_UPDATE),
+  );
   const [metadata, setMetadata] = useState<Metadata>(() => ({
     ...initialMetadata,
     folderId: initialFolderId,
@@ -249,10 +259,26 @@ export function KnowledgeComposer({
         if (!response.ok) throw new Error("Unable to load folders");
         return response.json() as Promise<{ folders: FolderOption[] }>;
       })
-      .then((result) => setFolders(result.folders))
+      .then((result) => {
+        setFolders(result.folders);
+        if (
+          !hasPermission(PERMISSIONS.KNOWLEDGE_BASE_PUBLISH) &&
+          !hasPermission(PERMISSIONS.KNOWLEDGE_BASE_UPDATE)
+        ) {
+          const folderId = initialFolderId;
+          setCanPublish(
+            Boolean(
+              folderId &&
+              result.folders.some(
+                (folder) => folder.id === folderId && folder.canManage,
+              ),
+            ),
+          );
+        }
+      })
       .catch(() => {});
     return () => controller.abort();
-  }, []);
+  }, [hasPermission, initialFolderId]);
 
   useEffect(() => {
     if (!articleId) return;
@@ -268,6 +294,7 @@ export function KnowledgeComposer({
       })
       .then((data) => {
         if (!active) return;
+        if (data.canEdit) setCanPublish(true);
         setMetadata({
           title: data.title,
           summary: data.summary || "",

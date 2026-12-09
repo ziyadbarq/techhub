@@ -1,10 +1,12 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
 
 import { Badge } from "@/components/design";
 import { Switch } from "@/components/ui/switch";
+import { cn } from "@/lib/utils";
 
 export interface EmailSwitchRow {
   key: string;
@@ -41,9 +43,7 @@ export function EmailSwitches({
           body: JSON.stringify({ enabled }),
         },
       );
-      if (!response.ok) {
-        throw new Error("save_failed");
-      }
+      if (!response.ok) throw new Error("save_failed");
       toast.success(enabled ? "Email turned on" : "Email turned off");
     } catch {
       setRows((prev) =>
@@ -58,45 +58,99 @@ export function EmailSwitches({
   }
 
   return (
-    <div className="bg-card overflow-hidden rounded-xl border shadow-sm">
-      <ul className="divide-y divide-[var(--color-hairline-soft)]">
-        {rows.map((row) => (
-          <li
-            key={row.key}
-            className="flex flex-wrap items-start justify-between gap-4 px-4 py-4 sm:px-5"
-          >
-            <div className="max-w-2xl min-w-0 space-y-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <p className="text-body-md-medium text-ink">{row.label}</p>
-                {row.onlyIfAsked ? (
-                  <Badge tone="neutral">Only if they chose email</Badge>
-                ) : null}
-                {!row.enabled ? <Badge tone="yellow">Off</Badge> : null}
-              </div>
-              <p className="text-body-sm text-slate">{row.when}</p>
-              <p className="text-caption text-stone font-mono">{row.key}</p>
-              <p className="text-caption text-stone">
-                Last {recentDays} days: {row.sentRecently} sent
-                {row.failedRecently > 0
-                  ? ` · ${row.failedRecently} failed`
-                  : ""}
-                {row.lastSent ? ` · last ${row.lastSent}` : ""}
-              </p>
-            </div>
-            <div className="flex items-center gap-3 pt-1">
-              <span className="text-caption text-stone">
-                {row.enabled ? "On" : "Off"}
-              </span>
-              <Switch
-                checked={row.enabled}
-                disabled={pendingKey === row.key}
-                onCheckedChange={(checked) => void toggle(row.key, checked)}
-                aria-label={`Turn ${row.label} ${row.enabled ? "off" : "on"}`}
-              />
-            </div>
-          </li>
-        ))}
-      </ul>
+    <div className="overflow-x-auto rounded-lg border">
+      <table className="min-w-full text-left text-sm">
+        <thead className="border-b border-[var(--color-hairline-soft)] bg-[var(--color-surface-soft)]">
+          <tr className="text-micro-uppercase text-stone">
+            <th className="px-4 py-3 font-medium">Email</th>
+            <th className="px-4 py-3 font-medium">Who gets it</th>
+            <th className="px-4 py-3 font-medium whitespace-nowrap">
+              Last {recentDays} days
+            </th>
+            <th className="px-4 py-3 text-right font-medium">Send</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => (
+            <tr
+              key={row.key}
+              className={cn(
+                "border-b border-[var(--color-hairline-soft)] last:border-0",
+                !row.enabled && "bg-[var(--color-surface-soft)]/60",
+              )}
+            >
+              <td className="px-4 py-3.5 align-top">
+                <div className="flex flex-wrap items-center gap-2">
+                  <p
+                    className={cn(
+                      "text-body-md-medium",
+                      row.enabled ? "text-ink" : "text-stone",
+                    )}
+                  >
+                    {row.label}
+                  </p>
+                  {row.onlyIfAsked ? (
+                    <Badge tone="neutral">Opt-in only</Badge>
+                  ) : null}
+                  {!row.enabled ? <Badge tone="yellow">Off</Badge> : null}
+                </div>
+                <p className="text-caption text-stone mt-1 font-mono">
+                  {row.key}
+                </p>
+              </td>
+              <td className="text-body-sm text-slate max-w-sm px-4 py-3.5 align-top">
+                {row.when}
+              </td>
+              <td className="px-4 py-3.5 align-top whitespace-nowrap">
+                {row.sentRecently === 0 && row.failedRecently === 0 ? (
+                  <span className="text-caption text-stone">None</span>
+                ) : (
+                  <div className="space-y-1">
+                    <p className="text-body-sm text-ink tabular-nums">
+                      {row.sentRecently.toLocaleString("en")} sent
+                      {row.failedRecently > 0 ? (
+                        <span className="text-red-700 dark:text-red-400">
+                          {" "}
+                          · {row.failedRecently} failed
+                        </span>
+                      ) : null}
+                    </p>
+                    {row.lastSent ? (
+                      <p className="text-caption text-stone">
+                        Last {row.lastSent}
+                      </p>
+                    ) : null}
+                    <Link
+                      href={`/workflows/admin/emails?type=${encodeURIComponent(row.key)}`}
+                      className="text-caption text-[var(--color-brand-blue)] hover:underline"
+                    >
+                      View in log →
+                    </Link>
+                  </div>
+                )}
+              </td>
+              <td className="px-4 py-3.5 text-right align-middle">
+                <div className="inline-flex items-center gap-2">
+                  <span
+                    className={cn(
+                      "text-caption w-7 text-right",
+                      row.enabled ? "text-ink" : "text-stone",
+                    )}
+                  >
+                    {row.enabled ? "On" : "Off"}
+                  </span>
+                  <Switch
+                    checked={row.enabled}
+                    disabled={pendingKey === row.key}
+                    onCheckedChange={(checked) => void toggle(row.key, checked)}
+                    aria-label={`Turn ${row.label} ${row.enabled ? "off" : "on"}`}
+                  />
+                </div>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   );
 }

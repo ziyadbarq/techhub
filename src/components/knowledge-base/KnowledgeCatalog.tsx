@@ -23,6 +23,7 @@ import {
   RefreshCw,
   Search,
   Trash2,
+  Users,
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -73,8 +74,15 @@ import {
   wouldCreateFolderCycle,
 } from "@/lib/knowledge-base/folders-tree";
 import { KnowledgeFolderCard } from "./KnowledgeFolderCard";
+import { FolderOwnersDialog, type FolderOwnerChip } from "./FolderOwnersDialog";
 
-type FolderItem = { id: string; name: string; parentId: string | null };
+type FolderItem = {
+  id: string;
+  name: string;
+  parentId: string | null;
+  canManage?: boolean;
+  owners?: FolderOwnerChip[];
+};
 type KnowledgeItem = {
   id: string;
   folderId: string | null;
@@ -89,6 +97,7 @@ type KnowledgeItem = {
   agreed?: boolean | null;
   hasDraft: boolean;
   updatedAt: string;
+  canManage?: boolean;
 };
 
 const ROOT = "__root__";
@@ -158,8 +167,11 @@ export function KnowledgeCatalog() {
   const [nameDraft, setNameDraft] = useState("");
   const [targetDraft, setTargetDraft] = useState(ROOT);
   const [pendingDelete, setPendingDelete] = useState<FolderItem | null>(null);
+  const [ownersFolder, setOwnersFolder] = useState<FolderItem | null>(null);
+  const [canManageAny, setCanManageAny] = useState(false);
 
-  const managing = manage && mayManage;
+  const canUseManageMode = mayManage || canManageAny;
+  const managing = manage && canUseManageMode;
   const modeQuery = managing ? "mode=manage" : "";
 
   useEffect(() => {
@@ -185,10 +197,12 @@ export function KnowledgeCatalog() {
         };
         const folderData = (await foldersResponse.json()) as {
           folders: FolderItem[];
+          canManageAny?: boolean;
         };
         if (controller.signal.aborted) return;
         setItems(articles.items);
         setFolders(folderData.folders);
+        setCanManageAny(Boolean(folderData.canManageAny));
       } catch (reason) {
         if (!controller.signal.aborted) {
           setLoadError(
@@ -303,6 +317,17 @@ export function KnowledgeCatalog() {
     .sort((a, b) => a.name.localeCompare(b.name));
   const documents = stats.direct.get(activeId) ?? [];
   const isSearching = trimmed.length > 0;
+  const activeFolder = activeId
+    ? folders.find((folder) => folder.id === activeId)
+    : null;
+  const canCreateHere = mayCreate || Boolean(activeFolder?.canManage);
+  const canManageItem = (item: KnowledgeItem) =>
+    Boolean(item.canManage) ||
+    mayManage ||
+    Boolean(
+      item.folderId &&
+      folders.find((folder) => folder.id === item.folderId)?.canManage,
+    );
 
   function openFolder(id: string | null) {
     setSelectedId(id);
@@ -575,7 +600,7 @@ export function KnowledgeCatalog() {
             </Badge>
           )}
         </span>
-        {mayManage && (
+        {canManageItem(item) && (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button
@@ -617,7 +642,7 @@ export function KnowledgeCatalog() {
   }
 
   function folderActions(folder: FolderItem) {
-    if (!mayManage) return undefined;
+    if (!folder.canManage && !mayManage) return undefined;
     return (
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
@@ -640,6 +665,16 @@ export function KnowledgeCatalog() {
           >
             <FolderInput /> Move…
           </DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => setOwnersFolder(folder)}>
+            <Users /> Manage owners…
+          </DropdownMenuItem>
+          {folder.owners && folder.owners.length > 0 && (
+            <p className="text-muted-foreground max-w-56 truncate px-2 pb-1.5 text-[11px]">
+              {folder.owners
+                .map((owner) => owner.name || owner.email || "Owner")
+                .join(", ")}
+            </p>
+          )}
           <DropdownMenuSeparator />
           <DropdownMenuItem
             className="text-destructive focus:text-destructive [&_svg]:text-destructive"
@@ -680,19 +715,20 @@ export function KnowledgeCatalog() {
                 (folders.length === 1 ? " folder" : " folders")}
           </p>
         </div>
-        {mayCreate && (
+        {canCreateHere && (
           <div className="flex items-center gap-2">
-            {!atDepthLimit && (
-              <Button
-                variant="outline"
-                disabled={busy}
-                onClick={() =>
-                  startDialog({ kind: "create", parentId: activeId })
-                }
-              >
-                <FolderPlus /> New folder
-              </Button>
-            )}
+            {!atDepthLimit &&
+              (mayCreate || Boolean(activeFolder?.canManage)) && (
+                <Button
+                  variant="outline"
+                  disabled={busy}
+                  onClick={() =>
+                    startDialog({ kind: "create", parentId: activeId })
+                  }
+                >
+                  <FolderPlus /> New folder
+                </Button>
+              )}
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button className="bg-barq-yellow text-barq-black hover:bg-barq-yellow/90 gap-2">
@@ -791,7 +827,7 @@ export function KnowledgeCatalog() {
               )}
             </div>
             <div className="flex items-center gap-2">
-              {mayManage && (
+              {canUseManageMode && (
                 <div className="bg-background flex h-9 items-center gap-2 rounded-md border px-3 shadow-xs">
                   <Switch
                     id="kb-manage"
@@ -938,13 +974,13 @@ export function KnowledgeCatalog() {
                       : "Your knowledge library is empty"}
                   </p>
                   <p className="text-muted-foreground mt-1 text-sm">
-                    {!mayCreate
+                    {!canCreateHere
                       ? "Nothing has been published here yet."
                       : atDepthLimit
                         ? "This is the deepest folder level. Create the first document here."
                         : "Add a folder to organize content, or create the first document here."}
                   </p>
-                  {mayCreate && (
+                  {canCreateHere && (
                     <div className="mt-5 flex flex-wrap justify-center gap-2">
                       {!atDepthLimit && (
                         <Button
@@ -1108,6 +1144,16 @@ export function KnowledgeCatalog() {
         </DialogContent>
       </Dialog>
 
+      <FolderOwnersDialog
+        open={ownersFolder !== null}
+        folderId={ownersFolder?.id ?? null}
+        folderName={ownersFolder?.name ?? ""}
+        onOpenChange={(open) => {
+          if (!open) setOwnersFolder(null);
+        }}
+        onChanged={() => setRefreshKey((key) => key + 1)}
+      />
+
       <AlertDialog
         open={pendingDelete !== null}
         onOpenChange={(open) => {
@@ -1118,7 +1164,7 @@ export function KnowledgeCatalog() {
           <AlertDialogHeader>
             <AlertDialogTitle>Delete “{pendingDelete?.name}”?</AlertDialogTitle>
             <AlertDialogDescription>
-              Only empty folders can be deleted. Move or archive its documents
+              Only empty folders can be deleted. Move or delete its documents
               and sub-folders first.
             </AlertDialogDescription>
           </AlertDialogHeader>
