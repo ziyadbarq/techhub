@@ -18,7 +18,7 @@ export function HeroSection() {
   return (
     <div className="relative w-full overflow-hidden">
       {/* Background gradient */}
-      <div className="from-barq-yellow/10 via-background to-barq-light-blue/10 absolute inset-0 bg-gradient-to-br" />
+      <div className="from-barq-yellow/15 via-muted to-barq-light-blue/15 absolute inset-0 bg-gradient-to-br" />
 
       {/* Content */}
       <div className="relative container mx-auto px-4 md:px-6">

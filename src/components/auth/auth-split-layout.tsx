@@ -2,12 +2,9 @@
 
 import type { ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
-import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Moon, Sun } from "lucide-react";
-import { useTheme } from "next-themes";
-import { Button } from "@/components/ui/button";
 import { Logo } from "@/components/ui/logo";
+import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { BRANDING, getCopyrightWithTagline } from "@/config/branding";
 
 export interface AuthFeatureItem {
@@ -49,34 +46,15 @@ export function AuthSplitLayout({
   showMobileLogo = true,
   children,
 }: AuthSplitLayoutProps) {
-  const { resolvedTheme, setTheme } = useTheme();
-  const [mounted, setMounted] = useState(false);
-
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setMounted(true);
-  }, []);
-
   return (
     <div className="relative flex min-h-screen">
       {/* Theme Toggle - Top Right */}
       <div className="absolute top-4 right-4 z-50">
-        <Button
+        <ThemeToggle
           variant="outline"
-          size="icon"
-          onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
-          className="h-9 w-9 rounded-lg"
-          aria-label={
-            mounted
-              ? `Switch to ${resolvedTheme === "dark" ? "light" : "dark"} mode`
-              : "Toggle theme"
-          }
-          aria-pressed={mounted ? resolvedTheme === "dark" : undefined}
-        >
-          <Sun className="h-4 w-4 scale-100 rotate-0 transition-all dark:scale-0 dark:-rotate-90" />
-          <Moon className="absolute h-4 w-4 scale-0 rotate-90 transition-all dark:scale-100 dark:rotate-0" />
-          <span className="sr-only">Toggle theme</span>
-        </Button>
+          className="rounded-lg"
+          iconClassName="h-4 w-4"
+        />
       </div>
 
       {/* Left Side - Dimensional Barq Obsidian Branding Panel */}

@@ -14,22 +14,19 @@ import {
   User,
   Settings,
   LogOut,
-  Moon,
-  Sun,
   Search,
   House,
   ChevronRight,
 } from "lucide-react";
-import { useTheme } from "next-themes";
 import { usePathname, useRouter } from "next/navigation";
 import { authClient } from "@/lib/auth/client";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
 import { useCommandPalette } from "@/components/search/command-palette-context";
+import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { NotificationBell } from "./NotificationBell";
 
 export function Header() {
-  const { resolvedTheme, setTheme } = useTheme();
   const pathname = usePathname();
   const router = useRouter();
   const { setOpen } = useCommandPalette();
@@ -217,18 +214,7 @@ export function Header() {
         <NotificationBell />
 
         {/* Theme Toggle */}
-        <Button
-          variant="ghost"
-          size="icon"
-          onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
-          className="text-header-muted hover:text-header-foreground hover:bg-header-accent h-12 w-12 transition-colors md:h-9 md:w-9"
-          aria-label={`Switch to ${resolvedTheme === "dark" ? "light" : "dark"} mode`}
-          aria-pressed={resolvedTheme === "dark"}
-        >
-          <Sun className="h-5 w-5 scale-100 rotate-0 transition-all dark:scale-0 dark:-rotate-90" />
-          <Moon className="absolute h-5 w-5 scale-0 rotate-90 transition-all dark:scale-100 dark:rotate-0" />
-          <span className="sr-only">Toggle theme</span>
-        </Button>
+        <ThemeToggle className="text-header-muted hover:text-header-foreground hover:bg-header-accent h-12 w-12 md:h-9 md:w-9" />
 
         {/* User Menu */}
         <DropdownMenu>

@@ -40,6 +40,7 @@ import {
 } from "@/components/ui/form";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Logo } from "@/components/ui/logo";
+import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { toast } from "sonner";
 import {
   AlertCircle,
@@ -49,10 +50,7 @@ import {
   Loader2,
   Shield,
   UserPlus,
-  Moon,
-  Sun,
 } from "lucide-react";
-import { useTheme } from "next-themes";
 import { BRANDING, getCopyrightWithTagline } from "@/config/branding";
 import Link from "next/link";
 
@@ -66,8 +64,6 @@ type Step = "prerequisites" | "account";
 
 export function SetupWizard({ initialStatus, initialError }: SetupWizardProps) {
   const router = useRouter();
-  const { resolvedTheme, setTheme } = useTheme();
-  const [mounted, setMounted] = useState(false);
   const [status, setStatus] = useState<SetupStatus>(initialStatus);
   const [step, setStep] = useState<Step>(() => {
     const allSeeded =
@@ -84,11 +80,6 @@ export function SetupWizard({ initialStatus, initialError }: SetupWizardProps) {
   );
   const [accountError, setAccountError] = useState<string | null>(null);
   const [isCreatingAccount, setIsCreatingAccount] = useState(false);
-
-  // Mount check for theme toggle (must be useEffect to avoid hydration mismatch)
-  useEffect(() => {
-    setMounted(true);
-  }, []);
 
   const form = useForm<RegisterInput>({
     resolver: zodResolver(registerSchema),
@@ -200,21 +191,7 @@ export function SetupWizard({ initialStatus, initialError }: SetupWizardProps) {
     <div className="relative flex min-h-screen">
       {/* Theme Toggle */}
       <div className="absolute top-4 right-4 z-50">
-        <Button
-          variant="ghost"
-          size="icon"
-          onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
-          className="hover:bg-accent h-9 w-9 transition-colors"
-          aria-label={
-            mounted
-              ? `Switch to ${resolvedTheme === "dark" ? "light" : "dark"} mode`
-              : "Toggle theme"
-          }
-        >
-          <Sun className="h-5 w-5 scale-100 rotate-0 transition-all dark:scale-0 dark:-rotate-90" />
-          <Moon className="absolute h-5 w-5 scale-0 rotate-90 transition-all dark:scale-100 dark:rotate-0" />
-          <span className="sr-only">Toggle theme</span>
-        </Button>
+        <ThemeToggle className="hover:bg-accent" />
       </div>
 
       {/* Left Side - Branding */}
