@@ -6,6 +6,7 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
+import { formatDateInputValue } from "@/lib/utils/date-format";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import type { z } from "zod";
@@ -77,9 +78,7 @@ export function ServiceInfrastructureForm({
       hostname: infrastructure?.hostname ?? "",
       backupEnabled: infrastructure?.backupEnabled ?? false,
       backupSchedule: infrastructure?.backupSchedule ?? "",
-      lastBackupDate: infrastructure?.lastBackupDate
-        ? new Date(infrastructure.lastBackupDate).toISOString().split("T")[0]
-        : "",
+      lastBackupDate: formatDateInputValue(infrastructure?.lastBackupDate),
       cloudProviderDetails: infrastructure?.cloudProviderDetails ?? null,
     },
   });

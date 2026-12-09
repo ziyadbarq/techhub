@@ -9,6 +9,7 @@ import { FEATURE_FLAGS } from "@/lib/features/feature-flag-keys";
 import { requireFeature } from "@/lib/features/server";
 import { PERMISSIONS } from "@/core/domain/value-objects/permission-key";
 import { requirePermission } from "@/lib/permissions/server";
+import { formatDateTimeWithTz } from "@/lib/utils/date-format";
 
 import { NotificationsActions } from "@/app/(dashboard)/workflows/notifications/notifications-actions";
 
@@ -105,8 +106,8 @@ export default async function NotificationsPage() {
                     {emailed.has(sameNotification(n)) ? (
                       <Badge tone="yellow">Emailed too</Badge>
                     ) : null}
-                    <span className="text-caption text-stone">
-                      {new Date(n.createdAt).toLocaleString()}
+                    <span className="text-caption text-stone tabular-nums">
+                      {formatDateTimeWithTz(n.createdAt)}
                     </span>
                   </div>
                 </div>

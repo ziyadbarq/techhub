@@ -12,7 +12,6 @@
 
 import * as React from "react";
 import { CalendarIcon, Filter, X } from "lucide-react";
-import { format } from "date-fns";
 import { Button } from "@/components/ui/button";
 import {
   SearchableSelect,
@@ -25,7 +24,9 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
+import { useDateFormat } from "@/contexts/user-preferences-context";
 import { cn } from "@/lib/utils";
+import { toZonedDayEnd, toZonedDayStart } from "@/lib/utils/date-format";
 
 export interface AuditLogFilters {
   userId?: string;
@@ -48,16 +49,17 @@ export function AuditLogFiltersComponent({
   actions,
   entityTypes,
 }: AuditLogFiltersProps) {
+  const { formatDate, formatDateInputValue, timezone } = useDateFormat();
   const [isOpen, setIsOpen] = React.useState(false);
   const [localFilters, setLocalFilters] =
     React.useState<AuditLogFilters>(filters);
 
-  // Date range state
-  const [startDate, setStartDate] = React.useState<Date | undefined>(
-    filters.startDate ? new Date(filters.startDate) : undefined,
+  // Date range state stored as YYYY-MM-DD calendar strings in user's timezone
+  const [startDateInput, setStartDateInput] = React.useState<string>(
+    filters.startDate ? formatDateInputValue(filters.startDate) : "",
   );
-  const [endDate, setEndDate] = React.useState<Date | undefined>(
-    filters.endDate ? new Date(filters.endDate) : undefined,
+  const [endDateInput, setEndDateInput] = React.useState<string>(
+    filters.endDate ? formatDateInputValue(filters.endDate) : "",
   );
 
   const hasActiveFilters = React.useMemo(() => {
@@ -94,10 +96,16 @@ export function AuditLogFiltersComponent({
   );
 
   const handleApplyFilters = () => {
+    const startBound = startDateInput
+      ? toZonedDayStart(startDateInput, timezone)
+      : null;
+    const endBound = endDateInput
+      ? toZonedDayEnd(endDateInput, timezone)
+      : null;
     const updatedFilters: AuditLogFilters = {
       ...localFilters,
-      startDate: startDate ? startDate.toISOString() : undefined,
-      endDate: endDate ? endDate.toISOString() : undefined,
+      startDate: startBound ? startBound.toISOString() : undefined,
+      endDate: endBound ? endBound.toISOString() : undefined,
     };
     onFiltersChange(updatedFilters);
     setIsOpen(false);
@@ -106,8 +114,8 @@ export function AuditLogFiltersComponent({
   const handleClearFilters = () => {
     const emptyFilters: AuditLogFilters = {};
     setLocalFilters(emptyFilters);
-    setStartDate(undefined);
-    setEndDate(undefined);
+    setStartDateInput("");
+    setEndDateInput("");
     onFiltersChange(emptyFilters);
     setIsOpen(false);
   };
@@ -217,24 +225,21 @@ export function AuditLogFiltersComponent({
                       variant="outline"
                       className={cn(
                         "w-full justify-start text-left font-normal",
-                        !startDate && "text-muted-foreground",
+                        !startDateInput && "text-muted-foreground",
                       )}
                     >
                       <CalendarIcon className="mr-2 h-4 w-4" />
-                      {startDate ? format(startDate, "PPP") : "Pick a date"}
+                      {startDateInput
+                        ? formatDate(toZonedDayStart(startDateInput, timezone))
+                        : "Pick a date"}
                     </Button>
                   </PopoverTrigger>
                   <PopoverContent className="w-auto p-0" align="start">
                     <div className="p-3">
                       <Input
                         type="date"
-                        value={startDate ? format(startDate, "yyyy-MM-dd") : ""}
-                        onChange={(e) => {
-                          const date = e.target.value
-                            ? new Date(e.target.value)
-                            : undefined;
-                          setStartDate(date);
-                        }}
+                        value={startDateInput}
+                        onChange={(e) => setStartDateInput(e.target.value)}
                       />
                     </div>
                   </PopoverContent>
@@ -249,24 +254,21 @@ export function AuditLogFiltersComponent({
                       variant="outline"
                       className={cn(
                         "w-full justify-start text-left font-normal",
-                        !endDate && "text-muted-foreground",
+                        !endDateInput && "text-muted-foreground",
                       )}
                     >
                       <CalendarIcon className="mr-2 h-4 w-4" />
-                      {endDate ? format(endDate, "PPP") : "Pick a date"}
+                      {endDateInput
+                        ? formatDate(toZonedDayEnd(endDateInput, timezone))
+                        : "Pick a date"}
                     </Button>
                   </PopoverTrigger>
                   <PopoverContent className="w-auto p-0" align="start">
                     <div className="p-3">
                       <Input
                         type="date"
-                        value={endDate ? format(endDate, "yyyy-MM-dd") : ""}
-                        onChange={(e) => {
-                          const date = e.target.value
-                            ? new Date(e.target.value)
-                            : undefined;
-                          setEndDate(date);
-                        }}
+                        value={endDateInput}
+                        onChange={(e) => setEndDateInput(e.target.value)}
                       />
                     </div>
                   </PopoverContent>
@@ -324,12 +326,13 @@ export function AuditLogFiltersComponent({
             <div className="bg-muted flex items-center gap-1 rounded-md px-2 py-1 text-xs">
               From:{" "}
               <span className="font-medium">
-                {format(new Date(filters.startDate), "MMM d, yyyy")}
+                {formatDate(filters.startDate)}
               </span>
               <button
-                onClick={() =>
-                  onFiltersChange({ ...filters, startDate: undefined })
-                }
+                onClick={() => {
+                  setStartDateInput("");
+                  onFiltersChange({ ...filters, startDate: undefined });
+                }}
                 className="hover:bg-muted-foreground/20 ml-1 rounded-sm"
               >
                 <X className="h-3 w-3" />
@@ -339,13 +342,12 @@ export function AuditLogFiltersComponent({
           {filters.endDate && (
             <div className="bg-muted flex items-center gap-1 rounded-md px-2 py-1 text-xs">
               To:{" "}
-              <span className="font-medium">
-                {format(new Date(filters.endDate), "MMM d, yyyy")}
-              </span>
+              <span className="font-medium">{formatDate(filters.endDate)}</span>
               <button
-                onClick={() =>
-                  onFiltersChange({ ...filters, endDate: undefined })
-                }
+                onClick={() => {
+                  setEndDateInput("");
+                  onFiltersChange({ ...filters, endDate: undefined });
+                }}
                 className="hover:bg-muted-foreground/20 ml-1 rounded-sm"
               >
                 <X className="h-3 w-3" />

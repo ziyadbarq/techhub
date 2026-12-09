@@ -3,7 +3,12 @@
  * Exports asset data to CSV format and triggers browser download
  */
 
-import { format } from "date-fns";
+import {
+  DEFAULT_TIMEZONE,
+  formatDateISO,
+  formatTimestampExport,
+  getTimezoneAbbreviation,
+} from "@/lib/utils/date-format";
 
 export interface AssetExportInput {
   assetTag: string;
@@ -23,7 +28,10 @@ export interface AssetExportInput {
 /**
  * Format a custom field value for export
  */
-function formatCustomFieldValue(value: unknown): string {
+function formatCustomFieldValue(
+  value: unknown,
+  timeZone: string = DEFAULT_TIMEZONE,
+): string {
   if (value === null || value === undefined) {
     return "";
   }
@@ -31,7 +39,7 @@ function formatCustomFieldValue(value: unknown): string {
     return value ? "Yes" : "No";
   }
   if (value instanceof Date) {
-    return format(value, "yyyy-MM-dd");
+    return formatDateISO(value, timeZone);
   }
   if (typeof value === "object") {
     return JSON.stringify(value);
@@ -57,7 +65,10 @@ function escapeCSVField(field: string): string {
 /**
  * Convert assets to CSV string
  */
-function assetsToCSV<T extends AssetExportInput>(assets: T[]): string {
+function assetsToCSV<T extends AssetExportInput>(
+  assets: T[],
+  timeZone: string = DEFAULT_TIMEZONE,
+): string {
   // Collect all unique custom field keys from all assets
   const customFieldKeys = new Set<string>();
   for (const asset of assets) {
@@ -68,6 +79,7 @@ function assetsToCSV<T extends AssetExportInput>(assets: T[]): string {
     }
   }
   const sortedCustomFieldKeys = Array.from(customFieldKeys).sort();
+  const tzAbbr = getTimezoneAbbreviation(timeZone);
 
   // Define headers - core fields + custom fields
   const headers = [
@@ -81,7 +93,7 @@ function assetsToCSV<T extends AssetExportInput>(assets: T[]): string {
     "Status",
     "Condition",
     "Notes",
-    "Created At",
+    `Created At (${tzAbbr})`,
     ...sortedCustomFieldKeys,
   ];
 
@@ -98,12 +110,12 @@ function assetsToCSV<T extends AssetExportInput>(assets: T[]): string {
       asset.lifecycleStateName || "",
       asset.condition || "",
       asset.note || "",
-      format(new Date(asset.createdAt), "yyyy-MM-dd HH:mm:ss"),
+      formatTimestampExport(asset.createdAt, { timeZone }),
     ];
 
     // Add custom field values
     const customFieldValues = sortedCustomFieldKeys.map((key) =>
-      formatCustomFieldValue(asset.attributes?.[key]),
+      formatCustomFieldValue(asset.attributes?.[key], timeZone),
     );
 
     return [...coreFields, ...customFieldValues];
@@ -123,8 +135,10 @@ function assetsToCSV<T extends AssetExportInput>(assets: T[]): string {
  */
 export function exportAssetsToCSV<T extends AssetExportInput>(
   assets: T[],
+  options?: { timeZone?: string },
 ): void {
-  const csv = assetsToCSV(assets);
+  const timeZone = options?.timeZone ?? DEFAULT_TIMEZONE;
+  const csv = assetsToCSV(assets, timeZone);
 
   // Add UTF-8 BOM for Excel compatibility
   const bom = "\uFEFF";
@@ -136,7 +150,7 @@ export function exportAssetsToCSV<T extends AssetExportInput>(
 
   const link = document.createElement("a");
   link.href = url;
-  link.download = `assets-export-${format(new Date(), "yyyy-MM-dd")}.csv`;
+  link.download = `assets-export-${formatDateISO(new Date(), timeZone)}.csv`;
   link.style.display = "none";
 
   document.body.appendChild(link);

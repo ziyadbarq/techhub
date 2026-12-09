@@ -14,6 +14,7 @@ import { FEATURE_FLAGS } from "@/lib/features/feature-flag-keys";
 import { requireFeature } from "@/lib/features/server";
 import { PERMISSIONS } from "@/core/domain/value-objects/permission-key";
 import { requirePermission } from "@/lib/permissions/server";
+import { formatDateTimeWithTz } from "@/lib/utils/date-format";
 
 export const dynamic = "force-dynamic";
 
@@ -150,7 +151,7 @@ export default async function InboxPage(props: {
                           {stepNameByInstance.get(s.id)}
                         </span>
                         {s.activatedAt
-                          ? ` · activated ${new Date(s.activatedAt).toLocaleString()}`
+                          ? ` · activated ${formatDateTimeWithTz(s.activatedAt)}`
                           : null}
                       </p>
                     </Link>

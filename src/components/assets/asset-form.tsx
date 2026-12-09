@@ -5,6 +5,7 @@
 "use client";
 
 import { useEffect, useState, useMemo } from "react";
+import { formatDateInputValue } from "@/lib/utils/date-format";
 import { useForm, FormProvider, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import type { z } from "zod";
@@ -720,16 +721,7 @@ export function AssetForm({
                             <Input
                               type="date"
                               {...field}
-                              value={
-                                field.value && field.value instanceof Date
-                                  ? field.value.toISOString().split("T")[0]
-                                  : field.value &&
-                                      typeof field.value === "string"
-                                    ? new Date(field.value)
-                                        .toISOString()
-                                        .split("T")[0]
-                                    : ""
-                              }
+                              value={formatDateInputValue(field.value)}
                               onChange={(e) => {
                                 field.onChange(
                                   e.target.value

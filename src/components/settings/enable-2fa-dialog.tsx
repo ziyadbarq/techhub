@@ -10,6 +10,7 @@
 
 import { useState, useEffect } from "react";
 import { toast } from "sonner";
+import { formatDateInputValue } from "@/lib/utils/date-format";
 import QRCode from "qrcode";
 import { Button } from "@/components/ui/button";
 import {
@@ -163,7 +164,7 @@ export function Enable2FADialog({
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `barq-2fa-backup-codes-${new Date().toISOString().split("T")[0]}.txt`;
+    a.download = `barq-2fa-backup-codes-${formatDateInputValue(new Date())}.txt`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);

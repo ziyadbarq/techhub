@@ -11,10 +11,10 @@ import {
 } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import { Clock, Loader2, Play, Power } from "lucide-react";
+import { useDateFormat } from "@/contexts/user-preferences-context";
 import type { ScheduledJobDto } from "@/interface-adapters/controllers/worker-status.controller";
 import {
   describeCronPattern,
-  formatAbsoluteTime,
   formatRelativeTime,
   getQueueMeta,
   JOB_COPY,
@@ -37,6 +37,7 @@ export function ScheduledJobsSection({
     enabled: boolean,
   ) => void;
 }) {
+  const { timezone, formatDateTimeWithTz } = useDateFormat();
   const nextScheduled = jobs.find(
     (j) => j.registered && j.enabled && j.nextRun > 0,
   );
@@ -82,8 +83,8 @@ export function ScheduledJobsSection({
                 : "No active jobs"}
             </p>
             {nextScheduled ? (
-              <p className="text-muted-foreground mt-1 text-xs">
-                {formatAbsoluteTime(nextScheduled.nextRun)}
+              <p className="text-muted-foreground mt-1 text-xs tabular-nums">
+                {formatDateTimeWithTz(nextScheduled.nextRun)}
               </p>
             ) : null}
           </div>
@@ -218,7 +219,7 @@ export function ScheduledJobsSection({
                           Cadence
                         </p>
                         <p className="mt-2 text-sm font-medium">
-                          {describeCronPattern(job.pattern)}
+                          {describeCronPattern(job.pattern, timezone)}
                         </p>
                         <p className="text-muted-foreground mt-1 font-mono text-xs">
                           {job.pattern ?? "No cron pattern"}
@@ -228,12 +229,12 @@ export function ScheduledJobsSection({
                         <p className="text-muted-foreground text-[11px] font-medium tracking-[0.16em] uppercase">
                           Exact time
                         </p>
-                        <p className="mt-2 text-sm font-medium">
+                        <p className="mt-2 text-sm font-medium tabular-nums">
                           {isDisabled
                             ? "Schedule disabled"
                             : isUnregistered
                               ? "Not registered in Redis"
-                              : formatAbsoluteTime(job.nextRun)}
+                              : formatDateTimeWithTz(job.nextRun)}
                         </p>
                       </div>
                     </div>

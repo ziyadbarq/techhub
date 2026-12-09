@@ -5,6 +5,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { formatDateInputValue } from "@/lib/utils/date-format";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
@@ -197,13 +198,7 @@ export function CheckoutForm({
                   <FormControl>
                     <Input
                       type="date"
-                      value={
-                        field.value instanceof Date
-                          ? field.value.toISOString().split("T")[0]
-                          : typeof field.value === "string"
-                            ? field.value
-                            : ""
-                      }
+                      value={formatDateInputValue(field.value)}
                       onChange={(e) => {
                         field.onChange(
                           e.target.value ? new Date(e.target.value) : undefined,

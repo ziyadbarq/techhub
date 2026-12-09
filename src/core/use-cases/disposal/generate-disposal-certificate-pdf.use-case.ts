@@ -6,6 +6,7 @@ import type { IAssetDisposalRepository } from "@/core/repositories/asset-disposa
 import type { IAssetRepository } from "@/core/repositories/asset.repository.interface";
 import { LogExecution } from "@/lib/decorators/log-execution.decorator";
 import { NotFoundError } from "@/core/domain/errors/not-found.error";
+import { formatDate, formatDateTimeWithTz } from "@/lib/utils/date-format";
 
 export interface GenerateDisposalCertificatePDFRequest {
   disposalId: string;
@@ -112,7 +113,7 @@ export class GenerateDisposalCertificatePDFUseCase {
 
     yPos += 7;
     pdf.text(
-      `Issue Date: ${disposal.certificateIssuedAt?.toLocaleDateString() ?? new Date().toLocaleDateString()}`,
+      `Issue Date: ${formatDate(disposal.certificateIssuedAt ?? new Date())}`,
       pageWidth / 2,
       yPos,
       { align: "center" },
@@ -153,7 +154,7 @@ export class GenerateDisposalCertificatePDFUseCase {
 
     const disposalDetails = [
       `Disposal Type: ${disposal.disposalType}`,
-      `Disposal Date: ${disposal.disposalDate?.toLocaleDateString() ?? "N/A"}`,
+      `Disposal Date: ${disposal.disposalDate ? formatDate(disposal.disposalDate) : "N/A"}`,
       `Reason: ${disposal.reason ?? "N/A"}`,
       `Vendor: ${disposal.disposalVendorId ?? "N/A"}`,
       `Recipient: ${disposal.recipientInfo ?? "N/A"}`,
@@ -216,7 +217,7 @@ export class GenerateDisposalCertificatePDFUseCase {
       pdf.text(`Approved By: ${disposal.approvedById}`, margin + 5, yPos);
       yPos += 6;
       pdf.text(
-        `Approved At: ${disposal.approvedAt?.toLocaleString() ?? "N/A"}`,
+        `Approved At: ${disposal.approvedAt ? formatDateTimeWithTz(disposal.approvedAt) : "N/A"}`,
         margin + 5,
         yPos,
       );
@@ -246,7 +247,7 @@ export class GenerateDisposalCertificatePDFUseCase {
     );
 
     pdf.text(
-      `Generated: ${new Date().toLocaleString()}`,
+      `Generated: ${formatDateTimeWithTz(new Date())}`,
       pageWidth / 2,
       pageHeight - 15,
       { align: "center" },

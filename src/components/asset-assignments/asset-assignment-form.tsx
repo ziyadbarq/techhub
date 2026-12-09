@@ -5,6 +5,7 @@
 "use client";
 
 import { useEffect, useState, useMemo, useRef } from "react";
+import { formatDateInputValue } from "@/lib/utils/date-format";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import type { z } from "zod";
@@ -201,10 +202,7 @@ export function AssetAssignmentForm({
       assetId: assetAssignment?.assetId ?? "",
       assigneeType:
         (assetAssignment?.assigneeType as
-          | "PERSON"
-          | "ORG_UNIT"
-          | "LOCATION"
-          | "CI") ?? "PERSON",
+          "PERSON" | "ORG_UNIT" | "LOCATION" | "CI") ?? "PERSON",
       assigneeId: assetAssignment?.assigneeId ?? "",
       startDate: assetAssignment?.startDate
         ? new Date(assetAssignment.startDate)
@@ -222,10 +220,7 @@ export function AssetAssignmentForm({
       assetId: assetAssignment?.assetId ?? "",
       assigneeType:
         (assetAssignment?.assigneeType as
-          | "PERSON"
-          | "ORG_UNIT"
-          | "LOCATION"
-          | "CI") ?? "PERSON",
+          "PERSON" | "ORG_UNIT" | "LOCATION" | "CI") ?? "PERSON",
       assigneeId: assetAssignment?.assigneeId ?? "",
       startDate: assetAssignment?.startDate
         ? new Date(assetAssignment.startDate)
@@ -417,11 +412,7 @@ export function AssetAssignmentForm({
                       <Input
                         type="date"
                         {...field}
-                        value={
-                          field.value instanceof Date
-                            ? field.value.toISOString().split("T")[0]
-                            : ""
-                        }
+                        value={formatDateInputValue(field.value)}
                         onChange={(e) =>
                           field.onChange(new Date(e.target.value))
                         }
@@ -443,11 +434,7 @@ export function AssetAssignmentForm({
                       <Input
                         type="date"
                         {...field}
-                        value={
-                          field.value instanceof Date
-                            ? field.value.toISOString().split("T")[0]
-                            : ""
-                        }
+                        value={formatDateInputValue(field.value)}
                         onChange={(e) =>
                           field.onChange(
                             e.target.value ? new Date(e.target.value) : null,

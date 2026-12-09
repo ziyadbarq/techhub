@@ -5,6 +5,11 @@
  */
 
 import type { IIdGenerator } from "@/core/services/id-generator.service.interface";
+import {
+  DEFAULT_TIMEZONE,
+  getZonedDateParts,
+  zonedDateTimeToUtc,
+} from "@/lib/utils/date-format";
 
 export interface ReportScheduleProps {
   id: string;
@@ -272,39 +277,21 @@ export class ReportScheduleEntity {
 
   /**
    * Compute the next send time based on frequency, schedule config, and timezone.
-   * Uses Intl.DateTimeFormat to resolve the correct UTC offset for the target timezone.
+   * Uses timezone-safe UTC calendar arithmetic and two-pass offset convergence.
    */
   private computeNextSendAt(): void {
     const now = new Date();
-    const tz = this.props.timezone || "Asia/Riyadh";
+    const tz = this.props.timezone || DEFAULT_TIMEZONE;
 
-    // Get current date components in the target timezone
-    const parts = new Intl.DateTimeFormat("en-US", {
-      timeZone: tz,
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-      hour: "2-digit",
-      minute: "2-digit",
-      hour12: false,
-    }).formatToParts(now);
+    // Extract current wall-clock components in the target timezone (h23: 0-23)
+    const z = getZonedDateParts(now, tz);
 
-    const get = (type: string) =>
-      Number(parts.find((p) => p.type === type)?.value ?? 0);
-    const tzYear = get("year");
-    const tzMonth = get("month"); // 1-based
-    const tzDay = get("day");
-    const tzHour = get("hour");
-    const tzMinute = get("minute");
-    const tzWeekday = new Date(tzYear, tzMonth - 1, tzDay).getDay();
-
-    // Build the candidate date (in tz calendar)
-    let candidateDay = tzDay;
-    let candidateMonth = tzMonth;
-    const candidateYear = tzYear;
+    let candidateYear = z.year;
+    let candidateMonth = z.month; // 1-based
+    let candidateDay = z.day;
     const targetHour = this.props.hour;
     const targetMinute = this.props.minute;
-    const nowInTzMinutes = tzHour * 60 + tzMinute;
+    const nowInTzMinutes = z.hour * 60 + z.minute;
     const targetInMinutes = targetHour * 60 + targetMinute;
 
     switch (this.props.frequency) {
@@ -316,7 +303,7 @@ export class ReportScheduleEntity {
 
       case "WEEKLY": {
         const targetWeekday = this.props.dayOfWeek ?? 0;
-        let daysUntil = targetWeekday - tzWeekday;
+        let daysUntil = targetWeekday - z.weekday;
         if (daysUntil < 0) daysUntil += 7;
         if (daysUntil === 0 && targetInMinutes <= nowInTzMinutes) daysUntil = 7;
         candidateDay += daysUntil;
@@ -326,8 +313,8 @@ export class ReportScheduleEntity {
       case "MONTHLY": {
         candidateDay = this.props.dayOfMonth ?? 1;
         if (
-          candidateDay < tzDay ||
-          (candidateDay === tzDay && targetInMinutes <= nowInTzMinutes)
+          candidateDay < z.day ||
+          (candidateDay === z.day && targetInMinutes <= nowInTzMinutes)
         ) {
           candidateMonth++;
         }
@@ -335,39 +322,23 @@ export class ReportScheduleEntity {
       }
     }
 
-    // Construct a Date string in the target timezone, then convert to UTC
-    // by using the timezone offset from Intl
-    const candidateDate = new Date(
-      candidateYear,
-      candidateMonth - 1,
-      candidateDay,
+    // Normalize calendar overflow (e.g. day > daysInMonth or month > 12) in UTC
+    const normalized = new Date(
+      Date.UTC(candidateYear, candidateMonth - 1, candidateDay),
     );
-    const isoDateStr = `${candidateDate.getFullYear()}-${String(candidateDate.getMonth() + 1).padStart(2, "0")}-${String(candidateDate.getDate()).padStart(2, "0")}T${String(targetHour).padStart(2, "0")}:${String(targetMinute).padStart(2, "0")}:00`;
+    candidateYear = normalized.getUTCFullYear();
+    candidateMonth = normalized.getUTCMonth() + 1;
+    candidateDay = normalized.getUTCDate();
 
-    // Use the timezone to resolve to an absolute UTC instant
-    // Create a formatter that gives us the UTC offset
-    const utcFormatter = new Intl.DateTimeFormat("en-US", {
-      timeZone: tz,
-      timeZoneName: "shortOffset",
-    });
-    const offsetPart =
-      utcFormatter
-        .formatToParts(candidateDate)
-        .find((p) => p.type === "timeZoneName")?.value ?? "+03";
-
-    // Parse offset like "GMT+3" or "GMT+5:30" into minutes
-    const offsetMatch = offsetPart.match(/GMT([+-]?)(\d+)(?::(\d+))?/);
-    let offsetMinutes = 0;
-    if (offsetMatch) {
-      const sign = offsetMatch[1] === "-" ? -1 : 1;
-      offsetMinutes =
-        sign * (Number(offsetMatch[2]) * 60 + Number(offsetMatch[3] || 0));
-    }
-
-    // Build UTC timestamp
-    const utcDate = new Date(isoDateStr + "Z");
-    utcDate.setMinutes(utcDate.getMinutes() - offsetMinutes);
-
-    this.props.nextSendAt = utcDate;
+    this.props.nextSendAt = zonedDateTimeToUtc(
+      candidateYear,
+      candidateMonth,
+      candidateDay,
+      targetHour,
+      targetMinute,
+      0,
+      0,
+      tz,
+    );
   }
 }

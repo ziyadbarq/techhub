@@ -59,6 +59,11 @@ import { useIsFeatureEnabled } from "@/hooks/use-feature-flags";
 import { FEATURE_FLAGS } from "@/lib/features/feature-flag-keys";
 import { useRef } from "react";
 import { authClient } from "@/lib/auth/client";
+import { useUserPreferences } from "@/contexts/user-preferences-context";
+import {
+  formatDateTimeWithTz,
+  SUPPORTED_TIMEZONES,
+} from "@/lib/utils/date-format";
 
 // Validation schema
 const profileSchema = z.object({
@@ -82,6 +87,7 @@ interface SettingsFormProps {
 
 export function SettingsForm({ user }: SettingsFormProps) {
   const router = useRouter();
+  const { setPreferencesOptimistic } = useUserPreferences();
   const [isLoading, setIsLoading] = useState(false);
   const [prefsLoading, setPrefsLoading] = useState(true);
   const [message, setMessage] = useState<{
@@ -181,12 +187,16 @@ export function SettingsForm({ user }: SettingsFormProps) {
       },
     };
     setPreferences(next);
+    setPreferencesOptimistic(next);
     const result = await updateMyPreferencesAction(next);
     if (!result.success) {
+      setPreferences(preferences);
+      setPreferencesOptimistic(preferences);
       toast.error(result.error ?? "Failed to save preferences");
     } else {
       toast.success("Preferences saved");
       setPreferences(result.data);
+      setPreferencesOptimistic(result.data);
     }
   };
 
@@ -554,14 +564,11 @@ export function SettingsForm({ user }: SettingsFormProps) {
                         <SelectValue placeholder="Select timezone" />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="Asia/Riyadh">Asia/Riyadh</SelectItem>
-                        <SelectItem value="UTC">UTC</SelectItem>
-                        <SelectItem value="Europe/London">
-                          Europe/London
-                        </SelectItem>
-                        <SelectItem value="America/New_York">
-                          America/New_York
-                        </SelectItem>
+                        {SUPPORTED_TIMEZONES.map((tz) => (
+                          <SelectItem key={tz.value} value={tz.value}>
+                            {tz.label}
+                          </SelectItem>
+                        ))}
                       </SelectContent>
                     </Select>
                   </div>
@@ -579,9 +586,18 @@ export function SettingsForm({ user }: SettingsFormProps) {
                         <SelectValue placeholder="Select format" />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="dd/MM/yyyy">dd/MM/yyyy</SelectItem>
-                        <SelectItem value="MM/dd/yyyy">MM/dd/yyyy</SelectItem>
-                        <SelectItem value="yyyy-MM-dd">yyyy-MM-dd</SelectItem>
+                        <SelectItem value="dd/MM/yyyy">
+                          dd/MM/yyyy (09/12/2026)
+                        </SelectItem>
+                        <SelectItem value="MM/dd/yyyy">
+                          MM/dd/yyyy (12/09/2026)
+                        </SelectItem>
+                        <SelectItem value="yyyy-MM-dd">
+                          yyyy-MM-dd (2026-12-09)
+                        </SelectItem>
+                        <SelectItem value="MMM d, yyyy">
+                          MMM d, yyyy (Dec 9, 2026)
+                        </SelectItem>
                       </SelectContent>
                     </Select>
                   </div>
@@ -609,6 +625,16 @@ export function SettingsForm({ user }: SettingsFormProps) {
                     </Select>
                   </div>
                 </div>
+
+                <p className="text-muted-foreground text-xs">
+                  Preview:{" "}
+                  <span className="text-foreground font-medium tabular-nums">
+                    {formatDateTimeWithTz(new Date(), {
+                      timeZone: preferences.timezone,
+                      dateFormat: preferences.dateFormat,
+                    })}
+                  </span>
+                </p>
 
                 <div className="space-y-3">
                   <p className="text-sm font-medium">Notifications</p>

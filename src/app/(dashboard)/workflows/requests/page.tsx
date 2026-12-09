@@ -11,6 +11,7 @@ import { requireFeature } from "@/lib/features/server";
 import { PERMISSIONS } from "@/core/domain/value-objects/permission-key";
 import { hasPermission, requirePermission } from "@/lib/permissions/server";
 import { stepName } from "@/lib/workflows/builder/graph";
+import { formatDateTimeWithTz } from "@/lib/utils/date-format";
 import {
   QUICK_FILTER_LABEL,
   QUICK_FILTERS,
@@ -507,7 +508,7 @@ export default async function RequestsListPage({
                 <span>{statusBadge(r.status, r.outcome)}</span>
                 <span
                   className="text-caption text-stone"
-                  title={`Submitted ${r.submittedAt ? new Date(r.submittedAt).toLocaleString("en-GB") : "—"} · updated ${when.toLocaleString("en-GB")}`}
+                  title={`Submitted ${r.submittedAt ? formatDateTimeWithTz(r.submittedAt) : "—"} · updated ${formatDateTimeWithTz(when)}`}
                 >
                   {relativeTime(when)}
                 </span>

@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { PERMISSIONS } from "@/core/domain/value-objects/permission-key";
 import { usePermissions } from "@/hooks/use-permissions";
 import { useFeatureFlagsContext } from "@/contexts/feature-flags-context";
+import { useDateFormat } from "@/contexts/user-preferences-context";
 
 type Notice = {
   id: string;
@@ -26,6 +27,7 @@ type Notice = {
 
 export function NotificationBell() {
   const router = useRouter();
+  const { formatDateTime } = useDateFormat();
   const { hasPermission } = usePermissions();
   const { isFeatureEnabled } = useFeatureFlagsContext();
   const enabled =
@@ -164,8 +166,8 @@ export function NotificationBell() {
                   <span className="text-muted-foreground mt-1 line-clamp-2 block text-xs">
                     {item.body}
                   </span>
-                  <span className="text-muted-foreground mt-2 block text-[11px]">
-                    {new Date(item.createdAt).toLocaleString()}
+                  <span className="text-muted-foreground mt-2 block text-[11px] tabular-nums">
+                    {formatDateTime(item.createdAt)}
                   </span>
                 </span>
                 {item.readAt ? (

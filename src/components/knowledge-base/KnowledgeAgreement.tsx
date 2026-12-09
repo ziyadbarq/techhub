@@ -13,6 +13,7 @@ import {
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useDateFormat } from "@/contexts/user-preferences-context";
 import { formatDate } from "@/lib/utils/date-format";
 import { cn } from "@/lib/utils";
 import type {
@@ -38,6 +39,7 @@ export function PolicyAgreementCard({
   onAgree: () => Promise<boolean>;
 }) {
   const [confirmed, setConfirmed] = useState(false);
+  const { formatDateTimeWithTz } = useDateFormat();
 
   if (agreedAt) {
     return (
@@ -51,8 +53,8 @@ export function PolicyAgreementCard({
             <h2 id="policy-agreement-title" className="font-semibold">
               You agreed to this policy
             </h2>
-            <p className="text-muted-foreground mt-1 text-sm">
-              Version {version} · {new Date(agreedAt).toLocaleString()}
+            <p className="text-muted-foreground mt-1 text-sm tabular-nums">
+              Version {version} · {formatDateTimeWithTz(agreedAt)}
             </p>
           </div>
         </div>

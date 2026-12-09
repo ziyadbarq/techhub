@@ -12,6 +12,7 @@ import { DI_TOKENS } from "@/di/types";
 import type { ITaskRepository } from "@/core/repositories/task.repository.interface";
 import type { IEmailService, ILoggerService } from "@/core/services";
 import { getRuntimeAppUrl } from "@/lib/runtime-app-url";
+import { formatDate } from "@/lib/utils/date-format";
 
 /**
  * Handles send task reminder job.
@@ -91,7 +92,7 @@ export async function handleSendTaskReminder(
     {
       userName: "User", // TODO: Get actual user name from user repository
       taskTitle,
-      dueDate: new Date(dueDate).toLocaleDateString(),
+      dueDate: formatDate(dueDate),
       reminderMessage,
       taskLink: `${getRuntimeAppUrl()}/tasks/${taskId}`,
     },

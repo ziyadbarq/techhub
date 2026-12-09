@@ -5,8 +5,8 @@ import { Check, Copy } from "lucide-react";
 import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
+import { useDateFormat } from "@/contexts/user-preferences-context";
 import { cn } from "@/lib/utils";
-import { formatDate, formatDateTime } from "@/lib/utils/date-format";
 import { getStatusBadgeClasses } from "@/lib/utils/status-colors";
 
 export interface CopyableCodeCellProps {
@@ -101,25 +101,44 @@ export function EntityTitleCell({
 export interface DateCellProps {
   value: Date | string | null | undefined;
   includeTime?: boolean;
+  relative?: boolean;
   className?: string;
 }
 
 /**
- * Centralized date/datetime cell using `formatDate` / `formatDateTime` and `tabular-nums`.
+ * Centralized date/datetime cell using user timezone & dateFormat preferences,
+ * `tabular-nums`, and a native tooltip showing the full timestamp with timezone.
  */
 export function DateCell({
   value,
   includeTime = false,
+  relative = false,
   className,
 }: DateCellProps) {
+  const {
+    formatDate,
+    formatDateTime,
+    formatDateTimeWithTz,
+    formatRelativeTime,
+  } = useDateFormat();
+
+  const display = relative
+    ? formatRelativeTime(value)
+    : includeTime
+      ? formatDateTime(value)
+      : formatDate(value);
+
+  const tooltip = value ? formatDateTimeWithTz(value) : undefined;
+
   return (
     <span
+      title={tooltip !== "—" ? tooltip : undefined}
       className={cn(
         "text-muted-foreground text-sm whitespace-nowrap tabular-nums",
         className,
       )}
     >
-      {includeTime ? formatDateTime(value) : formatDate(value)}
+      {display}
     </span>
   );
 }

@@ -8,6 +8,7 @@
 import { injectable, inject } from "inversify";
 import type { PrismaClient } from "@/generated/prisma/server";
 import { DI_TOKENS } from "@/di/types";
+import { formatDateInputValue } from "@/lib/utils/date-format";
 import type {
   ISearchRepository,
   SearchOptions,
@@ -445,9 +446,9 @@ export class PrismaSearchRepository implements ISearchRepository {
             title: contract.name,
             subtitle: contract.contractNumber,
             metadata: {
-              startDate: contract.startDate.toISOString().split("T")[0],
+              startDate: formatDateInputValue(contract.startDate),
               ...(contract.endDate && {
-                endDate: contract.endDate.toISOString().split("T")[0],
+                endDate: formatDateInputValue(contract.endDate),
               }),
             },
             url: `/contracts/${contract.id}`,

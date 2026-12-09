@@ -19,6 +19,7 @@ import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useDateFormat } from "@/contexts/user-preferences-context";
 import {
   Activity,
   AlertTriangle,
@@ -207,6 +208,7 @@ function DashboardSkeleton() {
 }
 
 export function CMDBHealthDashboard() {
+  const { formatDateTimeWithTz } = useDateFormat();
   const [metrics, setMetrics] = useState<CMDBHealthMetrics | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -280,9 +282,9 @@ export function CMDBHealthDashboard() {
           <h1 className="text-2xl font-bold tracking-tight">
             CMDB Health Dashboard
           </h1>
-          <p className="text-muted-foreground">
+          <p className="text-muted-foreground tabular-nums">
             Data quality metrics computed at{" "}
-            {new Date(metrics.computedAt).toLocaleString()}
+            {formatDateTimeWithTz(metrics.computedAt)}
           </p>
         </div>
         <Button

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { Button, Card, TextArea } from "@/components/design";
+import { useDateFormat } from "@/contexts/user-preferences-context";
 import { UserQuickCard } from "./user-quick-card";
 
 interface User {
@@ -40,6 +41,7 @@ function formatBytes(n: number): string {
 }
 
 export function CommentThread({ requestId }: { requestId: string }) {
+  const { formatDateTime } = useDateFormat();
   const [comments, setComments] = useState<Comment[] | null>(null);
   const [attachments, setAttachments] = useState<AttachmentRow[]>([]);
   const [body, setBody] = useState("");
@@ -198,7 +200,7 @@ export function CommentThread({ requestId }: { requestId: string }) {
                       userId={a.uploadedBy.id}
                       name={a.uploadedBy.name || a.uploadedBy.email}
                     />{" "}
-                    · {new Date(a.createdAt).toLocaleString()}
+                    · {formatDateTime(a.createdAt)}
                   </span>
                 </li>
               ))}
@@ -225,8 +227,8 @@ export function CommentThread({ requestId }: { requestId: string }) {
                     name={c.author.name || c.author.email}
                   />
                 </p>
-                <span className="text-caption text-stone">
-                  {new Date(c.createdAt).toLocaleString()}
+                <span className="text-caption text-stone tabular-nums">
+                  {formatDateTime(c.createdAt)}
                 </span>
               </div>
               <p className="text-body-md text-charcoal mt-2 whitespace-pre-wrap">

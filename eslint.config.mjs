@@ -329,12 +329,16 @@ export default [
     },
   },
   // Date rendering must go through the centralized formatters so every
-  // screen shows the same format regardless of browser locale.
+  // screen, email, PDF, and export uses explicit timezones regardless of host/browser locale.
   // (toLocaleString is not restricted: it is predominantly used for number
   // formatting; date usage of it is handled by convention/review.)
   {
-    files: ["src/components/**/*.{ts,tsx}", "src/app/**/*.{ts,tsx}"],
-    ignores: ["**/__tests__/**", "**/*.test.{ts,tsx}"],
+    files: ["src/**/*.{ts,tsx}"],
+    ignores: [
+      "src/lib/utils/date-format.ts",
+      "**/__tests__/**",
+      "**/*.test.{ts,tsx}",
+    ],
     rules: {
       "no-restricted-syntax": [
         "error",
@@ -342,13 +346,13 @@ export default [
           selector:
             "CallExpression[callee.property.name='toLocaleDateString']",
           message:
-            "Use formatDate/formatDateFull from @/lib/utils/date-format instead of toLocaleDateString.",
+            "Use useDateFormat() (client) or formatDate/formatDateFull from @/lib/utils/date-format (server) instead of toLocaleDateString.",
         },
         {
           selector:
             "CallExpression[callee.property.name='toLocaleTimeString']",
           message:
-            "Use formatTime from @/lib/utils/date-format instead of toLocaleTimeString.",
+            "Use useDateFormat() (client) or formatTime from @/lib/utils/date-format (server) instead of toLocaleTimeString.",
         },
       ],
     },

@@ -10,6 +10,7 @@ import type { TaskCompletedNotificationJobData } from "@/core/domain/jobs/job-da
 import { getContainer } from "@/di/container";
 import { DI_TOKENS } from "@/di/types";
 import type { IEmailService, ILoggerService } from "@/core/services";
+import { formatDate } from "@/lib/utils/date-format";
 
 /**
  * Handles task completed notification job.
@@ -51,7 +52,7 @@ export async function handleTaskCompletedNotification(
     {
       userName: "User", // TODO: Get actual user name from user repository
       taskTitle,
-      message: `Congratulations! You completed your task on ${new Date(completedAt).toLocaleDateString()}.`,
+      message: `Congratulations! You completed your task on ${formatDate(completedAt)}.`,
     },
   );
 

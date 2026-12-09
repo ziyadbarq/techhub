@@ -17,6 +17,11 @@ import type {
   GenerateReportPdfOptions,
 } from "@/core/services/report-pdf.service.interface";
 import type { ReportColumnDefinition } from "@/core/domain/reports/report-types";
+import {
+  DEFAULT_TIMEZONE,
+  formatDateISO,
+  formatTimestampExport,
+} from "@/lib/utils/date-format";
 
 /** Max rows in PDF to prevent massive files */
 const MAX_PDF_ROWS = 5000;
@@ -87,7 +92,7 @@ export class ReportPdfService implements IReportPdfService {
     y += 5;
 
     doc.text(
-      `Generated: ${generatedAt.toISOString().slice(0, 19).replace("T", " ")} | By: ${generatedBy}`,
+      `Generated: ${formatTimestampExport(generatedAt, { timeZone: DEFAULT_TIMEZONE, withTimezone: true })} | By: ${generatedBy}`,
       margin,
       y,
     );
@@ -351,10 +356,11 @@ export class ReportPdfService implements IReportPdfService {
           ? value.toLocaleString()
           : String(value);
       case "date": {
-        const d = new Date(String(value));
-        return isNaN(d.getTime())
-          ? String(value)
-          : d.toISOString().slice(0, 10);
+        const formatted = formatDateISO(
+          value instanceof Date ? value : String(value),
+          DEFAULT_TIMEZONE,
+        );
+        return formatted || String(value);
       }
       case "percentage":
         return `${value}%`;

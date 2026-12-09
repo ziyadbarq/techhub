@@ -1,6 +1,7 @@
 import { injectable, inject } from "inversify";
 import { ValidationError } from "@/core/domain/errors/validation.error";
 import { ConflictError } from "@/core/domain/errors/conflict.error";
+import { formatDateInputValue } from "@/lib/utils/date-format";
 import { DI_TOKENS } from "@/di/types";
 import type { IAssetReservationRepository } from "@/core/repositories/asset-reservation.repository.interface";
 import type { IAssetReservationConflictRepository } from "@/core/repositories/asset-reservation-conflict.repository.interface";
@@ -84,7 +85,7 @@ export class CreateReservationUseCase {
         const conflictDetails = activeReservations
           .map(
             (r) =>
-              `${r.startDate.toISOString().split("T")[0]} to ${r.endDate.toISOString().split("T")[0]} (${r.status})`,
+              `${formatDateInputValue(r.startDate)} to ${formatDateInputValue(r.endDate)} (${r.status})`,
           )
           .join(", ");
 

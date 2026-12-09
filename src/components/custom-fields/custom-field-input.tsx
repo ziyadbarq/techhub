@@ -8,6 +8,7 @@
 
 import { useState, useEffect } from "react";
 import { Input } from "@/components/ui/input";
+import { formatDateInputValue } from "@/lib/utils/date-format";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -497,7 +498,7 @@ function DateInput({
   className,
 }: DateInputProps) {
   // Convert ISO string to YYYY-MM-DD format for input
-  const inputValue = value ? new Date(value).toISOString().split("T")[0] : "";
+  const inputValue = formatDateInputValue(value);
 
   return (
     <div className={cn("space-y-2", className)}>

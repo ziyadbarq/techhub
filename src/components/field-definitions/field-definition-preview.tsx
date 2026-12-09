@@ -6,6 +6,7 @@
 "use client";
 
 import { useState } from "react";
+import { formatDateInputValue } from "@/lib/utils/date-format";
 import {
   Hash,
   Type,
@@ -381,9 +382,9 @@ function PreviewInput({
       return (
         <Input
           type="date"
-          value={
-            value ? new Date(value as string).toISOString().split("T")[0] : ""
-          }
+          value={formatDateInputValue(
+            value as string | Date | null | undefined,
+          )}
           onChange={(e) => {
             const val = e.target.value;
             onChange(val ? new Date(val).toISOString() : null);

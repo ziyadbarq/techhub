@@ -17,9 +17,11 @@ import { getOrganizationUnitAction } from "@/interface-adapters/controllers/orga
 import { getPersonAction } from "@/interface-adapters/controllers/person.controller";
 import type { PersonDTO } from "@/interface-adapters/presenters/person.presenter";
 import { requireFeatureAndPermission } from "@/lib/features/feature-permission-guard";
-
-/** Forms are dated in Riyadh time regardless of the server's zone. */
-const TIME_ZONE = "Asia/Riyadh";
+import {
+  DEFAULT_TIMEZONE,
+  formatDate,
+  formatDateISO,
+} from "@/lib/utils/date-format";
 
 export const dynamic = "force-dynamic";
 
@@ -80,15 +82,11 @@ export default async function DeliveryNotePage({
   }
 
   const now = new Date();
-  const ymd = new Intl.DateTimeFormat("en-CA", { timeZone: TIME_ZONE })
-    .format(now)
-    .replaceAll("-", "");
-  const issuedOn = new Intl.DateTimeFormat("en-GB", {
-    timeZone: TIME_ZONE,
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-  }).format(now);
+  const ymd = formatDateISO(now, DEFAULT_TIMEZONE).replaceAll("-", "");
+  const issuedOn = formatDate(now, {
+    timeZone: DEFAULT_TIMEZONE,
+    dateFormat: "MMM d, yyyy",
+  });
 
   return (
     <DeliveryNotePrint

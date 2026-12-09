@@ -2942,35 +2942,48 @@ import { ITaskRepository } from "@/core/repositories/task.repository.interface";
 
 ### Centralized Utilities
 
-#### Date Formatting
+#### Date Formatting & Timezones
 
-**ALWAYS use the centralized date formatting utilities** instead of `.toLocaleDateString()` or `.toLocaleString()`:
+**ALWAYS use the centralized timezone-aware date formatting utilities** instead of `.toLocaleDateString()`, `.toLocaleTimeString()`, `.toLocaleString()` on dates, or `date.toISOString().split("T")[0]`:
+
+- **Database**: PostgreSQL connections pin `timezone=UTC` in `src/infrastructure/database/prisma/client.ts`. All timestamps are stored as UTC instants.
+- **Client Components**: Use `useDateFormat()` from `@/contexts/user-preferences-context` so every displayed date respects the signed-in user's `timezone` (default `Asia/Riyadh`) and `dateFormat` (default `dd/MM/yyyy`) preferences without SSR/CSR hydration mismatches.
+- **Server Components, Emails, PDFs & Exports**: Import from `@/lib/utils/date-format` (defaults to `Asia/Riyadh`, or pass `{ timeZone, dateFormat }`).
+- **Date Inputs & Range Filters**: Use `formatDateInputValue()` for `<input type="date">` values (avoids UTC day-shift) and `toZonedDayStart()` / `toZonedDayEnd()` for inclusive day filters.
 
 ```typescript
-import { formatDate, formatDateTime, formatDateFull } from "@/lib/utils/date-format";
+// ✅ Correct - Client component (respects user timezone & dateFormat)
+import { useDateFormat } from "@/contexts/user-preferences-context";
+const { formatDate, formatDateTimeWithTz, formatDateInputValue } = useDateFormat();
+<span>{formatDate(asset.purchaseDate)}</span>
+<span title={formatDateTimeWithTz(log.createdAt)}>{formatDate(log.createdAt)}</span>
 
-// ✅ Correct - Centralized utilities
-<span>{formatDate(asset.purchaseDate)}</span>           // "Jan 15, 2024"
-<span>{formatDateTime(log.createdAt)}</span>            // "Jan 15, 2024 at 2:30 PM"
-<span>{formatDateFull(document.issueDate)}</span>       // "January 15, 2024"
+// ✅ Correct - Server component / PDF / Email (explicit Asia/Riyadh default)
+import { formatDate, formatDateTimeWithTz } from "@/lib/utils/date-format";
+<span>{formatDate(document.issueDate)}</span>
 
-// ❌ Incorrect - Manual formatting
+// ❌ Incorrect - Ambient locale/timezone or UTC day-shift
 <span>{new Date(asset.purchaseDate).toLocaleDateString()}</span>
+<input type="date" value={date.toISOString().split("T")[0]} />
 ```
 
 **Available Functions** (`src/lib/utils/date-format.ts`):
 
-| Function | Format | Use Case |
-|----------|--------|----------|
-| `formatDate()` | "Jan 15, 2024" | Tables, details, forms |
-| `formatDateShort()` | "Jan 15" | Compact displays |
-| `formatDateFull()` | "January 15, 2024" | Documents, reports |
-| `formatDateTime()` | "Jan 15, 2024 at 2:30 PM" | Timestamps, logs |
-| `formatTime()` | "2:30 PM" | Time-only context |
-| `formatRelativeTime()` | "2 hours ago" | Activity, notifications |
-| `formatDateISO()` | "2024-01-15" | Form input values |
+| Function | Example Output (`Asia/Riyadh`) | Use Case |
+|----------|--------------------------------|----------|
+| `formatDate(d, opts)` | `"Dec 9, 2026"` or `"09/12/2026"` | Tables, details, forms |
+| `formatDateShort(d, opts)` | `"Dec 9"` | Compact displays |
+| `formatDateFull(d, opts)` | `"December 9, 2026"` | Documents, certificates |
+| `formatDateTime(d, opts)` | `"Dec 9, 2026 at 5:37 PM"` | Timestamps, logs |
+| `formatDateTimeWithTz(d, opts)` | `"Dec 9, 2026 at 5:37 PM GMT+3"` | Tooltips, audit details, emails |
+| `formatTime(d, opts)` | `"5:37 PM"` | Time-only context |
+| `formatTime24(d, opts)` | `"17:37"` | 24-hour schedules, timelines |
+| `formatRelativeTime(d, opts)` | `"2 hours ago"` / `"2h ago"` | Activity, notifications, workers |
+| `formatDateInputValue(d, tz)` | `"2026-12-09"` | `<input type="date">`, filenames |
+| `formatTimestampExport(d, opts)` | `"2026-12-09 17:37:00 GMT+3"` | CSV, XLSX, PDF exports |
+| `toZonedDayStart` / `toZonedDayEnd` | `Date` (UTC instant) | Inclusive date-range filters |
 
-All functions safely handle `null`, `undefined`, and invalid dates (returns "—" for display functions).
+All display functions safely handle `null`, `undefined`, and invalid dates (returning `"—"` for display or `""` for inputs).
 
 #### Status Colors
 

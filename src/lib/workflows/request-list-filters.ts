@@ -8,6 +8,23 @@
  * status maps to the filter it belongs to.
  */
 
+import { DEFAULT_TIMEZONE, getZonedDateParts } from "@/lib/utils/date-format";
+
+const SHORT_MONTHS = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+] as const;
+
 export const QUICK_FILTERS = [
   "all",
   "waiting",
@@ -117,9 +134,8 @@ export function relativeTime(date: Date, now = new Date()): string {
   const days = Math.round(hours / 24);
   if (days === 1) return "yesterday";
   if (days < 7) return `${days} days ago`;
-  return date.toLocaleDateString("en-GB", {
-    day: "numeric",
-    month: "short",
-    year: date.getFullYear() === now.getFullYear() ? undefined : "numeric",
-  });
+  const d = getZonedDateParts(date, DEFAULT_TIMEZONE);
+  const n = getZonedDateParts(now, DEFAULT_TIMEZONE);
+  const dayMonth = `${d.day} ${SHORT_MONTHS[d.month - 1]}`;
+  return d.year === n.year ? dayMonth : `${dayMonth} ${d.year}`;
 }

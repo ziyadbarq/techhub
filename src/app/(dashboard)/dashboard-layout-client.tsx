@@ -11,6 +11,7 @@ import { FeatureFlagsProvider } from "@/contexts/feature-flags-context";
 import { PermissionsProvider } from "@/contexts/permissions-context";
 import { RolePreviewProvider } from "@/contexts/role-preview-context";
 import { SessionProvider } from "@/contexts/session-context";
+import { UserPreferencesProvider } from "@/contexts/user-preferences-context";
 import { SidebarSkeleton } from "@/components/layout/sidebar/SidebarSkeleton";
 import { HeaderSkeleton } from "@/components/layout/HeaderSkeleton";
 
@@ -40,39 +41,41 @@ export function DashboardLayoutClient({ children }: { children: ReactNode }) {
   return (
     <ErrorBoundary>
       <SessionProvider>
-        <RolePreviewProvider>
-          <PermissionsProvider>
-            <FeatureFlagsProvider>
-              <CommandPaletteProvider>
-                <div className="bg-background relative flex min-h-screen">
-                  {/* Sidebar with Suspense for non-blocking load */}
-                  {!hideSidebar && !isPrintPage ? (
-                    <Suspense fallback={<SidebarSkeleton />}>
-                      <Sidebar />
-                    </Suspense>
-                  ) : null}
-
-                  {/* Main Content Area */}
-                  <div className="flex min-h-screen flex-1 flex-col">
-                    {/* Header with Suspense for non-blocking load */}
-                    {!isPrintPage && (
-                      <Suspense fallback={<HeaderSkeleton />}>
-                        <Header />
+        <UserPreferencesProvider>
+          <RolePreviewProvider>
+            <PermissionsProvider>
+              <FeatureFlagsProvider>
+                <CommandPaletteProvider>
+                  <div className="bg-background relative flex min-h-screen">
+                    {/* Sidebar with Suspense for non-blocking load */}
+                    {!hideSidebar && !isPrintPage ? (
+                      <Suspense fallback={<SidebarSkeleton />}>
+                        <Sidebar />
                       </Suspense>
-                    )}
+                    ) : null}
 
-                    {/* Page Content */}
-                    <main className={mainClasses}>
-                      <Suspense fallback={<GlobalLoading />}>
-                        {children}
-                      </Suspense>
-                    </main>
+                    {/* Main Content Area */}
+                    <div className="flex min-h-screen flex-1 flex-col">
+                      {/* Header with Suspense for non-blocking load */}
+                      {!isPrintPage && (
+                        <Suspense fallback={<HeaderSkeleton />}>
+                          <Header />
+                        </Suspense>
+                      )}
+
+                      {/* Page Content */}
+                      <main className={mainClasses}>
+                        <Suspense fallback={<GlobalLoading />}>
+                          {children}
+                        </Suspense>
+                      </main>
+                    </div>
                   </div>
-                </div>
-              </CommandPaletteProvider>
-            </FeatureFlagsProvider>
-          </PermissionsProvider>
-        </RolePreviewProvider>
+                </CommandPaletteProvider>
+              </FeatureFlagsProvider>
+            </PermissionsProvider>
+          </RolePreviewProvider>
+        </UserPreferencesProvider>
       </SessionProvider>
     </ErrorBoundary>
   );

@@ -1,4 +1,10 @@
-import { formatDateTime } from "@/lib/utils/date-format";
+import {
+  DEFAULT_TIMEZONE,
+  formatDateTimeWithTz,
+  formatRelativeTime as formatRelativeTimeCore,
+  formatTime24,
+  getTimezoneAbbreviation,
+} from "@/lib/utils/date-format";
 import {
   MAINTENANCE_JOBS,
   REPORT_JOBS,
@@ -80,47 +86,52 @@ export const JOB_COPY: Record<string, string> = {
 };
 
 export function formatRelativeTime(timestamp: number): string {
-  const diff = timestamp - Date.now();
-  const absDiff = Math.abs(diff);
-  const isPast = diff < 0;
-
-  if (absDiff < 60_000) {
-    const secs = Math.round(absDiff / 1000);
-    return isPast ? `${secs}s ago` : `in ${secs}s`;
-  }
-  if (absDiff < 3_600_000) {
-    const mins = Math.round(absDiff / 60_000);
-    return isPast ? `${mins}m ago` : `in ${mins}m`;
-  }
-  if (absDiff < 86_400_000) {
-    const hours = Math.round(absDiff / 3_600_000);
-    return isPast ? `${hours}h ago` : `in ${hours}h`;
-  }
-  const days = Math.round(absDiff / 86_400_000);
-  return isPast ? `${days}d ago` : `in ${days}d`;
+  return formatRelativeTimeCore(timestamp, { compact: true });
 }
 
-export function formatAbsoluteTime(timestamp: number): string {
-  return formatDateTime(new Date(timestamp));
+export function formatAbsoluteTime(
+  timestamp: number,
+  timeZone: string = DEFAULT_TIMEZONE,
+): string {
+  return formatDateTimeWithTz(new Date(timestamp), { timeZone });
 }
 
-export function describeCronPattern(pattern: string | null): string {
+export function describeCronPattern(
+  pattern: string | null,
+  timeZone: string = DEFAULT_TIMEZONE,
+): string {
   if (!pattern) return "Custom schedule";
 
-  const knownPatterns: Record<string, string> = {
+  const intervalPatterns: Record<string, string> = {
     "* * * * *": "Runs every minute",
     "*/2 * * * *": "Runs every 2 minutes",
     "*/5 * * * *": "Runs every 5 minutes",
     "*/15 * * * *": "Runs every 15 minutes",
     "*/30 * * * *": "Runs every 30 minutes",
     "0 * * * *": "Runs every hour",
-    "0 2 * * *": "Runs every day at 2:00 AM",
-    "0 3 * * *": "Runs every day at 3:00 AM",
-    "0 4 * * *": "Runs every day at 4:00 AM",
-    "0 5 * * *": "Runs every day at 5:00 AM",
   };
+  if (intervalPatterns[pattern]) {
+    return intervalPatterns[pattern];
+  }
 
-  return knownPatterns[pattern] ?? "Recurring automation schedule";
+  // Match daily UTC cron: "<minute> <hour> * * *"
+  const dailyMatch = /^(\d{1,2})\s+(\d{1,2})\s+\*\s+\*\s+\*$/.exec(
+    pattern.trim(),
+  );
+  if (dailyMatch) {
+    const minute = Number.parseInt(dailyMatch[1], 10);
+    const hour = Number.parseInt(dailyMatch[2], 10);
+    const utcTime = `${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")} UTC`;
+    if (timeZone === "UTC") {
+      return `Daily at ${utcTime}`;
+    }
+    const sampleUtc = new Date(Date.UTC(2026, 0, 15, hour, minute, 0));
+    const localTime = formatTime24(sampleUtc, { timeZone });
+    const tzAbbr = getTimezoneAbbreviation(timeZone, sampleUtc);
+    return `Daily at ${utcTime} (${localTime} ${tzAbbr})`;
+  }
+
+  return "Recurring automation schedule";
 }
 
 export function getQueueMeta(queueName: string) {

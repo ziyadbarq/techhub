@@ -24,6 +24,7 @@ import {
 import { toast } from "sonner";
 import { formatDistance } from "date-fns";
 import { Button } from "@/components/ui/button";
+import { useDateFormat } from "@/contexts/user-preferences-context";
 import { cn } from "@/lib/utils";
 import { getMyRecentActivityAction } from "@/interface-adapters/controllers/my-dashboard.controller";
 
@@ -58,6 +59,7 @@ function ago(iso: string): string {
 }
 
 export function RecentActivityWidget() {
+  const { formatDateTimeWithTz } = useDateFormat();
   const [groups, setGroups] = useState<ActivityGroup[]>([]);
   const [loading, setLoading] = useState(true);
   const [showAll, setShowAll] = useState(false);
@@ -135,7 +137,7 @@ export function RecentActivityWidget() {
                       title={
                         spread
                           ? `From ${ago(group.earliestAt)} to ${ago(group.latestAt)}`
-                          : new Date(group.latestAt).toLocaleString()
+                          : formatDateTimeWithTz(group.latestAt)
                       }
                       className="text-muted-foreground shrink-0 text-xs"
                     >

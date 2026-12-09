@@ -35,11 +35,14 @@ const parsePositiveInt = (value: string | undefined, fallback: number) => {
 // Create PostgreSQL connection pool (reused across entire application)
 // connectionTimeoutMillis must be non-zero: with the pg default of 0,
 // requests wait forever when the pool is exhausted instead of failing fast.
+// Pin session timezone to UTC so NOW() and TIMESTAMP parsing behave identically
+// across local macOS dev (e.g. Asia/Riyadh) and containerized UTC deployments.
 const createPool = () => {
   const newPool = new Pool({
     connectionString: isBuildPhase
       ? "postgresql://build:build@localhost:5432/build"
       : process.env.DATABASE_URL,
+    options: "-c timezone=UTC",
     max: parsePositiveInt(process.env.DATABASE_POOL_MAX, 20),
     connectionTimeoutMillis: parsePositiveInt(
       process.env.DATABASE_POOL_CONNECTION_TIMEOUT_MS,

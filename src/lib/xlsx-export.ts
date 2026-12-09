@@ -6,7 +6,12 @@
 
 import ExcelJS from "exceljs";
 import { saveAs } from "file-saver";
-import { format } from "date-fns";
+import {
+  DEFAULT_TIMEZONE,
+  formatDateISO,
+  formatTimestampExport,
+  getTimezoneAbbreviation,
+} from "@/lib/utils/date-format";
 
 export interface AssetExportInput {
   assetTag: string;
@@ -23,7 +28,10 @@ export interface AssetExportInput {
   attributes?: Record<string, unknown> | null;
 }
 
-function formatCustomFieldValue(value: unknown): string {
+function formatCustomFieldValue(
+  value: unknown,
+  timeZone: string = DEFAULT_TIMEZONE,
+): string {
   if (value === null || value === undefined) {
     return "";
   }
@@ -31,7 +39,7 @@ function formatCustomFieldValue(value: unknown): string {
     return value ? "Yes" : "No";
   }
   if (value instanceof Date) {
-    return format(value, "yyyy-MM-dd");
+    return formatDateISO(value, timeZone);
   }
   if (typeof value === "object") {
     return JSON.stringify(value);
@@ -46,11 +54,16 @@ export async function exportAssetsToXLSX<T extends AssetExportInput>(
   assets: T[],
   options?: {
     filename?: string;
+    timeZone?: string;
   },
 ): Promise<void> {
   if (assets.length === 0) {
     return;
   }
+
+  const timeZone = options?.timeZone ?? DEFAULT_TIMEZONE;
+  const tzAbbr = getTimezoneAbbreviation(timeZone);
+  const createdAtHeader = `Created At (${tzAbbr})`;
 
   const customFieldKeys = new Set<string>();
   for (const asset of assets) {
@@ -76,7 +89,7 @@ export async function exportAssetsToXLSX<T extends AssetExportInput>(
     { header: "Status", key: "Status", width: 12 },
     { header: "Condition", key: "Condition", width: 10 },
     { header: "Notes", key: "Notes", width: 30 },
-    { header: "Created At", key: "Created At", width: 18 },
+    { header: createdAtHeader, key: "Created At", width: 22 },
     ...sortedCustomFieldKeys.map((key) => ({
       header: key,
       key,
@@ -97,13 +110,14 @@ export async function exportAssetsToXLSX<T extends AssetExportInput>(
       Status: asset.lifecycleStateName || "",
       Condition: asset.condition || "",
       Notes: asset.note || "",
-      "Created At": asset.createdAt
-        ? format(new Date(asset.createdAt), "yyyy-MM-dd HH:mm")
-        : "",
+      "Created At": formatTimestampExport(asset.createdAt, {
+        timeZone,
+        withSeconds: false,
+      }),
     };
 
     for (const key of sortedCustomFieldKeys) {
-      row[key] = formatCustomFieldValue(asset.attributes?.[key]);
+      row[key] = formatCustomFieldValue(asset.attributes?.[key], timeZone);
     }
     worksheet.addRow(row);
   }
@@ -122,7 +136,7 @@ export async function exportAssetsToXLSX<T extends AssetExportInput>(
   });
 
   const filename =
-    options?.filename || `assets-export-${format(new Date(), "yyyy-MM-dd")}`;
+    options?.filename || `assets-export-${formatDateISO(new Date(), timeZone)}`;
   saveAs(blob, `${filename}.xlsx`);
 }
 

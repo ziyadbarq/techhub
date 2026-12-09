@@ -8,6 +8,7 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
+import { formatDateInputValue } from "@/lib/utils/date-format";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import type { z } from "zod";
@@ -84,16 +85,12 @@ export function ServiceForm({
         service?.businessImpactLevel ?? BusinessImpactLevel.MEDIUM,
       criticality: service?.criticality ?? CriticalityLevel.MEDIUM,
       isEssentialService: service?.isEssentialService ?? false,
-      deploymentDate: service?.deploymentDate
-        ? new Date(service.deploymentDate).toISOString().split("T")[0]
-        : "",
+      deploymentDate: formatDateInputValue(service?.deploymentDate),
       currentStatus: service?.currentStatus ?? ServiceStatus.PRODUCTION,
-      lastPatchDate: service?.lastPatchDate
-        ? new Date(service.lastPatchDate).toISOString().split("T")[0]
-        : "",
-      plannedDecommissionDate: service?.plannedDecommissionDate
-        ? new Date(service.plannedDecommissionDate).toISOString().split("T")[0]
-        : "",
+      lastPatchDate: formatDateInputValue(service?.lastPatchDate),
+      plannedDecommissionDate: formatDateInputValue(
+        service?.plannedDecommissionDate,
+      ),
       vendorId: service?.vendorId ?? null,
       businessProcessId: service?.businessProcessId ?? null,
       isInCentralRegister: service?.isInCentralRegister ?? true,

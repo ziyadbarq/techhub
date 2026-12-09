@@ -34,6 +34,12 @@ import type { IImageOptimizationService } from "@/core/services/image-optimizati
 import { isFeatureEnabled } from "@/lib/features/server";
 import { FEATURE_FLAGS } from "@/lib/features/feature-flag-keys";
 import type { ILoggerService } from "@/core/services";
+import {
+  DEFAULT_DATE_FORMAT,
+  isValidTimeZone,
+  USER_DATE_FORMATS,
+  type UserDateFormat,
+} from "@/lib/utils/date-format";
 
 // ============================================================================
 // Person / Profile Actions
@@ -374,11 +380,11 @@ export async function uploadProfilePhotoAction(
 }
 
 const PreferencesSchema = z.object({
-  timezone: z.string().optional(),
-  dateFormat: z
-    .enum(["dd/MM/yyyy", "MM/dd/yyyy", "yyyy-MM-dd"])
-    .optional()
-    .default("dd/MM/yyyy"),
+  timezone: z
+    .string()
+    .refine(isValidTimeZone, "Invalid IANA timezone")
+    .optional(),
+  dateFormat: z.enum(USER_DATE_FORMATS).optional().default(DEFAULT_DATE_FORMAT),
   currencyDisplay: z.enum(["sar", "original", "dual"]).optional(),
   notifications: z
     .object({
@@ -418,8 +424,7 @@ export async function getMyPreferencesAction(): Promise<
       success: true,
       data: {
         timezone: preferences.timezone,
-        dateFormat: preferences.dateFormat as
-          "dd/MM/yyyy" | "MM/dd/yyyy" | "yyyy-MM-dd",
+        dateFormat: preferences.dateFormat as UserDateFormat,
         currencyDisplay: preferences.currencyDisplay as
           "sar" | "original" | "dual",
         notifications: preferences.notifications,
@@ -465,8 +470,7 @@ export async function updateMyPreferencesAction(
       success: true,
       data: {
         timezone: preferences.timezone,
-        dateFormat: preferences.dateFormat as
-          "dd/MM/yyyy" | "MM/dd/yyyy" | "yyyy-MM-dd",
+        dateFormat: preferences.dateFormat as UserDateFormat,
         currencyDisplay: preferences.currencyDisplay as
           "sar" | "original" | "dual",
         notifications: preferences.notifications,
