@@ -151,7 +151,7 @@ export const FieldTemplateIdSchema = z.object({
 export type FieldTemplateIdDTO = z.infer<typeof FieldTemplateIdSchema>;
 
 export const ListFieldTemplatesSchema = z.object({
-  search: z.string().optional(),
+  search: z.string().trim().max(200).optional(),
   entityType: z.string().optional(),
   category: z.string().optional(),
   standard: z.string().optional(),

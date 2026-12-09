@@ -282,6 +282,7 @@ export class PrismaAuditLogRepository implements IAuditLogRepository {
       action?: string;
       entityType?: string;
       entityId?: string;
+      OR?: Array<Record<string, { contains: string; mode: "insensitive" }>>;
       createdAt?: {
         gte?: Date;
         lte?: Date;
@@ -306,6 +307,17 @@ export class PrismaAuditLogRepository implements IAuditLogRepository {
     // Filter by entity ID
     if (params.entityId) {
       where.entityId = params.entityId;
+    }
+
+    // Free-text server-side search across action, entityType, entityId, and ipAddress
+    const search = params.search?.trim();
+    if (search) {
+      where.OR = [
+        { action: { contains: search, mode: "insensitive" } },
+        { entityType: { contains: search, mode: "insensitive" } },
+        { entityId: { contains: search, mode: "insensitive" } },
+        { ipAddress: { contains: search, mode: "insensitive" } },
+      ];
     }
 
     // Filter by date range

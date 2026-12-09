@@ -146,6 +146,7 @@ export class PrismaAssetCategoryRepository implements IAssetCategoryRepository {
   ): Promise<AssetCategory[]> {
     const assetCategories = await this.prisma.assetCategory.findMany({
       where: {
+        deletedAt: null,
         OR: [
           { name: { contains: query, mode: "insensitive" } },
           { code: { contains: query, mode: "insensitive" } },

@@ -199,13 +199,18 @@ export function Header() {
         {/* Search Button */}
         <Button
           variant="ghost"
-          size="icon"
           onClick={() => setOpen(true)}
-          className="text-header-muted hover:text-header-foreground hover:bg-header-accent h-12 w-12 transition-colors md:h-9 md:w-9"
+          className="text-header-muted hover:text-header-foreground hover:bg-header-accent h-12 w-12 gap-2 px-0 transition-colors md:h-9 md:w-auto md:px-3"
           aria-label="Search (⌘K)"
         >
-          <Search className="h-5 w-5" />
-          <span className="sr-only">Search</span>
+          <Search className="h-5 w-5 md:h-4 md:w-4" aria-hidden="true" />
+          <span className="hidden text-sm md:inline">Search</span>
+          <kbd
+            aria-hidden="true"
+            className="bg-header-accent/60 text-header-muted hidden rounded border border-current/20 px-1.5 py-0.5 font-mono text-[10px] font-medium md:inline-block"
+          >
+            ⌘K
+          </kbd>
         </Button>
 
         {/* Central notification bell for TechHub's workflow messages. */}

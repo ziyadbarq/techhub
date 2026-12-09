@@ -219,6 +219,7 @@ export class PrismaConfigurationItemRepository implements IConfigurationItemRepo
   ): Promise<ConfigurationItem[]> {
     const cis = await this.prisma.configurationItem.findMany({
       where: {
+        deletedAt: null,
         ...(options?.ciClassId && { ciClassId: options.ciClassId }),
         OR: [
           { name: { contains: query, mode: "insensitive" } },

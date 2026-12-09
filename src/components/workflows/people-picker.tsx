@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
 /**
  * Someone who can be picked: every active person synced from Active
@@ -30,6 +30,8 @@ export function PeoplePicker({
 }) {
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
+  const inputId = useId();
+  const listboxId = useId();
   const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -64,44 +66,88 @@ export function PeoplePicker({
     onChange(selected.filter((u) => u.id !== id));
   }
 
+  const visibleFiltered = filtered.slice(0, 20);
+  const remainingCount = filtered.length - visibleFiltered.length;
+
   return (
     <div className="space-y-2">
-      <label className="text-sm font-medium">{label}</label>
+      <label htmlFor={inputId} className="text-sm font-medium">
+        {label}
+      </label>
 
       {/* Search input */}
       <div ref={containerRef} className="relative">
         <input
+          id={inputId}
+          type="search"
+          role="combobox"
+          aria-expanded={open}
+          aria-controls={listboxId}
+          aria-autocomplete="list"
           value={query}
           onChange={(e) => {
             setQuery(e.target.value);
             setOpen(true);
           }}
           onFocus={() => setOpen(true)}
+          onKeyDown={(e) => {
+            if (e.key === "Escape") {
+              setOpen(false);
+            }
+          }}
           placeholder="Search by name or email…"
           className="w-full rounded-md border px-3 py-2 text-sm"
         />
-        {open && filtered.length > 0 && (
-          <ul className="bg-background absolute z-10 mt-1 max-h-48 w-full overflow-y-auto rounded-md border shadow-lg">
-            {filtered.slice(0, 20).map((u) => (
-              <li key={u.id}>
-                <button
-                  type="button"
-                  onClick={() => add(u)}
-                  className="hover:bg-muted flex w-full items-center gap-3 px-3 py-2 text-left text-sm"
-                >
-                  <span className="font-medium">{u.name}</span>
-                  <span className="text-muted-foreground text-xs">
-                    {u.email}
-                  </span>
-                  {!u.userId && (
-                    <span className="text-muted-foreground ml-auto text-[11px]">
-                      Not signed in yet
-                    </span>
-                  )}
-                </button>
-              </li>
-            ))}
-          </ul>
+        {open && (
+          <div
+            id={listboxId}
+            role="listbox"
+            aria-label={label}
+            className="bg-background absolute z-10 mt-1 max-h-56 w-full overflow-y-auto rounded-md border shadow-lg"
+          >
+            {visibleFiltered.length === 0 ? (
+              <div
+                role="status"
+                aria-live="polite"
+                className="text-muted-foreground px-3 py-4 text-center text-sm"
+              >
+                {query.trim()
+                  ? `No matching people for "${query.trim()}".`
+                  : "No available people to add."}
+              </div>
+            ) : (
+              <>
+                <ul>
+                  {visibleFiltered.map((u) => (
+                    <li key={u.id}>
+                      <button
+                        type="button"
+                        role="option"
+                        aria-selected={false}
+                        onClick={() => add(u)}
+                        className="hover:bg-muted flex w-full items-center gap-3 px-3 py-2 text-left text-sm"
+                      >
+                        <span className="font-medium">{u.name}</span>
+                        <span className="text-muted-foreground text-xs">
+                          {u.email}
+                        </span>
+                        {!u.userId && (
+                          <span className="text-muted-foreground ml-auto text-[11px]">
+                            Not signed in yet
+                          </span>
+                        )}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+                {remainingCount > 0 && (
+                  <div className="text-muted-foreground border-t px-3 py-1.5 text-center text-xs">
+                    +{remainingCount} more — type to narrow results
+                  </div>
+                )}
+              </>
+            )}
+          </div>
         )}
       </div>
 

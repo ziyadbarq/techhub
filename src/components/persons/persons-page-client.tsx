@@ -139,9 +139,11 @@ export function PersonsPageClient({
 
   // Ref for scrolling to chart view
   const chartContainerRef = useRef<HTMLDivElement>(null);
+  const requestIdRef = useRef(0);
 
   // Reload data based on current status filter
   const reloadData = useCallback(async () => {
+    const requestId = ++requestIdRef.current;
     setIsLoading(true);
     try {
       // When viewing excluded users, filter by isExcluded: true
@@ -154,8 +156,10 @@ export function PersonsPageClient({
           selectedLocations.length > 0 ? selectedLocations : undefined,
         isActive: statusFilter === "active" ? true : undefined,
         isExcluded: statusFilter === "excluded" ? true : false,
-        take: 100,
+        take: 500,
       });
+
+      if (requestId !== requestIdRef.current) return;
 
       if (result.success) {
         setPersons(result.data.employees);
@@ -164,9 +168,13 @@ export function PersonsPageClient({
         toast.error(result.error);
       }
     } catch (_error) {
-      toast.error("Failed to load persons");
+      if (requestId === requestIdRef.current) {
+        toast.error("Failed to load persons");
+      }
     } finally {
-      setIsLoading(false);
+      if (requestId === requestIdRef.current) {
+        setIsLoading(false);
+      }
     }
   }, [searchQuery, selectedDepartments, selectedLocations, statusFilter]);
 

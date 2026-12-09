@@ -2,18 +2,23 @@
  * Global Search Use Case
  *
  * Business logic for searching across multiple entity types.
- * Returns permission-aware search results.
+ * Returns permission- and feature-flag-aware search results.
  */
 
 import { injectable, inject } from "inversify";
 import { DI_TOKENS } from "@/di/types";
+import { LogExecution } from "@/lib/decorators";
 import type { ISearchRepository } from "@/core/repositories/search.repository.interface";
-import type { SearchResult } from "@/core/domain/entities/search/search-result.entity";
+import type {
+  SearchEntityType,
+  SearchResult,
+} from "@/core/domain/entities/search/search-result.entity";
 
 export interface GlobalSearchInput {
   query: string;
-  entityTypes?: string[];
+  entityTypes?: SearchEntityType[];
   limit?: number;
+  workflowRequestRequesterId?: string;
 }
 
 @injectable()
@@ -25,24 +30,18 @@ export class GlobalSearchUseCase {
 
   /**
    * Execute global search across configured entity types
-   *
-   * @param input - Search query and options
-   * @returns Array of search results grouped by entity type
    */
+  @LogExecution("search.global")
   async execute(input: GlobalSearchInput): Promise<SearchResult[]> {
-    // Validation: minimum query length
     const trimmedQuery = input.query.trim();
     if (trimmedQuery.length < 2) {
       return [];
     }
 
-    // Execute search across all configured repositories
-    const results = await this.searchRepository.searchAll(trimmedQuery, {
+    return this.searchRepository.searchAll(trimmedQuery, {
       entityTypes: input.entityTypes,
-      limit: input.limit ?? 5, // Default 5 results per entity type
-      minLength: 2,
+      limit: input.limit ?? 5,
+      workflowRequestRequesterId: input.workflowRequestRequesterId,
     });
-
-    return results;
   }
 }

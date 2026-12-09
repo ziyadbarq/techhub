@@ -1,41 +1,31 @@
 /**
  * Prisma Search Repository Implementation
  *
- * Aggregates search across multiple entity repositories and returns unified results.
+ * Performs targeted, narrow-projection queries directly via PrismaClient
+ * across requested entity types in parallel, enforcing soft-delete boundaries.
  */
 
 import { injectable, inject } from "inversify";
+import type { PrismaClient } from "@/generated/prisma/server";
 import { DI_TOKENS } from "@/di/types";
 import type {
   ISearchRepository,
   SearchOptions,
 } from "@/core/repositories/search.repository.interface";
-import { SearchResult } from "@/core/domain/entities/search/search-result.entity";
-import type { IAssetRepository } from "@/core/repositories/asset.repository.interface";
-import type { IPersonRepository } from "@/core/repositories/person.repository.interface";
-import type { IVendorRepository } from "@/core/repositories/vendor.repository.interface";
-import type { IConfigurationItemRepository } from "@/core/repositories/configuration-item.repository.interface";
-import type { IContractRepository } from "@/core/repositories/contract.repository.interface";
-import type { ILicenseProductRepository } from "@/core/repositories/license-product.repository.interface";
+import {
+  SearchResult,
+  type SearchEntityType,
+} from "@/core/domain/entities/search/search-result.entity";
 import { createRepositoryLogger } from "./repository-logger";
+import { buildTokenizedFieldWhere } from "./search-query.helper";
 
 @injectable()
 export class PrismaSearchRepository implements ISearchRepository {
   private readonly logger = createRepositoryLogger("SearchRepository");
 
   constructor(
-    @inject(DI_TOKENS.IAssetRepository)
-    private readonly assetRepository: IAssetRepository,
-    @inject(DI_TOKENS.IPersonRepository)
-    private readonly personRepository: IPersonRepository,
-    @inject(DI_TOKENS.IVendorRepository)
-    private readonly vendorRepository: IVendorRepository,
-    @inject(DI_TOKENS.IConfigurationItemRepository)
-    private readonly ciRepository: IConfigurationItemRepository,
-    @inject(DI_TOKENS.IContractRepository)
-    private readonly contractRepository: IContractRepository,
-    @inject(DI_TOKENS.ILicenseProductRepository)
-    private readonly licenseProductRepository: ILicenseProductRepository,
+    @inject(DI_TOKENS.PrismaClient)
+    private readonly prisma: PrismaClient,
   ) {}
 
   async searchAll(
@@ -45,10 +35,27 @@ export class PrismaSearchRepository implements ISearchRepository {
     const timer = this.logger.startTimer();
 
     try {
-      const limit = options?.limit ?? 5;
-      const results: SearchResult[] = [];
+      const trimmed = query.trim();
+      if (trimmed.length < 2) {
+        return [];
+      }
 
-      // Search all entity types in parallel
+      const limit = options?.limit ?? 5;
+      const requestedTypes = options?.entityTypes
+        ? new Set<SearchEntityType>(options.entityTypes)
+        : null;
+      const shouldSearch = (type: SearchEntityType) =>
+        requestedTypes === null || requestedTypes.has(type);
+
+      const personWhere = buildTokenizedFieldWhere(trimmed, [
+        "firstName",
+        "lastName",
+        "middleName",
+        "email",
+        "employeeId",
+        "title",
+      ]);
+
       const [
         assets,
         persons,
@@ -56,22 +63,317 @@ export class PrismaSearchRepository implements ISearchRepository {
         configurationItems,
         contracts,
         licenseProducts,
+        services,
+        workflowRequests,
+        kbArticles,
+        intuneDevices,
+        locations,
+        orgUnits,
       ] = await Promise.all([
-        // Assets
-        this.assetRepository.search({ searchTerm: query, limit }),
-        // Persons
-        this.personRepository.search(query, { take: limit }),
-        // Vendors
-        this.vendorRepository.search(query, { take: limit }),
-        // Configuration Items
-        this.ciRepository.search(query, { take: limit }),
-        // Contracts
-        this.contractRepository.search(query, { take: limit }),
-        // License Products
-        this.licenseProductRepository.search(query, { take: limit }),
+        // 1. Assets
+        shouldSearch("asset")
+          ? this.prisma.asset.findMany({
+              where: {
+                deletedAt: null,
+                OR: [
+                  { assetTag: { contains: trimmed, mode: "insensitive" } },
+                  { serialNumber: { contains: trimmed, mode: "insensitive" } },
+                  { note: { contains: trimmed, mode: "insensitive" } },
+                ],
+              },
+              select: {
+                id: true,
+                assetTag: true,
+                serialNumber: true,
+                note: true,
+                assetCategoryId: true,
+              },
+              take: limit,
+              orderBy: { assetTag: "asc" },
+            })
+          : Promise.resolve([]),
+
+        // 2. Persons (tokenized multi-word search so "First Last" works)
+        shouldSearch("person") && personWhere
+          ? this.prisma.person.findMany({
+              where: {
+                deletedAt: null,
+                ...personWhere,
+              },
+              select: {
+                id: true,
+                firstName: true,
+                lastName: true,
+                email: true,
+                employeeId: true,
+                title: true,
+              },
+              take: limit,
+              orderBy: [{ lastName: "asc" }, { firstName: "asc" }],
+            })
+          : Promise.resolve([]),
+
+        // 3. Vendors
+        shouldSearch("vendor")
+          ? this.prisma.vendor.findMany({
+              where: {
+                deletedAt: null,
+                OR: [
+                  { name: { contains: trimmed, mode: "insensitive" } },
+                  { code: { contains: trimmed, mode: "insensitive" } },
+                  { legalName: { contains: trimmed, mode: "insensitive" } },
+                  { email: { contains: trimmed, mode: "insensitive" } },
+                  { description: { contains: trimmed, mode: "insensitive" } },
+                ],
+              },
+              select: {
+                id: true,
+                name: true,
+                code: true,
+                email: true,
+                website: true,
+                vendorType: true,
+              },
+              take: limit,
+              orderBy: { name: "asc" },
+            })
+          : Promise.resolve([]),
+
+        // 4. Configuration Items
+        shouldSearch("configuration-item")
+          ? this.prisma.configurationItem.findMany({
+              where: {
+                deletedAt: null,
+                OR: [
+                  { name: { contains: trimmed, mode: "insensitive" } },
+                  { ciKey: { contains: trimmed, mode: "insensitive" } },
+                  { description: { contains: trimmed, mode: "insensitive" } },
+                ],
+              },
+              select: {
+                id: true,
+                name: true,
+                ciKey: true,
+                criticality: true,
+              },
+              take: limit,
+              orderBy: { name: "asc" },
+            })
+          : Promise.resolve([]),
+
+        // 5. Contracts
+        shouldSearch("contract")
+          ? this.prisma.contract.findMany({
+              where: {
+                deletedAt: null,
+                OR: [
+                  { name: { contains: trimmed, mode: "insensitive" } },
+                  {
+                    contractNumber: { contains: trimmed, mode: "insensitive" },
+                  },
+                  { note: { contains: trimmed, mode: "insensitive" } },
+                ],
+              },
+              select: {
+                id: true,
+                name: true,
+                contractNumber: true,
+                startDate: true,
+                endDate: true,
+              },
+              take: limit,
+              orderBy: { createdAt: "desc" },
+            })
+          : Promise.resolve([]),
+
+        // 6. License Products
+        shouldSearch("license-product")
+          ? this.prisma.licenseProduct.findMany({
+              where: {
+                deletedAt: null,
+                OR: [
+                  { name: { contains: trimmed, mode: "insensitive" } },
+                  { code: { contains: trimmed, mode: "insensitive" } },
+                  { description: { contains: trimmed, mode: "insensitive" } },
+                ],
+              },
+              select: {
+                id: true,
+                name: true,
+                code: true,
+                metricType: true,
+              },
+              take: limit,
+              orderBy: { name: "asc" },
+            })
+          : Promise.resolve([]),
+
+        // 7. Services
+        shouldSearch("service")
+          ? this.prisma.service.findMany({
+              where: {
+                deletedAt: null,
+                OR: [
+                  { name: { contains: trimmed, mode: "insensitive" } },
+                  { description: { contains: trimmed, mode: "insensitive" } },
+                  {
+                    businessPurpose: { contains: trimmed, mode: "insensitive" },
+                  },
+                ],
+              },
+              select: {
+                id: true,
+                name: true,
+                serviceType: true,
+                currentStatus: true,
+              },
+              take: limit,
+              orderBy: { name: "asc" },
+            })
+          : Promise.resolve([]),
+
+        // 8. Workflow Requests
+        shouldSearch("workflow-request")
+          ? this.prisma.request.findMany({
+              where: {
+                ...(options?.workflowRequestRequesterId
+                  ? { requesterId: options.workflowRequestRequesterId }
+                  : {}),
+                OR: [
+                  {
+                    referenceNumber: { contains: trimmed, mode: "insensitive" },
+                  },
+                  {
+                    form: {
+                      name: { contains: trimmed, mode: "insensitive" },
+                    },
+                  },
+                  {
+                    requester: {
+                      name: { contains: trimmed, mode: "insensitive" },
+                    },
+                  },
+                  {
+                    requester: {
+                      email: { contains: trimmed, mode: "insensitive" },
+                    },
+                  },
+                ],
+              },
+              select: {
+                id: true,
+                referenceNumber: true,
+                status: true,
+                form: { select: { name: true } },
+              },
+              take: limit,
+              orderBy: { updatedAt: "desc" },
+            })
+          : Promise.resolve([]),
+
+        // 9. Knowledge Base Articles (published & non-archived)
+        shouldSearch("kb-article")
+          ? this.prisma.knowledgeArticle.findMany({
+              where: {
+                publishedVersion: { not: null },
+                isArchived: false,
+                OR: [
+                  { title: { contains: trimmed, mode: "insensitive" } },
+                  { summary: { contains: trimmed, mode: "insensitive" } },
+                  { plainText: { contains: trimmed, mode: "insensitive" } },
+                ],
+              },
+              select: {
+                id: true,
+                title: true,
+                summary: true,
+                category: true,
+              },
+              take: limit,
+              orderBy: { updatedAt: "desc" },
+            })
+          : Promise.resolve([]),
+
+        // 10. Intune Devices
+        shouldSearch("intune-device")
+          ? this.prisma.intuneDevice.findMany({
+              where: {
+                isActive: true,
+                OR: [
+                  { deviceName: { contains: trimmed, mode: "insensitive" } },
+                  { serialNumber: { contains: trimmed, mode: "insensitive" } },
+                  {
+                    userPrincipalName: {
+                      contains: trimmed,
+                      mode: "insensitive",
+                    },
+                  },
+                  {
+                    userDisplayName: { contains: trimmed, mode: "insensitive" },
+                  },
+                  { model: { contains: trimmed, mode: "insensitive" } },
+                ],
+              },
+              select: {
+                id: true,
+                deviceName: true,
+                serialNumber: true,
+                userDisplayName: true,
+                operatingSystem: true,
+              },
+              take: limit,
+              orderBy: { deviceName: "asc" },
+            })
+          : Promise.resolve([]),
+
+        // 11. Locations
+        shouldSearch("location")
+          ? this.prisma.location.findMany({
+              where: {
+                deletedAt: null,
+                OR: [
+                  { name: { contains: trimmed, mode: "insensitive" } },
+                  { code: { contains: trimmed, mode: "insensitive" } },
+                  { city: { contains: trimmed, mode: "insensitive" } },
+                  { country: { contains: trimmed, mode: "insensitive" } },
+                ],
+              },
+              select: {
+                id: true,
+                name: true,
+                code: true,
+                city: true,
+                country: true,
+              },
+              take: limit,
+              orderBy: { name: "asc" },
+            })
+          : Promise.resolve([]),
+
+        // 12. Organization Units
+        shouldSearch("organization-unit")
+          ? this.prisma.organizationUnit.findMany({
+              where: {
+                deletedAt: null,
+                OR: [
+                  { name: { contains: trimmed, mode: "insensitive" } },
+                  { code: { contains: trimmed, mode: "insensitive" } },
+                  { description: { contains: trimmed, mode: "insensitive" } },
+                ],
+              },
+              select: {
+                id: true,
+                name: true,
+                code: true,
+              },
+              take: limit,
+              orderBy: { name: "asc" },
+            })
+          : Promise.resolve([]),
       ]);
 
-      // Map Assets to SearchResults
+      const results: SearchResult[] = [];
+
       for (const asset of assets) {
         results.push(
           SearchResult.create({
@@ -83,47 +385,45 @@ export class PrismaSearchRepository implements ISearchRepository {
               categoryId: asset.assetCategoryId,
               ...(asset.note && { note: asset.note.substring(0, 100) }),
             },
-            url: `/assets/${asset.assetTag}`,
+            url: `/assets/${encodeURIComponent(asset.assetTag)}`,
           }),
         );
       }
 
-      // Map Persons to SearchResults
       for (const person of persons) {
-        const fullName = `${person.firstName} ${person.lastName}`;
         results.push(
           SearchResult.create({
             id: person.id,
             entityType: "person",
-            title: fullName,
-            subtitle: person.email,
+            title: `${person.firstName} ${person.lastName}`,
+            subtitle: person.title
+              ? `${person.title} · ${person.email}`
+              : person.email,
             metadata: {
               ...(person.employeeId && { employeeId: person.employeeId }),
               ...(person.title && { title: person.title }),
             },
-            url: `/persons?highlight=${person.id}`,
+            url: `/persons/${person.id}`,
           }),
         );
       }
 
-      // Map Vendors to SearchResults
       for (const vendor of vendors) {
         results.push(
           SearchResult.create({
             id: vendor.id,
             entityType: "vendor",
             title: vendor.name,
-            subtitle: vendor.email || vendor.website || "No contact info",
+            subtitle: vendor.code || vendor.email || vendor.website || "Vendor",
             metadata: {
               code: vendor.code,
               vendorType: vendor.vendorType,
             },
-            url: `/vendors?highlight=${vendor.id}`,
+            url: `/vendors/${vendor.id}`,
           }),
         );
       }
 
-      // Map Configuration Items to SearchResults
       for (const ci of configurationItems) {
         results.push(
           SearchResult.create({
@@ -131,18 +431,12 @@ export class PrismaSearchRepository implements ISearchRepository {
             entityType: "configuration-item",
             title: ci.name,
             subtitle: ci.ciKey,
-            metadata: {
-              ...(ci.description && {
-                description: ci.description.substring(0, 100),
-              }),
-              ...(ci.criticality && { criticality: ci.criticality }),
-            },
-            url: `/configuration-items?highlight=${ci.id}`,
+            metadata: ci.criticality ? { criticality: ci.criticality } : null,
+            url: `/configuration-items?q=${encodeURIComponent(ci.ciKey ?? ci.name)}`,
           }),
         );
       }
 
-      // Map Contracts to SearchResults
       for (const contract of contracts) {
         results.push(
           SearchResult.create({
@@ -156,33 +450,118 @@ export class PrismaSearchRepository implements ISearchRepository {
                 endDate: contract.endDate.toISOString().split("T")[0],
               }),
             },
-            url: `/contracts?highlight=${contract.id}`,
+            url: `/contracts/${contract.id}`,
           }),
         );
       }
 
-      // Map License Products to SearchResults
-      for (const licenseProduct of licenseProducts) {
+      for (const lp of licenseProducts) {
         results.push(
           SearchResult.create({
-            id: licenseProduct.id,
+            id: lp.id,
             entityType: "license-product",
-            title: licenseProduct.name,
-            subtitle: licenseProduct.code,
-            metadata: {
-              metricType: licenseProduct.metricType,
-              ...(licenseProduct.description && {
-                description: licenseProduct.description.substring(0, 100),
-              }),
-            },
-            url: `/license-products?highlight=${licenseProduct.id}`,
+            title: lp.name,
+            subtitle: lp.code,
+            metadata: { metricType: lp.metricType },
+            url: `/license-products?q=${encodeURIComponent(lp.code)}`,
+          }),
+        );
+      }
+
+      for (const service of services) {
+        results.push(
+          SearchResult.create({
+            id: service.id,
+            entityType: "service",
+            title: service.name,
+            subtitle: `${service.serviceType} · ${service.currentStatus}`,
+            metadata: { status: service.currentStatus },
+            url: `/services/${service.id}`,
+          }),
+        );
+      }
+
+      for (const req of workflowRequests) {
+        results.push(
+          SearchResult.create({
+            id: req.id,
+            entityType: "workflow-request",
+            title: req.referenceNumber,
+            subtitle: `${req.form.name} · ${req.status}`,
+            metadata: { status: req.status },
+            url: `/workflows/requests/${req.id}`,
+          }),
+        );
+      }
+
+      for (const article of kbArticles) {
+        results.push(
+          SearchResult.create({
+            id: article.id,
+            entityType: "kb-article",
+            title: article.title,
+            subtitle: article.summary || article.category,
+            metadata: { category: article.category },
+            url: `/knowledge-base/${article.id}`,
+          }),
+        );
+      }
+
+      for (const device of intuneDevices) {
+        results.push(
+          SearchResult.create({
+            id: device.id,
+            entityType: "intune-device",
+            title: device.deviceName,
+            subtitle:
+              [
+                device.serialNumber,
+                device.userDisplayName,
+                device.operatingSystem,
+              ]
+                .filter(Boolean)
+                .join(" · ") || null,
+            metadata: device.operatingSystem
+              ? { operatingSystem: device.operatingSystem }
+              : null,
+            url: `/intune/devices/${device.id}`,
+          }),
+        );
+      }
+
+      for (const location of locations) {
+        results.push(
+          SearchResult.create({
+            id: location.id,
+            entityType: "location",
+            title: location.name,
+            subtitle:
+              [location.code, location.city, location.country]
+                .filter(Boolean)
+                .join(" · ") || null,
+            metadata: { code: location.code },
+            url: `/locations?q=${encodeURIComponent(location.code)}`,
+          }),
+        );
+      }
+
+      for (const ou of orgUnits) {
+        results.push(
+          SearchResult.create({
+            id: ou.id,
+            entityType: "organization-unit",
+            title: ou.name,
+            subtitle: ou.code,
+            metadata: { code: ou.code },
+            url: `/organization-units?q=${encodeURIComponent(ou.code)}`,
           }),
         );
       }
 
       this.logger.timed("searchAll", "Global search completed", timer(), {
-        query,
+        query: trimmed,
         resultCount: results.length,
+        entityTypesQueried: requestedTypes ? [...requestedTypes] : "all",
       });
 
       return results;

@@ -8,9 +8,7 @@ import {
 } from "@/core/domain/entities/disposal-document.entity";
 
 @injectable()
-export class PrismaDisposalDocumentRepository
-  implements IDisposalDocumentRepository
-{
+export class PrismaDisposalDocumentRepository implements IDisposalDocumentRepository {
   constructor(
     @inject(DI_TOKENS.PrismaClient)
     private readonly prisma: PrismaClient,
@@ -97,10 +95,11 @@ export class PrismaDisposalDocumentRepository
     const documents = await this.prisma.disposalDocument.findMany({
       where: {
         fileName: {
-          contains: pattern,
+          contains: pattern.trim(),
           mode: "insensitive",
         },
       },
+      take: 100,
       orderBy: { uploadedAt: "desc" },
     });
 

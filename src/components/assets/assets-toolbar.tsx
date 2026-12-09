@@ -29,8 +29,18 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import type { AssetsFilters } from "@/hooks/use-assets-filters";
 import type { AssetFilterOptions } from "@/interface-adapters/controllers/asset.controller";
+
+export interface AssetsFilters {
+  searchTerm: string;
+  assetCategoryId: string;
+  lifecycleStateId: string;
+  currentStockLocationId: string;
+  vendorId: string;
+  owningOrgUnitId: string;
+  assignedUserTerm: string;
+  hostNameTerm: string;
+}
 
 /**
  * A select filter is "unset" when it holds the "all" sentinel; text filters are
@@ -160,15 +170,40 @@ export function AssetsToolbar({
     <div className="space-y-3">
       {/* Search + filter panel trigger */}
       <div className="flex flex-wrap items-center gap-2">
-        <div className="relative min-w-[250px] flex-1">
-          <Search className="text-muted-foreground absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2" />
+        <div role="search" className="relative min-w-[250px] flex-1">
+          <Search
+            aria-hidden="true"
+            className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2"
+          />
           <Input
-            placeholder="Search by asset tag, serial number, or notes..."
+            type="search"
+            aria-label="Search assets"
+            placeholder="Search by asset tag, serial number, model, vendor, or assignee..."
             value={filters.searchTerm}
             onChange={(e) => onSearchChange(e.target.value)}
-            className="pr-4 pl-9"
+            onKeyDown={(e) => {
+              if (e.key === "Escape" && filters.searchTerm) {
+                e.preventDefault();
+                onSearchChange("");
+              }
+            }}
+            className="pr-9 pl-9 [&::-webkit-search-cancel-button]:hidden"
             disabled={loading}
           />
+          {filters.searchTerm && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              onClick={() => onSearchChange("")}
+              aria-label="Clear search"
+              title="Clear search (Esc)"
+              disabled={loading}
+              className="absolute top-1/2 right-1 h-7 w-7 -translate-y-1/2"
+            >
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
+            </Button>
+          )}
         </div>
 
         <Popover>

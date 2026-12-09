@@ -11,6 +11,8 @@ import { getContainer, ensureModuleLoaded } from "@/di/container";
 import { DI_TOKENS } from "@/di/types";
 import { PERMISSIONS } from "@/core/domain/value-objects/permission-key";
 import { requirePermission } from "@/lib/permissions/server";
+import { requireFeature } from "@/lib/features/server";
+import { FEATURE_FLAGS } from "@/lib/features/feature-flag-keys";
 import { PaginationSchema } from "@/lib/pagination";
 import { handleControllerError } from "./error-handler";
 import type { ActionResponse } from "./types";
@@ -92,16 +94,11 @@ async function enrichDevices(
     ),
   ];
 
-  // Fetch assets in parallel (has findByIds)
-  const assets =
-    assetIds.length > 0 ? await assetRepository.findByIds(assetIds) : [];
-
-  // Fetch persons individually (no findByIds method)
-  const personPromises = personIds.map((id) => personRepository.findById(id));
-  const personResults = await Promise.all(personPromises);
-  const persons = personResults.filter(
-    (p): p is NonNullable<typeof p> => p !== null,
-  );
+  // Fetch assets and persons in parallel using batch findByIds
+  const [assets, persons] = await Promise.all([
+    assetIds.length > 0 ? assetRepository.findByIds(assetIds) : [],
+    personIds.length > 0 ? personRepository.findByIds(personIds) : [],
+  ]);
 
   // Create lookup maps
   const assetMap = new Map(assets.map((a) => [a.id, a.assetTag]));
@@ -166,6 +163,7 @@ export async function listIntuneDevicesAction(
   }>
 > {
   try {
+    await requireFeature(FEATURE_FLAGS.INTUNE);
     await requirePermission(PERMISSIONS.INTUNE_DEVICES_VIEW);
 
     // Ensure Intune module is loaded (HEAVY tier, lazy loaded)

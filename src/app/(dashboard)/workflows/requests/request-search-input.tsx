@@ -12,9 +12,13 @@ import { useEffect, useRef, useState, useTransition } from "react";
 export function RequestSearchInput({
   defaultValue,
   className,
+  placeholder = "Search by reference, form or requester…",
+  ariaLabel = "Search requests",
 }: {
   defaultValue: string;
   className?: string;
+  placeholder?: string;
+  ariaLabel?: string;
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -32,10 +36,11 @@ export function RequestSearchInput({
       if (query) params.set("q", query);
       else params.delete("q");
       params.delete("page");
+      const qs = params.toString();
       startTransition(() => {
-        router.replace(`${pathname}?${params.toString()}`, { scroll: false });
+        router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
       });
-    }, 350);
+    }, 300);
     return () => clearTimeout(timer);
   }, [value, pathname, router, searchParams]);
 
@@ -45,8 +50,14 @@ export function RequestSearchInput({
       name="q"
       value={value}
       onChange={(event) => setValue(event.target.value)}
-      placeholder="Search by reference, form or requester…"
-      aria-label="Search requests"
+      onKeyDown={(event) => {
+        if (event.key === "Escape" && value) {
+          event.preventDefault();
+          setValue("");
+        }
+      }}
+      placeholder={placeholder}
+      aria-label={ariaLabel}
       aria-busy={pending}
       autoComplete="off"
       className={className}

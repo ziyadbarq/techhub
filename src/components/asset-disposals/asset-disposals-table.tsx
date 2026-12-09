@@ -165,7 +165,7 @@ export function AssetDisposalsTable({
         loading={loading}
         selectable
         searchable
-        searchPlaceholder="Filter by asset ID..."
+        searchPlaceholder="Search disposals by asset, status, method, or notes..."
         emptyMessage="No disposals found."
         controlledState={{ columnFilters, columnVisibility: visibility }}
         onColumnFiltersChange={setColumnFilters}

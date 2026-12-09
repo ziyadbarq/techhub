@@ -50,14 +50,24 @@ export function DirectorySearch({
   }, [onChange]);
 
   return (
-    <div className={cn("relative", className)}>
-      <Search className="text-muted-foreground absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2" />
+    <div role="search" className={cn("relative", className)}>
+      <Search
+        aria-hidden="true"
+        className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2"
+      />
       <Input
-        type="text"
+        type="search"
+        aria-label={placeholder}
         value={inputValue}
         onChange={(e) => setInputValue(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Escape" && inputValue) {
+            e.preventDefault();
+            handleClear();
+          }
+        }}
         placeholder={placeholder}
-        className="pr-10 pl-10"
+        className="pr-10 pl-10 [&::-webkit-search-cancel-button]:hidden"
       />
       {inputValue && (
         <Button
@@ -65,9 +75,11 @@ export function DirectorySearch({
           variant="ghost"
           size="sm"
           onClick={handleClear}
+          aria-label="Clear search"
+          title="Clear search (Esc)"
           className="absolute top-1/2 right-1 h-7 w-7 -translate-y-1/2 p-0"
         >
-          <X className="h-4 w-4" />
+          <X className="h-4 w-4" aria-hidden="true" />
           <span className="sr-only">Clear search</span>
         </Button>
       )}

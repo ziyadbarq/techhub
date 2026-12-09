@@ -33,6 +33,11 @@ export interface IPersonRepository {
   findById(id: string): Promise<Person | null>;
 
   /**
+   * Find multiple persons by IDs in a single query
+   */
+  findByIds(ids: string[]): Promise<Person[]>;
+
+  /**
    * Find person by Azure AD ID (Microsoft Graph ID)
    * Used for user sync from Microsoft Entra ID
    */

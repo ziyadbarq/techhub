@@ -498,7 +498,7 @@ export function StockMovementsTable({
         data={filteredData}
         loading={loading}
         searchable
-        searchPlaceholder="Search by asset..."
+        searchPlaceholder="Search movements by asset, location, type, or reason..."
         selectable
         showColumnToggle
         initialColumnVisibility={visibility}

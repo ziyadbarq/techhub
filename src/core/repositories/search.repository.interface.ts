@@ -3,13 +3,16 @@
  * Data access contract for global search across multiple entity types
  */
 
-import type { SearchResult } from "../domain/entities/search/search-result.entity";
+import type {
+  SearchEntityType,
+  SearchResult,
+} from "../domain/entities/search/search-result.entity";
 
 export interface SearchOptions {
   /**
    * Entity types to search (if not specified, search all)
    */
-  entityTypes?: string[];
+  entityTypes?: SearchEntityType[];
 
   /**
    * Maximum number of results per entity type
@@ -17,15 +20,15 @@ export interface SearchOptions {
   limit?: number;
 
   /**
-   * Minimum query length (default: 2)
+   * When set, workflow-request results are scoped to requests submitted by this user
+   * (used when the caller has WORKFLOWS_REQUESTS_VIEW_OWN but not WORKFLOWS_REQUESTS_VIEW).
    */
-  minLength?: number;
+  workflowRequestRequesterId?: string;
 }
 
 export interface ISearchRepository {
   /**
-   * Search across all configured entity types
-   * Returns results grouped by entity type
+   * Search across configured entity types
    */
   searchAll(query: string, options?: SearchOptions): Promise<SearchResult[]>;
 }

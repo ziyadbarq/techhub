@@ -10,6 +10,7 @@ import { DI_TOKENS } from "@/di/types";
 import { VendorContact } from "@/core/domain/entities/vendor-contact.entity";
 import type { IVendorContactRepository } from "@/core/repositories/vendor-contact.repository.interface";
 import { createRepositoryLogger } from "./repository-logger";
+import { buildTokenizedFieldWhere } from "./search-query.helper";
 import { toJsonValue, fromJsonValue } from "./prisma-helpers";
 
 @injectable()
@@ -136,16 +137,18 @@ export class PrismaVendorContactRepository implements IVendorContactRepository {
   }
 
   async search(vendorId: string, query: string): Promise<VendorContact[]> {
+    const searchWhere = buildTokenizedFieldWhere(query, [
+      "firstName",
+      "lastName",
+      "email",
+      "title",
+    ]);
     const vendorContacts = await this.prisma.vendorContact.findMany({
       where: {
         vendorId,
-        OR: [
-          { firstName: { contains: query, mode: "insensitive" } },
-          { lastName: { contains: query, mode: "insensitive" } },
-          { email: { contains: query, mode: "insensitive" } },
-          { title: { contains: query, mode: "insensitive" } },
-        ],
+        ...(searchWhere ?? {}),
       },
+      take: 100,
       orderBy: { lastName: "asc" },
     });
 

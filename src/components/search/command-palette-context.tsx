@@ -31,7 +31,7 @@ export function CommandPaletteContextProvider({
   // Handle keyboard shortcut (⌘K / Ctrl+K)
   React.useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key === "k") {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         setOpen((open) => !open);
       }

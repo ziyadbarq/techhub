@@ -129,6 +129,7 @@ export class PrismaAssetKitRepository implements IAssetKitRepository {
   ): Promise<AssetKit[]> {
     const kits = await this.prisma.assetKit.findMany({
       where: {
+        deletedAt: null,
         OR: [
           {
             name: {
@@ -138,6 +139,12 @@ export class PrismaAssetKitRepository implements IAssetKitRepository {
           },
           {
             code: {
+              contains: query,
+              mode: "insensitive",
+            },
+          },
+          {
+            description: {
               contains: query,
               mode: "insensitive",
             },

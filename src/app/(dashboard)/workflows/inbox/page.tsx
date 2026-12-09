@@ -7,6 +7,7 @@ import { AnimatedCount, Badge, Card, LinkButton } from "@/components/design";
 import { AutoRefresh } from "@/components/workflows/auto-refresh";
 import { InboxQuickActions } from "@/components/workflows/inbox-quick-actions";
 import { UserQuickCard } from "@/components/workflows/user-quick-card";
+import { RequestSearchInput } from "@/app/(dashboard)/workflows/requests/request-search-input";
 import { prisma } from "@/infrastructure/database/prisma/client";
 import { getCurrentUserId } from "@/lib/auth/session";
 import { FEATURE_FLAGS } from "@/lib/features/feature-flag-keys";
@@ -16,17 +17,34 @@ import { requirePermission } from "@/lib/permissions/server";
 
 export const dynamic = "force-dynamic";
 
-export default async function InboxPage() {
+export default async function InboxPage(props: {
+  searchParams: Promise<{ q?: string }>;
+}) {
   await requireFeature(FEATURE_FLAGS.WORKFLOW_ENGINE);
   await requirePermission(PERMISSIONS.WORKFLOWS_INBOX_VIEW);
 
   const userId = await getCurrentUserId();
   if (!userId) redirect("/login");
 
+  const params = await props.searchParams;
+  const q = (params.q ?? "").trim().slice(0, 200);
+
   const steps = await prisma.stepInstance.findMany({
     where: {
       status: "ACTIVE",
       snapshots: { some: { userId } },
+      ...(q
+        ? {
+            request: {
+              OR: [
+                { referenceNumber: { contains: q, mode: "insensitive" } },
+                { form: { name: { contains: q, mode: "insensitive" } } },
+                { requester: { name: { contains: q, mode: "insensitive" } } },
+                { requester: { email: { contains: q, mode: "insensitive" } } },
+              ],
+            },
+          }
+        : {}),
     },
     include: {
       request: {
@@ -63,19 +81,33 @@ export default async function InboxPage() {
   return (
     <div className="space-y-8">
       <AutoRefresh intervalMs={15_000} />
-      <header className="space-y-1">
-        <h1 className="text-h2">Inbox</h1>
-        <p className="text-subtitle text-slate max-w-2xl">
-          {steps.length === 0 ? (
-            "Nothing is waiting on you."
-          ) : (
-            <>
-              <AnimatedCount value={steps.length} /> request
-              {steps.length === 1 ? "" : "s"} waiting for your action.
-            </>
-          )}
-        </p>
-      </header>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <header className="space-y-1">
+          <h1 className="text-h2">Inbox</h1>
+          <p className="text-subtitle text-slate max-w-2xl">
+            {steps.length === 0 ? (
+              q ? (
+                `No pending approvals match "${q}".`
+              ) : (
+                "Nothing is waiting on you."
+              )
+            ) : (
+              <>
+                <AnimatedCount value={steps.length} /> request
+                {steps.length === 1 ? "" : "s"} waiting for your action.
+              </>
+            )}
+          </p>
+        </header>
+        <form role="search" method="GET" className="w-full sm:w-80">
+          <RequestSearchInput
+            defaultValue={q}
+            placeholder="Search by reference, form, or requester…"
+            ariaLabel="Search inbox approvals"
+            className="border-input bg-background placeholder:text-muted-foreground h-9 w-full rounded-md border px-3 text-sm"
+          />
+        </form>
+      </div>
 
       {steps.length === 0 ? (
         <div className="bg-card flex flex-col items-center rounded-xl border px-6 py-12 text-center shadow-sm">

@@ -118,7 +118,7 @@ export const AssetSearchSchema = z.object({
   currentStockLocationId: z.string().optional(),
   owningOrgUnitId: z.string().optional(),
   contractId: z.string().optional(),
-  searchTerm: z.string().optional(),
+  searchTerm: z.string().trim().max(200).optional(),
   depreciationStatus: z.enum(["active", "complete", "none"]).optional(),
   sortBy: z
     .enum(["assetTag", "createdAt", "purchaseDate", "purchaseCost"])

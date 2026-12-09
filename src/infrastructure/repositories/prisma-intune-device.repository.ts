@@ -786,24 +786,23 @@ export class PrismaIntuneDeviceRepository implements IIntuneDeviceRepository {
       where.linkedPersonId = filters.isLinkedToPerson ? { not: null } : null;
     }
 
-    if (filters.searchQuery) {
+    const trimmedQuery = filters.searchQuery?.trim();
+    if (trimmedQuery) {
       where.OR = [
-        { deviceName: { contains: filters.searchQuery, mode: "insensitive" } },
+        { deviceName: { contains: trimmedQuery, mode: "insensitive" } },
+        { serialNumber: { contains: trimmedQuery, mode: "insensitive" } },
         {
-          serialNumber: { contains: filters.searchQuery, mode: "insensitive" },
+          userPrincipalName: { contains: trimmedQuery, mode: "insensitive" },
         },
+        { userDisplayName: { contains: trimmedQuery, mode: "insensitive" } },
+        { model: { contains: trimmedQuery, mode: "insensitive" } },
+        { manufacturer: { contains: trimmedQuery, mode: "insensitive" } },
+        { imei: { contains: trimmedQuery, mode: "insensitive" } },
+        { wiFiMacAddress: { contains: trimmedQuery, mode: "insensitive" } },
         {
-          userPrincipalName: {
-            contains: filters.searchQuery,
-            mode: "insensitive",
-          },
+          ethernetMacAddress: { contains: trimmedQuery, mode: "insensitive" },
         },
-        {
-          userDisplayName: {
-            contains: filters.searchQuery,
-            mode: "insensitive",
-          },
-        },
+        { intuneDeviceId: { contains: trimmedQuery, mode: "insensitive" } },
       ];
     }
 

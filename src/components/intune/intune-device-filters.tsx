@@ -98,20 +98,45 @@ export function IntuneDeviceFilters({
       <div className="flex flex-wrap items-center gap-3">
         {/* Search Input */}
         <form
+          role="search"
           onSubmit={handleSearchSubmit}
           className="flex min-w-[250px] flex-1 gap-2"
         >
           <div className="relative flex-1">
-            <Search className="text-muted-foreground absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2" />
+            <Search
+              aria-hidden="true"
+              className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2"
+            />
             <Input
-              placeholder="Search by device name, serial, user name, or email..."
+              type="search"
+              aria-label="Search Intune devices"
+              placeholder="Search by device name, serial, model, user, or MAC..."
               value={searchValue}
               onChange={(e) => handleSearchChange(e.target.value)}
-              className="pr-4 pl-9"
+              onKeyDown={(e) => {
+                if (e.key === "Escape" && searchValue) {
+                  e.preventDefault();
+                  handleSearchChange("");
+                }
+              }}
+              className="pr-9 pl-9 [&::-webkit-search-cancel-button]:hidden"
             />
+            {searchValue && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                onClick={() => handleSearchChange("")}
+                aria-label="Clear search"
+                title="Clear search (Esc)"
+                className="absolute top-1/2 right-1 h-7 w-7 -translate-y-1/2"
+              >
+                <X className="h-3.5 w-3.5" aria-hidden="true" />
+              </Button>
+            )}
           </div>
           <Button type="submit" variant="secondary" size="default">
-            <Search className="mr-2 h-4 w-4" />
+            <Search className="mr-2 h-4 w-4" aria-hidden="true" />
             Search
           </Button>
         </form>

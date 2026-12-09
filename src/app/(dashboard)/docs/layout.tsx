@@ -13,6 +13,7 @@
 import type { Metadata } from "next";
 import { DocsSidebar } from "@/components/docs/docs-sidebar";
 import { DocsHeader } from "@/components/docs/docs-header";
+import { DocsSearchProvider } from "@/components/docs/search";
 import { ReadingProgress } from "@/components/docs/reading-progress";
 import {
   buildNavigation,
@@ -80,21 +81,23 @@ export default async function DocsLayout({
       {/* Reading progress bar */}
       <ReadingProgress />
 
-      <div className="relative mx-auto px-4 py-8 lg:px-6">
-        {/* Subtle background texture */}
-        <div className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(circle_at_20%_20%,rgba(94,234,212,0.08),transparent_25%),radial-gradient(circle_at_80%_0%,rgba(94,234,212,0.05),transparent_25%),radial-gradient(circle_at_50%_80%,rgba(251,191,36,0.05),transparent_30%)]" />
+      <DocsSearchProvider docs={docsForSearch}>
+        <div className="relative mx-auto px-4 py-8 lg:px-6">
+          {/* Subtle background texture */}
+          <div className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(circle_at_20%_20%,rgba(94,234,212,0.08),transparent_25%),radial-gradient(circle_at_80%_0%,rgba(94,234,212,0.05),transparent_25%),radial-gradient(circle_at_50%_80%,rgba(251,191,36,0.05),transparent_30%)]" />
 
-        {/* Mobile Header - visible on mobile/tablet */}
-        <DocsHeader navigation={navigation} searchDocs={docsForSearch} />
+          {/* Mobile Header - visible on mobile/tablet */}
+          <DocsHeader navigation={navigation} />
 
-        <div className="flex gap-8">
-          {/* Left Sidebar - Desktop Navigation */}
-          <DocsSidebar navigation={navigation} searchDocs={docsForSearch} />
+          <div className="flex gap-8">
+            {/* Left Sidebar - Desktop Navigation */}
+            <DocsSidebar navigation={navigation} />
 
-          {/* Main Content */}
-          <main className="min-w-0 flex-1">{children}</main>
+            {/* Main Content */}
+            <main className="min-w-0 flex-1">{children}</main>
+          </div>
         </div>
-      </div>
+      </DocsSearchProvider>
     </>
   );
 }

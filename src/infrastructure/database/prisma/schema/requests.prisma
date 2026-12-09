@@ -141,8 +141,10 @@ model Request {
   requesterIdentitySnapshot RequesterIdentitySnapshot?
 
   @@unique([formId, referenceNumber])
+  @@index([referenceNumber])
   @@index([status, createdAt])
   @@index([requesterId, createdAt])
+  @@index([updatedAt])
   @@map("requests")
 }
 

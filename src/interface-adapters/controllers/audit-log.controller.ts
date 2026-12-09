@@ -63,6 +63,7 @@ export async function listAuditLogsAction(
       action: validated.action,
       entityType: validated.entityType,
       entityId: validated.entityId,
+      search: validated.search || undefined,
       startDate: validated.startDate
         ? new Date(validated.startDate)
         : undefined,
@@ -191,6 +192,7 @@ export async function exportAuditLogsAction(
       action: validated.action,
       entityType: validated.entityType,
       entityId: validated.entityId,
+      search: validated.search || undefined,
       startDate: validated.startDate
         ? new Date(validated.startDate)
         : undefined,

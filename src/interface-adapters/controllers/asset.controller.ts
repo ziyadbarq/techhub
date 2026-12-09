@@ -285,14 +285,9 @@ async function enrichAssets(assets: Asset[]): Promise<AssetDTO[]> {
           activeAssignments.map((assignment) => assignment.assigneeId),
         ),
       ];
-      const persons = await Promise.all(
-        personIds.map((personId) => personRepository.findById(personId)),
-      );
-      const personsMap = new Map(
-        persons
-          .filter((person): person is NonNullable<typeof person> => !!person)
-          .map((person) => [person.id, person]),
-      );
+      const persons =
+        personIds.length > 0 ? await personRepository.findByIds(personIds) : [];
+      const personsMap = new Map(persons.map((person) => [person.id, person]));
 
       const map = new Map<
         string,

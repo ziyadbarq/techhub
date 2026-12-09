@@ -34,6 +34,7 @@ export interface FindAuditLogsParams {
   action?: string;
   entityType?: string;
   entityId?: string;
+  search?: string;
   startDate?: Date;
   endDate?: Date;
   limit?: number;

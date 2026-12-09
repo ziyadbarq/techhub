@@ -8,8 +8,17 @@
 import { getContainer } from "@/di/container";
 import { DI_TOKENS } from "@/di/types";
 import { requireAuth } from "@/lib/auth";
-import { hasPermission } from "@/lib/permissions/server";
-import { PERMISSIONS } from "@/core/domain/value-objects/permission-key";
+import { getEnabledFeatures } from "@/lib/features/server";
+import {
+  FEATURE_FLAGS,
+  type FeatureFlagKey,
+} from "@/lib/features/feature-flag-keys";
+import {
+  PERMISSIONS,
+  type PermissionKey,
+} from "@/core/domain/value-objects/permission-key";
+import type { GetUserPermissionsUseCase } from "@/core/use-cases/rbac/get-user-permissions.use-case";
+import type { SearchEntityType } from "@/core/domain/entities/search/search-result.entity";
 import type { ActionResponse } from "./types";
 import { handleControllerError } from "./error-handler";
 import {
@@ -19,68 +28,145 @@ import {
 } from "../dtos/search.dto";
 import type { GlobalSearchUseCase } from "@/core/use-cases/search/global-search";
 
-// Maps each searchable entity type to the permission required to see it
-const ENTITY_VIEW_PERMISSIONS = {
-  asset: PERMISSIONS.ASSETS_VIEW,
-  person: PERMISSIONS.PERSONS_VIEW,
-  vendor: PERMISSIONS.VENDORS_VIEW,
-  "configuration-item": PERMISSIONS.CONFIGURATION_ITEMS_VIEW,
-  contract: PERMISSIONS.CONTRACTS_VIEW,
-  "license-product": PERMISSIONS.LICENSE_PRODUCTS_VIEW,
-} as const;
+// Maps each searchable entity type to its feature flag (checked FIRST) and view permissions (checked SECOND)
+const ENTITY_ACCESS_RULES: Record<
+  SearchEntityType,
+  { featureFlag?: FeatureFlagKey; permissions: PermissionKey[] }
+> = {
+  asset: {
+    featureFlag: FEATURE_FLAGS.ASSETS,
+    permissions: [PERMISSIONS.ASSETS_VIEW],
+  },
+  person: {
+    featureFlag: FEATURE_FLAGS.FOUNDATION,
+    permissions: [PERMISSIONS.PERSONS_VIEW],
+  },
+  vendor: {
+    featureFlag: FEATURE_FLAGS.FOUNDATION,
+    permissions: [PERMISSIONS.VENDORS_VIEW],
+  },
+  "configuration-item": {
+    featureFlag: FEATURE_FLAGS.CMDB,
+    permissions: [PERMISSIONS.CONFIGURATION_ITEMS_VIEW],
+  },
+  contract: {
+    featureFlag: FEATURE_FLAGS.CONTRACTS,
+    permissions: [PERMISSIONS.CONTRACTS_VIEW],
+  },
+  "license-product": {
+    featureFlag: FEATURE_FLAGS.LICENSES,
+    permissions: [PERMISSIONS.LICENSE_PRODUCTS_VIEW],
+  },
+  service: {
+    featureFlag: FEATURE_FLAGS.SERVICES,
+    permissions: [PERMISSIONS.SERVICES_VIEW],
+  },
+  "workflow-request": {
+    featureFlag: FEATURE_FLAGS.WORKFLOW_ENGINE,
+    permissions: [
+      PERMISSIONS.WORKFLOWS_REQUESTS_VIEW,
+      PERMISSIONS.WORKFLOWS_REQUESTS_VIEW_OWN,
+    ],
+  },
+  "kb-article": {
+    featureFlag: FEATURE_FLAGS.KNOWLEDGE_BASE,
+    permissions: [PERMISSIONS.KNOWLEDGE_BASE_VIEW],
+  },
+  "intune-device": {
+    featureFlag: FEATURE_FLAGS.INTUNE,
+    permissions: [PERMISSIONS.INTUNE_DEVICES_VIEW],
+  },
+  location: {
+    featureFlag: FEATURE_FLAGS.FOUNDATION,
+    permissions: [PERMISSIONS.LOCATIONS_VIEW],
+  },
+  "organization-unit": {
+    featureFlag: FEATURE_FLAGS.FOUNDATION,
+    permissions: [PERMISSIONS.ORGANIZATION_UNITS_VIEW],
+  },
+};
 
 /**
  * Global search action
- * Searches across multiple entity types based on user permissions
+ * Searches across multiple entity types based on enabled feature flags and user permissions
  */
 export async function globalSearchAction(
   data: SearchRequestDTO,
 ): Promise<ActionResponse<SearchResultDTO[]>> {
   try {
-    await requireAuth();
+    const { user } = await requireAuth();
 
     // Validate input
     const validated = SearchRequestSchema.parse(data);
 
-    // Resolve which entity types the current user may see
-    const entityTypeEntries = Object.entries(ENTITY_VIEW_PERMISSIONS);
-    const permitted = await Promise.all(
-      entityTypeEntries.map(([, permission]) => hasPermission(permission)),
+    const container = getContainer();
+    const getUserPermissionsUseCase = container.get<GetUserPermissionsUseCase>(
+      DI_TOKENS.GetUserPermissionsUseCase,
     );
-    const permittedEntityTypes = new Set(
-      entityTypeEntries
-        .filter((_, index) => permitted[index])
+
+    // Resolve enabled features and user permissions in a single pass
+    const [enabledFeatures, userPermissionsResult] = await Promise.all([
+      getEnabledFeatures(),
+      getUserPermissionsUseCase.execute({ userId: user.id }),
+    ]);
+    const userPermissions = new Set(userPermissionsResult.permissions);
+
+    // Feature flag FIRST, permission SECOND
+    const allowedEntityTypes = new Set<SearchEntityType>(
+      (
+        Object.entries(ENTITY_ACCESS_RULES) as Array<
+          [
+            SearchEntityType,
+            { featureFlag?: FeatureFlagKey; permissions: PermissionKey[] },
+          ]
+        >
+      )
+        .filter(
+          ([, rule]) =>
+            (!rule.featureFlag || enabledFeatures.has(rule.featureFlag)) &&
+            rule.permissions.some((p) => userPermissions.has(p)),
+        )
         .map(([entityType]) => entityType),
     );
 
-    if (permittedEntityTypes.size === 0) {
+    if (allowedEntityTypes.size === 0) {
       return { success: true, data: [] };
     }
 
-    const requestedEntityTypes = validated.entityTypes?.filter((entityType) =>
-      permittedEntityTypes.has(entityType),
+    const targetEntityTypes = validated.entityTypes
+      ? validated.entityTypes.filter((entityType) =>
+          allowedEntityTypes.has(entityType),
+        )
+      : [...allowedEntityTypes];
+
+    if (targetEntityTypes.length === 0) {
+      return { success: true, data: [] };
+    }
+
+    const targetEntityTypeSet = new Set<SearchEntityType>(targetEntityTypes);
+    const canViewAllWorkflowRequests = userPermissions.has(
+      PERMISSIONS.WORKFLOWS_REQUESTS_VIEW,
     );
 
-    // Get use case from DI container
-    const container = getContainer();
     const useCase = container.get<GlobalSearchUseCase>(
       DI_TOKENS.GlobalSearchUseCase,
     );
 
-    // Execute search
+    // Execute search only for permitted & requested entity types
     const results = await useCase.execute({
       query: validated.query,
-      entityTypes: requestedEntityTypes ?? [...permittedEntityTypes],
+      entityTypes: targetEntityTypes,
       limit: validated.limit,
+      workflowRequestRequesterId: canViewAllWorkflowRequests
+        ? undefined
+        : user.id,
     });
 
-    // Drop results the user lacks permission to view (the repository
-    // searches all entity types regardless of the entityTypes option)
+    // Defense-in-depth: ensure every returned result is in the target set
     const visibleResults = results.filter((result) =>
-      permittedEntityTypes.has(result.entityType),
+      targetEntityTypeSet.has(result.entityType),
     );
 
-    // Convert domain entities to DTOs
     const dtos: SearchResultDTO[] = visibleResults.map((result) => ({
       id: result.id,
       entityType: result.entityType,

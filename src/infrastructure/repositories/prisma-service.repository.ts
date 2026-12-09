@@ -468,6 +468,7 @@ export class PrismaServiceRepository implements IServiceRepository {
   ): Promise<Service[]> {
     const services = await this.prisma.service.findMany({
       where: {
+        deletedAt: null,
         OR: [
           {
             name: {
@@ -490,7 +491,7 @@ export class PrismaServiceRepository implements IServiceRepository {
         ],
       },
       skip: options?.skip,
-      take: options?.take,
+      take: options?.take ?? 50,
       orderBy: { name: "asc" },
       include: {
         vendor: true,

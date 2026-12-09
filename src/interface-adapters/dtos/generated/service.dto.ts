@@ -214,7 +214,7 @@ export type LinkServiceToAssetDTO = z.infer<typeof LinkServiceToAssetSchema>;
 // ==================== Search and Filter DTOs ====================
 
 export const SearchServicesSchema = z.object({
-  query: z.string().min(1, "Search query is required"),
+  query: z.string().trim().min(1, "Search query is required").max(200),
   serviceType: z.nativeEnum(ServiceType).optional(),
   currentStatus: z.nativeEnum(ServiceStatus).optional(),
   criticality: z.nativeEnum(CriticalityLevel).optional(),

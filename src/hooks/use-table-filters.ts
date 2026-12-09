@@ -106,17 +106,29 @@ export function useTableFilters<TFilters extends Record<string, unknown>>({
   const [filters, setFiltersState] = useState<TFilters>(initialFilters);
   const [searchTerm, setSearchTerm] = useState<string>(initialValue);
 
+  // Pick up ?q= query param on mount so Global Search deep-links pre-filter tables
+  useEffect(() => {
+    if (initialValue || typeof window === "undefined") return;
+    const q = new URLSearchParams(window.location.search).get("q")?.trim();
+    if (!q) return;
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (!cancelled) setSearchTerm(q);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [initialValue]);
+
   // Debounce search term for performance
   const debouncedSearchTerm = useDebounce(searchTerm, debounceMs);
 
-  // Notify parent when filters change
-  // Note: onFilterChange is intentionally excluded from deps to prevent infinite loops
-  // It's expected to be a stable function reference from the parent component
+  // Notify parent when filters or debounced search change
   useEffect(() => {
     if (onFilterChange) {
       onFilterChange(filters);
     }
-  }, [filters, onFilterChange]);
+  }, [filters, debouncedSearchTerm, onFilterChange]);
 
   // Set a single filter value
   const setFilter = useCallback(

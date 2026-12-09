@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
+import { RequestStatus } from "@/generated/prisma";
 
 import { prisma } from "@/infrastructure/database/prisma/client";
 import { getContainer } from "@/di/container";
@@ -32,13 +33,25 @@ export async function GET(request: NextRequest) {
 
   const url = new URL(request.url);
   const scope = url.searchParams.get("scope") ?? "all"; // all | mine
-  const status = url.searchParams.get("status"); // optional
+  const statusParam = url.searchParams.get("status"); // optional
   const limit = parseLimitParam(url.searchParams.get("limit"), 50, 200);
+
+  let validatedStatus: RequestStatus | undefined;
+  if (statusParam) {
+    const parsedStatus = z.nativeEnum(RequestStatus).safeParse(statusParam);
+    if (!parsedStatus.success) {
+      return NextResponse.json(
+        { error: "INVALID_STATUS", message: `Invalid status: ${statusParam}` },
+        { status: 400 },
+      );
+    }
+    validatedStatus = parsedStatus.data;
+  }
 
   const requests = await prisma.request.findMany({
     where: {
       ...(scope === "mine" ? { requesterId: userId } : {}),
-      ...(status ? { status: status as never } : {}),
+      ...(validatedStatus ? { status: validatedStatus } : {}),
     },
     include: {
       form: { select: { id: true, name: true } },

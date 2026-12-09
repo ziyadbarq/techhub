@@ -193,6 +193,7 @@ export function AssetCategoryAssetsPageClient({
         key={selectionKey}
         data={assets}
         loading={isLoading}
+        searchable
         onEdit={handleEdit}
         onRefresh={loadAssets}
         onSelectionChange={setSelectedAssets}

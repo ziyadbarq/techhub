@@ -81,6 +81,7 @@ export class PrismaLifecycleModelRepository implements ILifecycleModelRepository
   ): Promise<LifecycleModel[]> {
     const lifecycleModels = await this.prisma.lifecycleModel.findMany({
       where: {
+        deletedAt: null,
         OR: [
           { name: { contains: query, mode: "insensitive" } },
           { description: { contains: query, mode: "insensitive" } },

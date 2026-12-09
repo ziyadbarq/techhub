@@ -9,7 +9,7 @@ import { z } from "zod";
  * Schema for filtering employees in the directory
  */
 export const EmployeeDirectoryFilterSchema = z.object({
-  search: z.string().optional(),
+  search: z.string().trim().max(200).optional(),
   orgUnitIds: z.array(z.string()).optional(),
   locationIds: z.array(z.string()).optional(),
   isActive: z.boolean().optional(),

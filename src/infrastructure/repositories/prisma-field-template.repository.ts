@@ -246,13 +246,26 @@ export class PrismaFieldTemplateRepository implements IFieldTemplateRepository {
   }
 
   async count(options?: {
+    search?: string;
     entityType?: string;
     category?: string;
     builtInOnly?: boolean;
     activeOnly?: boolean;
   }): Promise<number> {
+    const trimmedSearch = options?.search?.trim();
     return this.prisma.fieldTemplate.count({
       where: {
+        ...(trimmedSearch
+          ? {
+              OR: [
+                { name: { contains: trimmedSearch, mode: "insensitive" } },
+                { code: { contains: trimmedSearch, mode: "insensitive" } },
+                {
+                  description: { contains: trimmedSearch, mode: "insensitive" },
+                },
+              ],
+            }
+          : {}),
         ...(options?.entityType ? { entityType: options.entityType } : {}),
         ...(options?.category ? { category: options.category } : {}),
         ...(options?.builtInOnly ? { isBuiltIn: true } : {}),

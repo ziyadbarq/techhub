@@ -1,5 +1,6 @@
 "use client";
 
+import * as React from "react";
 import {
   Database,
   KeyRound,
@@ -18,6 +19,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Skeleton } from "@/components/ui/skeleton";
+import { TableSearch } from "@/components/ui/table-search";
 import {
   SETTING_TABS,
   SETTING_TAB_LABELS,
@@ -105,6 +107,21 @@ export function SettingsPageView({
   onResetSetting,
   onRestart,
 }: SettingsPageViewProps) {
+  const [searchQuery, setSearchQuery] = React.useState("");
+  const normalizedQuery = searchQuery.trim().toLowerCase();
+
+  const filterSettings = React.useCallback(
+    (items: SettingResponseDTO[]) => {
+      if (!normalizedQuery) return items;
+      return items.filter(
+        (s) =>
+          s.key.toLowerCase().includes(normalizedQuery) ||
+          s.label.toLowerCase().includes(normalizedQuery) ||
+          (s.description ?? "").toLowerCase().includes(normalizedQuery),
+      );
+    },
+    [normalizedQuery],
+  );
   const heroSignals: Array<{
     label: string;
     value: string;
@@ -257,81 +274,102 @@ export function SettingsPageView({
                 value={activeTab}
                 onValueChange={(v) => onTabChange(v as SettingTab)}
               >
-                <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-                  <TabsList className="h-auto flex-wrap">
-                    {SETTING_TABS.map((tab) => {
-                      const Icon = TAB_ICONS[tab];
-                      return (
-                        <TabsTrigger key={tab} value={tab} className="gap-1.5">
-                          <Icon className="h-3.5 w-3.5" />
-                          {SETTING_TAB_LABELS[tab]}
-                          {tab !== "environment" && (
-                            <Badge
-                              variant="secondary"
-                              className="ml-1 h-5 px-1.5 text-[10px]"
-                            >
-                              {settingsByTab[tab].length}
-                            </Badge>
-                          )}
-                        </TabsTrigger>
-                      );
-                    })}
-                  </TabsList>
+                <div className="mb-6 flex flex-col gap-4">
+                  <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                    <TabsList className="h-auto flex-wrap">
+                      {SETTING_TABS.map((tab) => {
+                        const Icon = TAB_ICONS[tab];
+                        const filteredCount =
+                          tab !== "environment"
+                            ? filterSettings(settingsByTab[tab]).length
+                            : 0;
+                        return (
+                          <TabsTrigger
+                            key={tab}
+                            value={tab}
+                            className="gap-1.5"
+                          >
+                            <Icon className="h-3.5 w-3.5" />
+                            {SETTING_TAB_LABELS[tab]}
+                            {tab !== "environment" && (
+                              <Badge
+                                variant="secondary"
+                                className="ml-1 h-5 px-1.5 text-[10px]"
+                              >
+                                {filteredCount}
+                              </Badge>
+                            )}
+                          </TabsTrigger>
+                        );
+                      })}
+                    </TabsList>
 
-                  {activeTab !== "environment" && canManage && (
-                    <Button
-                      size="sm"
-                      disabled={
-                        isPending ||
-                        !Array.from(dirtyKeys).some((k) =>
-                          settingsByTab[activeTab].some((s) => s.key === k),
-                        )
-                      }
-                      onClick={() => onSaveTab(activeTab)}
-                      className="gap-1.5"
-                    >
-                      {isPending ? (
-                        <Loader2 className="h-4 w-4 animate-spin" />
-                      ) : (
-                        <Save className="h-4 w-4" />
-                      )}
-                      Save {SETTING_TAB_LABELS[activeTab]}
-                    </Button>
-                  )}
+                    {activeTab !== "environment" && canManage && (
+                      <Button
+                        size="sm"
+                        disabled={
+                          isPending ||
+                          !Array.from(dirtyKeys).some((k) =>
+                            settingsByTab[activeTab].some((s) => s.key === k),
+                          )
+                        }
+                        onClick={() => onSaveTab(activeTab)}
+                        className="gap-1.5"
+                      >
+                        {isPending ? (
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                        ) : (
+                          <Save className="h-4 w-4" />
+                        )}
+                        Save {SETTING_TAB_LABELS[activeTab]}
+                      </Button>
+                    )}
+                  </div>
+
+                  <TableSearch
+                    value={searchQuery}
+                    onChange={setSearchQuery}
+                    placeholder="Filter settings by key, label, or description..."
+                  />
                 </div>
 
                 {SETTING_TABS.filter((tab) => tab !== "environment").map(
-                  (tab) => (
-                    <TabsContent key={tab} value={tab}>
-                      <div className="grid gap-4 lg:grid-cols-2">
-                        {settingsByTab[tab].map((setting) => (
-                          <SettingsFormField
-                            key={setting.key}
-                            setting={setting}
-                            value={
-                              setting.isSecret
-                                ? (formValues[setting.key] ?? null)
-                                : (formValues[setting.key] ?? setting.value)
-                            }
-                            isDirty={dirtyKeys.has(setting.key)}
-                            disabled={!canManage || isPending}
-                            onChange={onValueChange}
-                            onReset={onResetSetting}
-                          />
-                        ))}
-                      </div>
-                      {settingsByTab[tab].length === 0 && (
-                        <p className="text-muted-foreground py-12 text-center text-sm">
-                          No settings in this category.
-                        </p>
-                      )}
-                    </TabsContent>
-                  ),
+                  (tab) => {
+                    const visibleSettings = filterSettings(settingsByTab[tab]);
+                    return (
+                      <TabsContent key={tab} value={tab}>
+                        <div className="grid gap-4 lg:grid-cols-2">
+                          {visibleSettings.map((setting) => (
+                            <SettingsFormField
+                              key={setting.key}
+                              setting={setting}
+                              value={
+                                setting.isSecret
+                                  ? (formValues[setting.key] ?? null)
+                                  : (formValues[setting.key] ?? setting.value)
+                              }
+                              isDirty={dirtyKeys.has(setting.key)}
+                              disabled={!canManage || isPending}
+                              onChange={onValueChange}
+                              onReset={onResetSetting}
+                            />
+                          ))}
+                        </div>
+                        {visibleSettings.length === 0 && (
+                          <p className="text-muted-foreground py-12 text-center text-sm">
+                            {normalizedQuery
+                              ? `No settings in ${SETTING_TAB_LABELS[tab]} match "${searchQuery.trim()}".`
+                              : "No settings in this category."}
+                          </p>
+                        )}
+                      </TabsContent>
+                    );
+                  },
                 )}
 
                 <TabsContent value="environment">
                   <SettingsEnvironmentTab
-                    settings={settingsByTab.environment}
+                    settings={filterSettings(settingsByTab.environment)}
                   />
                 </TabsContent>
               </Tabs>

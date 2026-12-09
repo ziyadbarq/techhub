@@ -93,6 +93,7 @@ export class ListFieldTemplatesUseCase {
     }
 
     const total = await this.fieldTemplateRepository.count({
+      search: input.search,
       entityType: input.entityType,
       category: input.category,
       builtInOnly: input.builtInOnly,

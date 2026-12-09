@@ -408,7 +408,7 @@ export const SEARCH_MODULE: DIModule = {
   displayName: "Global Search",
   tier: ModuleTier.DASHBOARD,
   description: "Search across all entities",
-  dependencies: ["logger", "database", "asset", "foundation"],
+  dependencies: ["logger", "database"],
   isLoaded: false,
   bindFunction: (container: Container) => {
     bindSearchDependencies(container);

@@ -5,6 +5,8 @@ import { DI_TOKENS } from "@/di/types";
 import { FEATURE_FLAGS } from "@/lib/features/feature-flag-keys";
 import { requireFeature } from "@/lib/features/server";
 import { getSession } from "@/lib/auth/session";
+import { hasAny } from "@/lib/permissions/server";
+import { PERMISSIONS } from "@/core/domain/value-objects/permission-key";
 import { parseLimitParam } from "@/lib/pagination";
 import type { ILookupProviderRegistry } from "@/core/domain/workflow/lookup-provider.interface";
 
@@ -27,6 +29,15 @@ export async function GET(
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
+    const canAccessLookups = await hasAny([
+      PERMISSIONS.WORKFLOWS_REQUESTS_SUBMIT,
+      PERMISSIONS.WORKFLOWS_REQUESTS_VIEW,
+      PERMISSIONS.WORKFLOWS_REQUESTS_VIEW_OWN,
+    ]);
+    if (!canAccessLookups) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+
     const params = await props.params;
     const providerKey = params.provider.toUpperCase();
     if (!ALLOWED_PROVIDERS.has(providerKey)) {
@@ -38,7 +49,7 @@ export async function GET(
 
     const { searchParams } = new URL(request.url);
     const id = searchParams.get("id")?.trim();
-    const query = searchParams.get("q") ?? "";
+    const query = (searchParams.get("q") ?? "").trim().slice(0, 200);
 
     const registry = getContainer().get<ILookupProviderRegistry>(
       DI_TOKENS.IWorkflowLookupProviderRegistry,

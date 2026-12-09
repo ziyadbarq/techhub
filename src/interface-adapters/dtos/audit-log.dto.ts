@@ -16,6 +16,7 @@ export const AuditLogExportFilterSchema = z.object({
   action: z.string().optional(),
   entityType: z.string().optional(),
   entityId: z.string().optional(),
+  search: z.string().trim().max(200).optional(),
   startDate: z.coerce.date().optional(),
   endDate: z.coerce.date().optional(),
 });

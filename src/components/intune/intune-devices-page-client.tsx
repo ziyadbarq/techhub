@@ -7,7 +7,7 @@
  * Supports device selection for bulk operations.
  */
 
-import { useState, useCallback, useEffect, useMemo } from "react";
+import { useState, useCallback, useEffect, useMemo, useRef } from "react";
 import type { PaginationState } from "@tanstack/react-table";
 import { toast } from "sonner";
 import { RefreshCw, Laptop, Package, X } from "lucide-react";
@@ -85,12 +85,15 @@ export function IntuneDevicesPageClient({
     }
   }, []);
 
+  const requestIdRef = useRef(0);
+
   const loadDevices = useCallback(
     async (
       page: number,
       currentFilters?: IntuneDeviceFiltersDTO,
       pageSizeOverride?: number,
     ) => {
+      const requestId = ++requestIdRef.current;
       setIsLoading(true);
       try {
         const filtersToUse = currentFilters ?? filters;
@@ -100,6 +103,7 @@ export function IntuneDevicesPageClient({
           hasFilters ? filtersToUse : undefined,
           { page, pageSize: sizeToUse },
         );
+        if (requestId !== requestIdRef.current) return;
         if (result.success) {
           const safeTotalPages = Math.max(result.data.totalPages, 1);
           const safePage =
@@ -117,9 +121,13 @@ export function IntuneDevicesPageClient({
           toast.error(result.error || "Failed to load devices");
         }
       } catch {
-        toast.error("Failed to load devices");
+        if (requestId === requestIdRef.current) {
+          toast.error("Failed to load devices");
+        }
       } finally {
-        setIsLoading(false);
+        if (requestId === requestIdRef.current) {
+          setIsLoading(false);
+        }
       }
     },
     [filters, pageSize],

@@ -15,9 +15,7 @@ import { createRepositoryLogger } from "./repository-logger";
 import { toJsonValue, fromJsonValue } from "./prisma-helpers";
 
 @injectable()
-export class PrismaOrganizationUnitRepository
-  implements IOrganizationUnitRepository
-{
+export class PrismaOrganizationUnitRepository implements IOrganizationUnitRepository {
   private readonly logger = createRepositoryLogger(
     "OrganizationUnitRepository",
   );
@@ -261,6 +259,7 @@ export class PrismaOrganizationUnitRepository
   ): Promise<OrganizationUnit[]> {
     const orgUnits = await this.prisma.organizationUnit.findMany({
       where: {
+        deletedAt: null,
         ...(options?.activeOnly && { isActive: true }),
         OR: [
           { name: { contains: query, mode: "insensitive" } },

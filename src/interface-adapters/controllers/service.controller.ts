@@ -10,11 +10,14 @@ import { revalidatePath } from "next/cache";
 import type { z } from "zod";
 import { getContainer, ensureModuleLoaded } from "@/di/container";
 import { DI_TOKENS } from "@/di/types";
+import { requireFeature } from "@/lib/features/server";
+import { FEATURE_FLAGS } from "@/lib/features/feature-flag-keys";
 import type { ActionResponse } from "./types";
 import { handleControllerError } from "./error-handler";
 import {
   CreateServiceSchema,
   UpdateServiceSchema,
+  SearchServicesSchema,
   type CreateServiceDTO,
 } from "../dtos/generated/service.dto";
 import {
@@ -250,7 +253,10 @@ export async function searchServicesAction(
   query: string,
 ): Promise<ActionResponse<ServiceDTO[]>> {
   try {
+    await requireFeature(FEATURE_FLAGS.SERVICES);
     await requirePermission(PERMISSIONS.SERVICES_VIEW);
+
+    const validated = SearchServicesSchema.parse({ query });
 
     // Ensure Service module is loaded (HEAVY tier, lazy loaded)
     await ensureModuleLoaded("service");
@@ -260,7 +266,7 @@ export async function searchServicesAction(
       DI_TOKENS.SearchServicesUseCase,
     );
 
-    const services = await useCase.execute({ query });
+    const services = await useCase.execute({ query: validated.query });
 
     return {
       success: true,

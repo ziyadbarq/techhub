@@ -15,6 +15,7 @@ import type {
   PersonWithoutUserView,
 } from "@/core/repositories/person.repository.interface";
 import { createRepositoryLogger } from "./repository-logger";
+import { buildTokenizedFieldWhere } from "./search-query.helper";
 
 @injectable()
 export class PrismaPersonRepository implements IPersonRepository {
@@ -88,6 +89,14 @@ export class PrismaPersonRepository implements IPersonRepository {
       orderBy: [{ lastName: "asc" }, { firstName: "asc" }],
     });
 
+    return persons.map((p: PrismaPerson) => this.toDomain(p));
+  }
+
+  async findByIds(ids: string[]): Promise<Person[]> {
+    if (ids.length === 0) return [];
+    const persons = await this.prisma.person.findMany({
+      where: { id: { in: ids } },
+    });
     return persons.map((p: PrismaPerson) => this.toDomain(p));
   }
 
@@ -295,18 +304,24 @@ export class PrismaPersonRepository implements IPersonRepository {
     query: string,
     options?: { skip?: number; take?: number; activeOnly?: boolean },
   ): Promise<Person[]> {
+    const searchWhere = buildTokenizedFieldWhere(query, [
+      "firstName",
+      "lastName",
+      "middleName",
+      "email",
+      "employeeId",
+      "title",
+      "department",
+      "phone",
+      "mobile",
+      "office",
+    ]);
+
     const persons = await this.prisma.person.findMany({
       where: {
         deletedAt: null,
         ...(options?.activeOnly && { isActive: true }),
-        OR: [
-          { firstName: { contains: query, mode: "insensitive" } },
-          { lastName: { contains: query, mode: "insensitive" } },
-          { middleName: { contains: query, mode: "insensitive" } },
-          { email: { contains: query, mode: "insensitive" } },
-          { employeeId: { contains: query, mode: "insensitive" } },
-          { title: { contains: query, mode: "insensitive" } },
-        ],
+        ...(searchWhere ?? {}),
       },
       skip: options?.skip,
       take: options?.take,
@@ -691,15 +706,21 @@ export class PrismaPersonRepository implements IPersonRepository {
     }
 
     if (options?.search) {
-      const query = options.search.trim();
-      where.OR = [
-        { firstName: { contains: query, mode: "insensitive" } },
-        { lastName: { contains: query, mode: "insensitive" } },
-        { email: { contains: query, mode: "insensitive" } },
-        { title: { contains: query, mode: "insensitive" } },
-        { department: { contains: query, mode: "insensitive" } },
-        { employeeId: { contains: query, mode: "insensitive" } },
-      ];
+      const searchWhere = buildTokenizedFieldWhere(options.search, [
+        "firstName",
+        "lastName",
+        "middleName",
+        "email",
+        "title",
+        "department",
+        "employeeId",
+        "phone",
+        "mobile",
+        "office",
+      ]);
+      if (searchWhere) {
+        Object.assign(where, searchWhere);
+      }
     }
 
     if (options?.orgUnitIds && options.orgUnitIds.length > 0) {

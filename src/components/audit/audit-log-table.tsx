@@ -23,6 +23,7 @@ import {
 import { useColumnVisibilityEnhanced } from "@/hooks";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { TableSearch } from "@/components/ui/table-search";
 import type { AuditLogDTO } from "@/interface-adapters/presenters/audit-log.presenter";
 import { AuditLogDetails } from "./audit-log-details";
 
@@ -32,6 +33,8 @@ interface AuditLogTableProps {
   totalPages: number;
   currentPage: number;
   pageSize: number;
+  searchTerm: string;
+  onSearchChange: (value: string) => void;
   onPaginationChange: (pagination: PaginationState) => void;
   onExport: () => void;
   isExporting?: boolean;
@@ -65,6 +68,8 @@ export function AuditLogTable({
   totalPages,
   currentPage,
   pageSize,
+  searchTerm,
+  onSearchChange,
   onPaginationChange,
   onExport,
   isExporting = false,
@@ -187,8 +192,15 @@ export function AuditLogTable({
       columns={columns}
       data={data}
       loading={loading}
-      searchable
-      searchPlaceholder="Search actions..."
+      searchable={false}
+      toolbarSlot={
+        <TableSearch
+          value={searchTerm}
+          onChange={onSearchChange}
+          placeholder="Search actions, entities, IDs, or IP..."
+          loading={loading}
+        />
+      }
       showColumnToggle
       emptyMessage="No audit logs found."
       onRowClick={(log) => toggleRowExpansion(log.id)}

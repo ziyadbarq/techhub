@@ -148,6 +148,7 @@ export class PrismaAssetModelRepository implements IAssetModelRepository {
   ): Promise<AssetModel[]> {
     const assetModels = await this.prisma.assetModel.findMany({
       where: {
+        deletedAt: null,
         AND: [
           {
             OR: [

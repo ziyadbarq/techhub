@@ -94,7 +94,7 @@ export const WarrantyFilterSchema = z.object({
   coverageType: coverageTypeSchema.optional(),
   status: z.enum(["active", "expired", "future", "expiring_soon"]).optional(),
   expiringInDays: z.number().min(1).max(365).optional(),
-  searchTerm: z.string().optional(),
+  searchTerm: z.string().trim().max(200).optional(),
   startDateFrom: dateSchema.optional(),
   startDateTo: dateSchema.optional(),
   endDateFrom: dateSchema.optional(),

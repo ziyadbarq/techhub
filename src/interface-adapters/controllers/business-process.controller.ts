@@ -10,8 +10,11 @@ import { revalidatePath } from "next/cache";
 import type { z } from "zod";
 import { getContainer, ensureModuleLoaded } from "@/di/container";
 import { DI_TOKENS } from "@/di/types";
+import { requireFeature } from "@/lib/features/server";
+import { FEATURE_FLAGS } from "@/lib/features/feature-flag-keys";
 import type { ActionResponse } from "./types";
 import { handleControllerError } from "./error-handler";
+import { SearchQuerySchema } from "../dtos/search-query.schema";
 import {
   CreateBusinessProcessSchema,
   UpdateBusinessProcessSchema,
@@ -197,7 +200,10 @@ export async function searchBusinessProcessesAction(
   query: string,
 ): Promise<ActionResponse<BusinessProcessDTO[]>> {
   try {
+    await requireFeature(FEATURE_FLAGS.SERVICES);
     await requirePermission(PERMISSIONS.BUSINESS_PROCESSES_VIEW);
+
+    const validatedQuery = SearchQuerySchema.parse(query).toLowerCase();
 
     await ensureModuleLoaded("service");
     const container = getContainer();
@@ -208,11 +214,13 @@ export async function searchBusinessProcessesAction(
     // Get all processes and filter by query
     const processes = await useCase.execute({});
 
-    const filteredProcesses = processes.filter((process) => {
-      const searchableText =
-        `${process.code} ${process.name} ${process.description || ""} ${process.category || ""}`.toLowerCase();
-      return searchableText.includes(query.toLowerCase());
-    });
+    const filteredProcesses = validatedQuery
+      ? processes.filter((process) => {
+          const searchableText =
+            `${process.code} ${process.name} ${process.description || ""} ${process.category || ""}`.toLowerCase();
+          return searchableText.includes(validatedQuery);
+        })
+      : processes;
 
     return {
       success: true,

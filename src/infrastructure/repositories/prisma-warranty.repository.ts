@@ -322,7 +322,7 @@ export class PrismaWarrantyRepository implements IWarrantyRepository {
   private buildWhereClause(
     options: WarrantySearchOptions,
   ): Prisma.WarrantyWhereInput {
-    const where: Prisma.WarrantyWhereInput = {};
+    const where: Prisma.WarrantyWhereInput = { deletedAt: null };
 
     if (options.assetId) {
       where.assetId = options.assetId;
@@ -364,24 +364,49 @@ export class PrismaWarrantyRepository implements IWarrantyRepository {
       }
     }
 
-    if (options.searchTerm) {
+    const trimmedSearch = options.searchTerm?.trim();
+    if (trimmedSearch) {
       where.OR = [
         {
           policyReference: {
-            contains: options.searchTerm,
+            contains: trimmedSearch,
             mode: "insensitive",
           },
         },
         {
           coverageDetails: {
-            contains: options.searchTerm,
+            contains: trimmedSearch,
             mode: "insensitive",
           },
         },
         {
           note: {
-            contains: options.searchTerm,
+            contains: trimmedSearch,
             mode: "insensitive",
+          },
+        },
+        {
+          asset: {
+            assetTag: {
+              contains: trimmedSearch,
+              mode: "insensitive",
+            },
+          },
+        },
+        {
+          asset: {
+            serialNumber: {
+              contains: trimmedSearch,
+              mode: "insensitive",
+            },
+          },
+        },
+        {
+          vendor: {
+            name: {
+              contains: trimmedSearch,
+              mode: "insensitive",
+            },
           },
         },
       ];

@@ -147,12 +147,16 @@ export class PrismaContractRepository implements IContractRepository {
   ): Promise<Contract[]> {
     this.logger.debug("Searching contracts", { query, options });
 
+    const trimmed = query.trim();
     const data = await this.prisma.contract.findMany({
       where: {
+        deletedAt: null,
         ...(options?.vendorId && { vendorId: options.vendorId }),
         OR: [
-          { name: { contains: query, mode: "insensitive" } },
-          { contractNumber: { contains: query, mode: "insensitive" } },
+          { name: { contains: trimmed, mode: "insensitive" } },
+          { contractNumber: { contains: trimmed, mode: "insensitive" } },
+          { note: { contains: trimmed, mode: "insensitive" } },
+          { vendor: { name: { contains: trimmed, mode: "insensitive" } } },
         ],
       },
       skip: options?.skip,

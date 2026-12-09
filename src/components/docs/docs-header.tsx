@@ -7,25 +7,15 @@
 
 import { cn } from "@/lib/utils";
 import { DocsMobileNav } from "./docs-mobile-nav";
-import { Search } from "./search";
+import { DocsSearchTrigger } from "./search";
 import type { DocsNavigation } from "@/lib/docs/types";
 
 interface DocsHeaderProps {
   navigation: DocsNavigation;
-  searchDocs: Array<{
-    slug: string;
-    title: string;
-    description: string;
-    content: string;
-  }>;
   className?: string;
 }
 
-export function DocsHeader({
-  navigation,
-  searchDocs,
-  className,
-}: DocsHeaderProps) {
+export function DocsHeader({ navigation, className }: DocsHeaderProps) {
   return (
     <div
       className={cn(
@@ -38,7 +28,7 @@ export function DocsHeader({
 
       {/* Search */}
       <div className="flex-1">
-        <Search docs={searchDocs} />
+        <DocsSearchTrigger />
       </div>
     </div>
   );

@@ -186,11 +186,16 @@ export class PrismaVendorRepository implements IVendorRepository {
     query: string,
     options?: { skip?: number; take?: number },
   ): Promise<Vendor[]> {
+    const trimmed = query.trim();
     const vendors = await this.prisma.vendor.findMany({
       where: {
+        deletedAt: null,
         OR: [
-          { name: { contains: query, mode: "insensitive" } },
-          { description: { contains: query, mode: "insensitive" } },
+          { name: { contains: trimmed, mode: "insensitive" } },
+          { code: { contains: trimmed, mode: "insensitive" } },
+          { legalName: { contains: trimmed, mode: "insensitive" } },
+          { email: { contains: trimmed, mode: "insensitive" } },
+          { description: { contains: trimmed, mode: "insensitive" } },
         ],
       },
       skip: options?.skip,

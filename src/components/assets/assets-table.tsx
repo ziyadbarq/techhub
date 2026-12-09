@@ -42,6 +42,8 @@ interface AssetsTableProps {
   columnStorageKey?: string;
   /** Column ids to hide by default; the user can still enable them. */
   hiddenColumnIds?: string[];
+  /** Enable built-in DataTable client-side search when no external toolbar is present. */
+  searchable?: boolean;
 }
 
 export function AssetsTable({
@@ -53,6 +55,7 @@ export function AssetsTable({
   detailReturnTo,
   columnStorageKey = "assets-table-columns",
   hiddenColumnIds,
+  searchable = false,
 }: AssetsTableProps) {
   // Use reusable hooks
   const router = useRouter();
@@ -383,8 +386,8 @@ export function AssetsTable({
         columns={allColumns}
         data={data}
         loading={loading}
-        // The assets page has its own search (server-side, every asset).
-        searchable={false}
+        searchable={searchable}
+        searchPlaceholder="Search by asset tag, serial number, model, or assignee..."
         onSelectionChange={onSelectionChange}
         selectable={!!onSelectionChange}
         initialColumnVisibility={visibility}

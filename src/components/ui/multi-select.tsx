@@ -93,10 +93,24 @@ export function MultiSelect({
                     className="mr-1 gap-1"
                   >
                     {option.label}
-                    <X
-                      className="h-3 w-3 cursor-pointer"
+                    <span
+                      role="button"
+                      tabIndex={0}
+                      aria-label={`Remove ${option.label}`}
+                      className="inline-flex cursor-pointer items-center rounded-xs focus:ring-1 focus:outline-none"
                       onClick={(e) => handleRemove(option.value, e)}
-                    />
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          onChange(
+                            selected.filter((item) => item !== option.value),
+                          );
+                        }
+                      }}
+                    >
+                      <X className="h-3 w-3" aria-hidden="true" />
+                    </span>
                   </Badge>
                 ))}
                 {selected.length > 2 && (
@@ -110,14 +124,16 @@ export function MultiSelect({
       </PopoverTrigger>
       <PopoverContent className="w-full p-0" align="start">
         <Command>
-          <CommandInput placeholder={`Search ${placeholder.toLowerCase()}...`} />
+          <CommandInput
+            placeholder={`Search ${placeholder.toLowerCase()}...`}
+          />
           <CommandList>
             <CommandEmpty>{emptyMessage}</CommandEmpty>
             <CommandGroup>
               {options.map((option) => (
                 <CommandItem
                   key={option.value}
-                  value={option.value}
+                  value={`${option.label} ${option.value}`}
                   onSelect={() => handleSelect(option.value)}
                 >
                   <Check

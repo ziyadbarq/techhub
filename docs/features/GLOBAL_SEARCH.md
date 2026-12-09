@@ -29,25 +29,34 @@ The global search feature provides a fast, keyboard-driven command palette for s
 
 ### Searchable Entities
 
-The search covers the following entity types:
+The search covers 12 entity types (each gated by its module feature flag FIRST and RBAC view permission SECOND, with `deletedAt: null` enforced across all soft-deletable models):
 
-| Entity Type             | Search Fields                              | Result Link                                       |
-| ----------------------- | ------------------------------------------ | ------------------------------------------------- |
-| **Assets**              | Asset Tag, Serial Number, Notes            | Detail page: `/assets/[assetTag]`                 |
-| **Persons**             | First/Last Name, Email, Employee ID, Title | Table view: `/persons?highlight={id}`             |
-| **Vendors**             | Name, Code, Legal Name                     | Table view: `/vendors?highlight={id}`             |
-| **Configuration Items** | Name, CI Key, Description                  | Table view: `/configuration-items?highlight={id}` |
-| **Contracts**           | Name, Contract Number                      | Table view: `/contracts?highlight={id}`           |
-| **License Products**    | Name, Code, Description                    | Table view: `/license-products?highlight={id}`    |
+| Entity Type             | Search Fields                                                       | Feature Flag      | Result Link                                    |
+| ----------------------- | ------------------------------------------------------------------- | ----------------- | ---------------------------------------------- |
+| **Assets**              | Asset Tag, Serial Number, Notes                                     | `ASSETS`          | `/assets/[assetTag]`                           |
+| **People**              | Tokenized First/Middle/Last Name, Email, Employee ID, Title         | `FOUNDATION`      | `/persons/[id]`                                |
+| **Vendors**             | Name, Code, Legal Name, Email, Description                          | `FOUNDATION`      | `/vendors/[id]`                                |
+| **Configuration Items** | Name, CI Key, Description                                           | `CMDB`            | `/configuration-items?q=[ciKey]`               |
+| **Contracts**           | Name, Contract Number, Note                                         | `CONTRACTS`       | `/contracts/[id]`                              |
+| **License Products**    | Name, Code, Description                                             | `LICENSES`        | `/license-products?q=[code]`                   |
+| **Services**            | Name, Description, Business Purpose                                 | `SERVICES`        | `/services/[id]`                               |
+| **Workflow Requests**   | Reference Number, Form Name, Requester Name/Email (own-scoped if needed) | `WORKFLOW_ENGINE` | `/workflows/requests/[id]`                 |
+| **Knowledge Base**      | Published Article Title, Summary, Plain Text                        | `KNOWLEDGE_BASE`  | `/knowledge-base/[id]`                         |
+| **Intune Devices**      | Device Name, Serial Number, UPN, User Display Name, Model           | `INTUNE`          | `/intune/devices/[id]`                         |
+| **Locations**           | Name, Code, City, Country                                           | `FOUNDATION`      | `/locations?q=[code]`                          |
+| **Org Units**           | Name, Code, Description                                             | `FOUNDATION`      | `/organization-units?q=[code]`                 |
 
-### Result Display
+### Result Display & UX
 
 Results are grouped by entity type with:
 
 - **Icon** - Visual indicator for entity type
-- **Title** - Primary identifier (e.g., Asset Tag, Person Name)
-- **Subtitle** - Secondary info (e.g., Serial Number, Email)
+- **Title & Subtitle** - With inline match highlighting (`<mark>`)
 - **Category Header** - Entity type label with result count
+- **Entity Filter Chips** - Narrow results to a single entity type
+- **Recent Searches** - Persisted locally for quick re-entry
+- **Keyboard Footer** - `↑↓` Navigate, `↵` Select, `Esc` Close
+- **Server-side Filtering** - `shouldFilter={false}` on `cmdk` so matches on non-displayed fields (notes, descriptions, employee IDs) are preserved
 
 ## Technical Implementation
 

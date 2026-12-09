@@ -187,6 +187,15 @@ export function DataTable<TData, TValue>({
     controlledState?.rowSelection ?? {},
   );
   const [globalFilterValue, setGlobalFilterValue] = React.useState("");
+
+  // Pick up ?q= query param on mount so Global Search deep-links pre-filter list tables
+  React.useEffect(() => {
+    if (typeof window === "undefined") return;
+    const q = new URLSearchParams(window.location.search).get("q")?.trim();
+    if (q) {
+      setGlobalFilterValue(q);
+    }
+  }, []);
   const [internalPagination, setInternalPagination] =
     React.useState<PaginationState>(
       controlledState?.pagination ?? {
@@ -377,8 +386,11 @@ export function DataTable<TData, TValue>({
           ) : (
             <div className="flex flex-1 flex-wrap items-center gap-2">
               {showSearch && (
-                <div className="relative w-full max-w-sm">
-                  <Search className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2" />
+                <div role="search" className="relative w-full max-w-sm">
+                  <Search
+                    aria-hidden="true"
+                    className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2"
+                  />
                   <Input
                     type="search"
                     placeholder={searchPlaceholder}
@@ -387,7 +399,13 @@ export function DataTable<TData, TValue>({
                     onChange={(event) =>
                       setGlobalFilterValue(event.target.value)
                     }
-                    className="pr-8 pl-9"
+                    onKeyDown={(event) => {
+                      if (event.key === "Escape" && globalFilterValue) {
+                        event.preventDefault();
+                        setGlobalFilterValue("");
+                      }
+                    }}
+                    className="pr-8 pl-9 [&::-webkit-search-cancel-button]:hidden"
                   />
                   {globalFilterValue && (
                     <Button
@@ -397,8 +415,9 @@ export function DataTable<TData, TValue>({
                       onClick={() => setGlobalFilterValue("")}
                       className="absolute top-1/2 right-1 h-7 w-7 -translate-y-1/2"
                       aria-label="Clear search"
+                      title="Clear search (Esc)"
                     >
-                      <X className="h-3.5 w-3.5" />
+                      <X className="h-3.5 w-3.5" aria-hidden="true" />
                     </Button>
                   )}
                 </div>
@@ -526,6 +545,12 @@ export function DataTable<TData, TValue>({
           </div>
         )}
       </div>
+
+      {showSearch && (
+        <div className="sr-only" role="status" aria-live="polite">
+          {searching ? resultsLabel : ""}
+        </div>
+      )}
 
       {showPagination && (
         <DataTablePagination

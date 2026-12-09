@@ -45,10 +45,40 @@ export async function GET(request: NextRequest) {
         ? { folderId: { in: [...manageable] } }
         : {};
 
+    const searchFilter: Prisma.KnowledgeArticleWhereInput = q
+      ? manage
+        ? {
+            OR: [
+              { title: { contains: q, mode: "insensitive" } },
+              { summary: { contains: q, mode: "insensitive" } },
+              { plainText: { contains: q, mode: "insensitive" } },
+            ],
+          }
+        : {
+            OR: [
+              { title: { contains: q, mode: "insensitive" } },
+              { summary: { contains: q, mode: "insensitive" } },
+              { plainText: { contains: q, mode: "insensitive" } },
+              {
+                revisions: {
+                  some: {
+                    OR: [
+                      { title: { contains: q, mode: "insensitive" } },
+                      { summary: { contains: q, mode: "insensitive" } },
+                      { plainText: { contains: q, mode: "insensitive" } },
+                    ],
+                  },
+                },
+              },
+            ],
+          }
+      : {};
+
     const items = await prisma.knowledgeArticle.findMany({
       where: {
         isArchived: false,
         ...(manage ? folderFilter : { publishedVersion: { not: null } }),
+        ...searchFilter,
       },
       orderBy: { updatedAt: "desc" },
       take: 250,
@@ -56,6 +86,7 @@ export async function GET(request: NextRequest) {
         id: true,
         title: true,
         summary: true,
+        plainText: true,
         category: true,
         classification: true,
         sourceType: true,
@@ -109,7 +140,7 @@ export async function GET(request: NextRequest) {
       if (!active) return [];
       if (active.classification === "RESTRICTED" && !restricted) return [];
       const searchText = manage
-        ? item.title + " " + (item.summary ?? "")
+        ? item.title + " " + (item.summary ?? "") + " " + (item.plainText ?? "")
         : (publishedRevision?.title ?? "") +
           " " +
           (publishedRevision?.summary ?? "") +

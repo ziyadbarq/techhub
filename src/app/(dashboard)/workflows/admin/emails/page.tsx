@@ -44,7 +44,7 @@ export default async function WorkflowEmailsPage(props: PageProps) {
   const params = await props.searchParams;
   const type = params.type ?? "";
   const status = params.status ?? "";
-  const q = (params.q ?? "").trim();
+  const q = (params.q ?? "").trim().slice(0, 200);
   const page = Math.max(1, Number.parseInt(params.page ?? "1", 10) || 1);
   const hasLogQuery = Boolean(type || status || q || params.page);
 

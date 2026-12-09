@@ -26,6 +26,7 @@ import {
   type AuditLogFilters,
 } from "./audit-log-filters";
 import { Card } from "@/components/ui/card";
+import { useDebounce } from "@/hooks/use-debounce";
 
 interface AuditLogsPageClientProps {
   initialData: PaginatedAuditLogsDTO;
@@ -36,6 +37,10 @@ export function AuditLogsPageClient({ initialData }: AuditLogsPageClientProps) {
   const [loading, setLoading] = React.useState(false);
   const [isExporting, setIsExporting] = React.useState(false);
   const [filters, setFilters] = React.useState<AuditLogFilters>({});
+  const [searchTerm, setSearchTerm] = React.useState("");
+  const debouncedSearch = useDebounce(searchTerm, 300);
+  const isFirstRender = React.useRef(true);
+  const requestIdRef = React.useRef(0);
   const [actions, setActions] = React.useState<string[]>([]);
   const [entityTypes, setEntityTypes] = React.useState<string[]>([]);
 
@@ -63,11 +68,15 @@ export function AuditLogsPageClient({ initialData }: AuditLogsPageClientProps) {
       page: number,
       currentFilters: AuditLogFilters,
       pageSizeOverride?: number,
+      searchOverride?: string,
     ) => {
+      const requestId = ++requestIdRef.current;
+      const effectiveSearch = (searchOverride ?? debouncedSearch).trim();
       setLoading(true);
       try {
         const result = await listAuditLogsAction({
           ...currentFilters,
+          search: effectiveSearch || undefined,
           startDate: currentFilters.startDate
             ? new Date(currentFilters.startDate)
             : undefined,
@@ -78,19 +87,39 @@ export function AuditLogsPageClient({ initialData }: AuditLogsPageClientProps) {
           pageSize: pageSizeOverride ?? data.pageSize,
         });
 
+        if (requestId !== requestIdRef.current) return;
+
         if (result.success) {
           setData(result.data);
         } else {
           toast.error(result.error);
         }
       } catch (_error) {
-        toast.error("Failed to fetch audit logs");
+        if (requestId === requestIdRef.current) {
+          toast.error("Failed to fetch audit logs");
+        }
       } finally {
-        setLoading(false);
+        if (requestId === requestIdRef.current) {
+          setLoading(false);
+        }
       }
     },
-    [data.pageSize],
+    [data.pageSize, debouncedSearch],
   );
+
+  const lastSearchedRef = React.useRef("");
+
+  // Trigger server-side search when debounced query changes
+  React.useEffect(() => {
+    if (isFirstRender.current) {
+      isFirstRender.current = false;
+      lastSearchedRef.current = debouncedSearch;
+      return;
+    }
+    if (lastSearchedRef.current === debouncedSearch) return;
+    lastSearchedRef.current = debouncedSearch;
+    fetchData(1, filters, undefined, debouncedSearch);
+  }, [debouncedSearch, fetchData, filters]);
 
   const handlePaginationChange = React.useCallback(
     (paginationState: PaginationState) => {
@@ -112,6 +141,7 @@ export function AuditLogsPageClient({ initialData }: AuditLogsPageClientProps) {
     try {
       const result = await exportAuditLogsAction({
         ...filters,
+        search: debouncedSearch.trim() || undefined,
         startDate: filters.startDate ? new Date(filters.startDate) : undefined,
         endDate: filters.endDate ? new Date(filters.endDate) : undefined,
       });
@@ -177,6 +207,8 @@ export function AuditLogsPageClient({ initialData }: AuditLogsPageClientProps) {
           totalPages={data.totalPages}
           currentPage={data.page}
           pageSize={data.pageSize}
+          searchTerm={searchTerm}
+          onSearchChange={setSearchTerm}
           onPaginationChange={handlePaginationChange}
           onExport={handleExport}
           isExporting={isExporting}

@@ -88,6 +88,7 @@ export interface IFieldTemplateRepository {
    * Count all field templates
    */
   count(options?: {
+    search?: string;
     entityType?: string;
     category?: string;
     builtInOnly?: boolean;

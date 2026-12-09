@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import type { Prisma } from "@/generated/prisma/client";
 
 import { prisma } from "@/infrastructure/database/prisma/client";
 import { FEATURE_FLAGS } from "@/lib/features/feature-flag-keys";
@@ -8,12 +9,12 @@ import { requirePermission } from "@/lib/permissions/server";
 
 export const dynamic = "force-dynamic";
 
+const PAGE_LIMIT = 30;
+
 /**
  * Picker endpoint for REQUEST_LINK fields. Returns up to 30 requests on
- * the named form, optionally filtered by a search query against reference
- * number or any text field value.
- *
- * Used by the form renderer's REQUEST_LINK dropdown.
+ * the named form, filtered by reference number or requester name/email,
+ * or fetches a single request by `id` so older selected requests resolve reliably.
  */
 export async function GET(
   request: NextRequest,
@@ -24,7 +25,8 @@ export async function GET(
 
   const { formId } = await context.params;
   const url = new URL(request.url);
-  const q = url.searchParams.get("q")?.trim() ?? "";
+  const id = url.searchParams.get("id")?.trim();
+  const q = (url.searchParams.get("q") ?? "").trim().slice(0, 200);
   const includeFinal = url.searchParams.get("includeFinal") === "1";
 
   // Verify the form exists (defense-in-depth).
@@ -36,15 +38,49 @@ export async function GET(
     return NextResponse.json({ error: "FORM_NOT_FOUND" }, { status: 404 });
   }
 
-  const where: {
-    formId: string;
-    referenceNumber?: { contains: string; mode: "insensitive" };
-    status?: { notIn: ("CLOSED" | "CANCELLED")[] };
-  } = {
-    formId,
-  };
-  if (q) where.referenceNumber = { contains: q, mode: "insensitive" };
-  if (!includeFinal) where.status = { notIn: ["CLOSED", "CANCELLED"] };
+  // Exact lookup by ID for resolving a pre-selected linked request
+  if (id) {
+    const row = await prisma.request.findFirst({
+      where: { id, formId },
+      select: {
+        id: true,
+        referenceNumber: true,
+        status: true,
+        outcome: true,
+        createdAt: true,
+        requester: { select: { name: true, email: true } },
+      },
+    });
+    return NextResponse.json({
+      requests: row
+        ? [
+            {
+              id: row.id,
+              referenceNumber: row.referenceNumber,
+              status: row.status,
+              outcome: row.outcome,
+              requester: row.requester
+                ? (row.requester.name ?? row.requester.email)
+                : null,
+              createdAt: row.createdAt.toISOString(),
+            },
+          ]
+        : [],
+      hasMore: false,
+    });
+  }
+
+  const where: Prisma.RequestWhereInput = { formId };
+  if (q) {
+    where.OR = [
+      { referenceNumber: { contains: q, mode: "insensitive" } },
+      { requester: { name: { contains: q, mode: "insensitive" } } },
+      { requester: { email: { contains: q, mode: "insensitive" } } },
+    ];
+  }
+  if (!includeFinal) {
+    where.status = { notIn: ["CLOSED", "CANCELLED"] };
+  }
 
   const rows = await prisma.request.findMany({
     where,
@@ -57,11 +93,14 @@ export async function GET(
       requester: { select: { name: true, email: true } },
     },
     orderBy: { createdAt: "desc" },
-    take: 30,
+    take: PAGE_LIMIT + 1,
   });
 
+  const hasMore = rows.length > PAGE_LIMIT;
+  const pageRows = hasMore ? rows.slice(0, PAGE_LIMIT) : rows;
+
   return NextResponse.json({
-    requests: rows.map((r) => ({
+    requests: pageRows.map((r) => ({
       id: r.id,
       referenceNumber: r.referenceNumber,
       status: r.status,
@@ -69,5 +108,6 @@ export async function GET(
       requester: r.requester ? (r.requester.name ?? r.requester.email) : null,
       createdAt: r.createdAt.toISOString(),
     })),
+    hasMore,
   });
 }

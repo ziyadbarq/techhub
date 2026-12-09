@@ -112,6 +112,7 @@ export class PrismaLicenseProductRepository implements ILicenseProductRepository
 
     const data = await this.prisma.licenseProduct.findMany({
       where: {
+        deletedAt: null,
         ...(options?.vendorId && { vendorId: options.vendorId }),
         OR: [
           { name: { contains: query, mode: "insensitive" } },

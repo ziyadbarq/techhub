@@ -283,6 +283,7 @@ export class PrismaLocationRepository implements ILocationRepository {
   ): Promise<Location[]> {
     const locations = await this.prisma.location.findMany({
       where: {
+        deletedAt: null,
         ...(options?.locationType && {
           locationType: options.locationType as $Enums.LocationType,
         }),

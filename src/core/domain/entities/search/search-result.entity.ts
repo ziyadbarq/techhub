@@ -4,17 +4,22 @@
  * Contains minimal information for display in command palette
  */
 
-export type SearchEntityType =
-  | "asset"
-  | "person"
-  | "vendor"
-  | "configuration-item"
-  | "contract"
-  | "license-product"
-  | "asset-category"
-  | "asset-model"
-  | "location"
-  | "stock-location";
+export const SEARCH_ENTITY_TYPES = [
+  "asset",
+  "person",
+  "vendor",
+  "configuration-item",
+  "contract",
+  "license-product",
+  "service",
+  "workflow-request",
+  "kb-article",
+  "intune-device",
+  "location",
+  "organization-unit",
+] as const;
+
+export type SearchEntityType = (typeof SEARCH_ENTITY_TYPES)[number];
 
 export interface SearchResultProps {
   id: string;

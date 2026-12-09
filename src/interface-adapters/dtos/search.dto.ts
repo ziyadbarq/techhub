@@ -4,6 +4,9 @@
  */
 
 import { z } from "zod";
+import { SEARCH_ENTITY_TYPES } from "@/core/domain/entities/search/search-result.entity";
+
+export const SearchEntityTypeSchema = z.enum(SEARCH_ENTITY_TYPES);
 
 /**
  * Search request validation schema
@@ -11,24 +14,10 @@ import { z } from "zod";
 export const SearchRequestSchema = z.object({
   query: z
     .string()
+    .trim()
     .min(2, "Search query must be at least 2 characters")
     .max(200, "Search query must be 200 characters or less"),
-  entityTypes: z
-    .array(
-      z.enum([
-        "asset",
-        "person",
-        "vendor",
-        "configuration-item",
-        "contract",
-        "license-product",
-        "asset-category",
-        "asset-model",
-        "location",
-        "stock-location",
-      ]),
-    )
-    .optional(),
+  entityTypes: z.array(SearchEntityTypeSchema).optional(),
   limit: z.number().int().min(1).max(50).optional().default(5),
 });
 
@@ -39,18 +28,7 @@ export type SearchRequestDTO = z.infer<typeof SearchRequestSchema>;
  */
 export const SearchResultSchema = z.object({
   id: z.string(),
-  entityType: z.enum([
-    "asset",
-    "person",
-    "vendor",
-    "configuration-item",
-    "contract",
-    "license-product",
-    "asset-category",
-    "asset-model",
-    "location",
-    "stock-location",
-  ]),
+  entityType: SearchEntityTypeSchema,
   title: z.string(),
   subtitle: z.string().nullable(),
   metadata: z.record(z.string(), z.string()).nullable(),
@@ -58,13 +36,3 @@ export const SearchResultSchema = z.object({
 });
 
 export type SearchResultDTO = z.infer<typeof SearchResultSchema>;
-
-/**
- * Search response schema
- */
-export const SearchResponseSchema = z.object({
-  results: z.array(SearchResultSchema),
-  totalCount: z.number().int().min(0),
-});
-
-export type SearchResponseDTO = z.infer<typeof SearchResponseSchema>;

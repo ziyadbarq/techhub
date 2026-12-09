@@ -140,11 +140,11 @@ export const TriggerIntuneSyncSchema = z.object({
 // ==========================================
 
 export const IntuneDeviceFiltersSchema = z.object({
-  search: z.string().optional(),
+  search: z.string().trim().max(200).optional(),
   complianceState: IntuneComplianceStateSchema.optional(),
   ownershipType: IntuneDeviceOwnershipTypeSchema.optional(),
   managementState: IntuneManagementStateSchema.optional(),
-  operatingSystem: z.string().optional(),
+  operatingSystem: z.string().trim().max(100).optional(),
   isActive: z.boolean().optional(),
   linkedToAsset: z.boolean().optional(),
   linkedToPerson: z.boolean().optional(),

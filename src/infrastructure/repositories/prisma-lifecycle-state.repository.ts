@@ -14,9 +14,7 @@ import { createRepositoryLogger } from "./repository-logger";
 import { toJsonValue, fromJsonValue } from "./prisma-helpers";
 
 @injectable()
-export class PrismaLifecycleStateRepository
-  implements ILifecycleStateRepository
-{
+export class PrismaLifecycleStateRepository implements ILifecycleStateRepository {
   private readonly logger = createRepositoryLogger("LifecycleStateRepository");
 
   constructor(
@@ -126,8 +124,10 @@ export class PrismaLifecycleStateRepository
   ): Promise<LifecycleState[]> {
     const lifecycleStates = await this.prisma.lifecycleState.findMany({
       where: {
+        deletedAt: null,
         OR: [
           { name: { contains: query, mode: "insensitive" } },
+          { code: { contains: query, mode: "insensitive" } },
           { description: { contains: query, mode: "insensitive" } },
         ],
       },

@@ -85,18 +85,20 @@ export function expandSearchQuery(query: string): string[] {
   terms.add(lowerQuery);
 
   // Split into words for individual term matching
-  const words = lowerQuery.split(/\s+/);
+  const words = lowerQuery.split(/\s+/).filter(Boolean);
 
   for (const word of words) {
-    // Check if word is a canonical term
-    if (word in DOCS_GLOSSARY) {
-      DOCS_GLOSSARY[word].forEach((alias) => terms.add(alias.toLowerCase()));
-    }
+    // Skip very short words to avoid false-positive synonym expansion
+    if (word.length < 3) continue;
 
-    // Check if word is an alias
+    // Check if word is a canonical term (case-insensitive)
     for (const [canonical, aliases] of Object.entries(DOCS_GLOSSARY)) {
-      if (aliases.some((alias) => alias.toLowerCase().includes(word))) {
-        terms.add(canonical.toLowerCase());
+      const lowerCanonical = canonical.toLowerCase();
+      if (
+        lowerCanonical === word ||
+        aliases.some((alias) => alias.toLowerCase() === word)
+      ) {
+        terms.add(lowerCanonical);
         aliases.forEach((alias) => terms.add(alias.toLowerCase()));
       }
     }

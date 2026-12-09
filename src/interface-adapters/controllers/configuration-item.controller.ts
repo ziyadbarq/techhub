@@ -5,6 +5,8 @@ import { getContainer } from "@/di/container";
 import { DI_TOKENS } from "@/di/types";
 import { handleControllerError } from "./error-handler";
 import { requirePermission } from "@/lib/permissions/server";
+import { requireFeature } from "@/lib/features/server";
+import { FEATURE_FLAGS } from "@/lib/features/feature-flag-keys";
 import { PERMISSIONS } from "@/core/domain/value-objects/permission-key";
 import type { ActionResponse } from "./types";
 import type {
@@ -81,6 +83,7 @@ export async function listConfigurationItemsAction(filters?: {
   unlinked?: boolean;
 }): Promise<ActionResponse<ConfigurationItemDTO[]>> {
   try {
+    await requireFeature(FEATURE_FLAGS.CMDB);
     await requirePermission(PERMISSIONS.CONFIGURATION_ITEMS_VIEW);
 
     const container = getContainer();

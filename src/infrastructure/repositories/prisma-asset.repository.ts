@@ -542,23 +542,24 @@ export class PrismaAssetRepository implements IAssetRepository {
     }
 
     // Search term (asset tag, serial number, note)
-    if (options.searchTerm && options.searchTerm.trim().length > 0) {
+    const trimmedSearch = options.searchTerm?.trim();
+    if (trimmedSearch) {
       where.OR = [
         {
           assetTag: {
-            contains: options.searchTerm,
+            contains: trimmedSearch,
             mode: "insensitive",
           },
         },
         {
           serialNumber: {
-            contains: options.searchTerm,
+            contains: trimmedSearch,
             mode: "insensitive",
           },
         },
         {
           note: {
-            contains: options.searchTerm,
+            contains: trimmedSearch,
             mode: "insensitive",
           },
         },
