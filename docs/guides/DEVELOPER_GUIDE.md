@@ -181,6 +181,19 @@ If validation fails, the user is redirected to `/auth/blocked` with an appropria
 
 **Every Microsoft sign-in** (`sso-user-defaults.ts`) marks the email verified — Microsoft just authenticated it — and gives a user with no role the **Viewer** role (the employee baseline). A user who already has any role keeps exactly what an administrator gave them. This also covers accounts created before the first sign-in (by an admin, the access-service picker or the forms script), which start unverified. The migration `backfill_sso_users_viewer_and_verified` applied the same to users who had signed in before.
 
+**Login Page Behavior (`/login`):**
+
+- **Microsoft SSO is the primary action.** Email/password is collapsed under "Sign in with email & password" (`src/app/(auth)/login/LoginPageClient.tsx`, `src/components/auth/LoginForm.tsx`). If SSO is not configured, email/password is shown directly.
+- **Silent SSO** (`prompt=none`) runs once per browser tab when all of these hold:
+  - `NEXT_PUBLIC_ENABLE_MS_AUTH` is not `"false"`
+  - `MICROSOFT_CLIENT_ID` and `MICROSOFT_CLIENT_SECRET` are set
+  - `MICROSOFT_TENANT_ID` is a dedicated tenant ID (not `common`, `consumers`, or `organizations`)
+- **Silent SSO is skipped** for `?method=password`, `?logged_out=1`, `?no_auto_sso=1`, `?sso_silent=failed`, and any `?error=` parameter.
+- **Silent SSO fallback:** expected Entra responses (`login_required`, `interaction_required`, `consent_required`, `account_selection_required`) return to the login card without an error. Any other error shows an alert and stops auto sign-in.
+- **Admin bypass:** the landing page footer "Admin Sign In" link goes to `/login?method=password`.
+- **Redirect targets:** sign-out goes to `/login?logged_out=1`. The blocked page's "Back to Login" goes to `/login?no_auto_sso=1`.
+- **Helpers:** `src/lib/auth/login-sso.ts` (guards, `prompt=none` URL, error classification).
+
 **ENCRYPTION_KEY Requirement:**
 
 Microsoft OAuth **requires** the `ENCRYPTION_KEY` environment variable for secure token storage:
