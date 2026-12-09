@@ -17,29 +17,34 @@ const ctx = (over: Partial<StepPeopleContext> = {}): StepPeopleContext => ({
   roleLabel: (id) => (id === "r1" ? "Data Governance" : null),
   fieldLabel: (key) => `“${key}”`,
   fieldValues: {},
+  requesterId: "req-1",
   requesterName: "Requester Person",
+  managerId: "mgr-1",
   managerName: "Manager Person",
   serviceAssignees: () => [],
   ...over,
 });
 
 describe("expectedAssignees", () => {
-  it("names a specific person and the requester's line manager", () => {
+  it("names a specific person and the requester's line manager with ids", () => {
     expect(
       expectedAssignees(
         [{ kind: "USER", userId: "u1" }, { kind: "REQUESTER_MANAGER" }],
         ctx(),
       ),
-    ).toEqual(["Ahmed Ali", "Manager Person"]);
+    ).toEqual([
+      { id: "u1", name: "Ahmed Ali" },
+      { id: "mgr-1", name: "Manager Person" },
+    ]);
   });
 
   it("describes the line manager when the request has none recorded", () => {
     expect(
       expectedAssignees(
         [{ kind: "REQUESTER_MANAGER" }],
-        ctx({ managerName: null }),
+        ctx({ managerId: null, managerName: null }),
       ),
-    ).toEqual(["Requester's line manager"]);
+    ).toEqual([{ name: "Requester's line manager" }]);
   });
 
   it("names the people in the chosen service's role", () => {
@@ -53,10 +58,12 @@ describe("expectedAssignees", () => {
       ],
       ctx({
         serviceAssignees: (key, role) =>
-          key === "service" && role === "OWNER" ? ["Sara Omar"] : [],
+          key === "service" && role === "OWNER"
+            ? [{ id: "u2", name: "Sara Omar" }]
+            : [],
       }),
     );
-    expect(people).toEqual(["Sara Omar"]);
+    expect(people).toEqual([{ id: "u2", name: "Sara Omar" }]);
   });
 
   it("names the people for the option chosen, or says it depends", () => {
@@ -70,8 +77,14 @@ describe("expectedAssignees", () => {
         [spec],
         ctx({ fieldValues: { products: ["Cards", "Gaming"] } }),
       ),
-    ).toEqual(["Ahmed Ali", "Sara Omar", "Fahad Saleh"]);
-    expect(expectedAssignees([spec], ctx())).toEqual(["Whoever is chosen in “products”"]);
+    ).toEqual([
+      { id: "u1", name: "Ahmed Ali" },
+      { id: "u2", name: "Sara Omar" },
+      { id: "u3", name: "Fahad Saleh" },
+    ]);
+    expect(expectedAssignees([spec], ctx())).toEqual([
+      { name: "Whoever is chosen in “products”" },
+    ]);
   });
 
   it("names the person picked in a field", () => {
@@ -80,7 +93,7 @@ describe("expectedAssignees", () => {
         [{ kind: "FIELD_USER", fieldKey: "assignee" }],
         ctx({ fieldValues: { assignee: "u3" } }),
       ),
-    ).toEqual(["Fahad Saleh"]);
+    ).toEqual([{ id: "u3", name: "Fahad Saleh" }]);
   });
 
   it("describes a role and drops duplicates", () => {
@@ -93,7 +106,10 @@ describe("expectedAssignees", () => {
         ],
         ctx(),
       ),
-    ).toEqual(["Anyone with the Data Governance role", "Ahmed Ali"]);
+    ).toEqual([
+      { name: "Anyone with the Data Governance role" },
+      { id: "u1", name: "Ahmed Ali" },
+    ]);
   });
 });
 

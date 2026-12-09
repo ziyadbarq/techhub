@@ -18,8 +18,14 @@ export default async function NewRequestPage({
   await requireFeature(FEATURE_FLAGS.WORKFLOW_ENGINE);
   await requirePermission(PERMISSIONS.WORKFLOWS_REQUESTS_SUBMIT);
 
-  const { form, orgUsers, formNameToId, systemFieldValues } =
-    await loadRequestFormData(formId);
+  const {
+    form,
+    orgUsers,
+    formNameToId,
+    systemFieldValues,
+    requesterIdentity,
+    lineManagerRequirement,
+  } = await loadRequestFormData(formId);
   // The loader rejects unpublished forms, but its return type cannot carry
   // that relation's narrowing across a function boundary.
   const publishedVersion = form.publishedVersion;
@@ -50,6 +56,8 @@ export default async function NewRequestPage({
         users={orgUsers}
         formNameToId={formNameToId}
         systemFieldValues={systemFieldValues}
+        requesterIdentity={requesterIdentity}
+        lineManagerRequirement={lineManagerRequirement}
       />
     </div>
   );

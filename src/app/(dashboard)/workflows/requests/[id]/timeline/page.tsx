@@ -20,6 +20,7 @@ import type { ReactNode } from "react";
 import { notFound, redirect } from "next/navigation";
 
 import { Badge, Card, LinkButton } from "@/components/design";
+import { UserQuickCard } from "@/components/workflows/user-quick-card";
 import { prisma } from "@/infrastructure/database/prisma/client";
 import { getCurrentUserId } from "@/lib/auth/session";
 import { FEATURE_FLAGS } from "@/lib/features/feature-flag-keys";
@@ -82,7 +83,7 @@ export default async function TimelinePage({
   const auditEntries = await prisma.auditEntry.findMany({
     where: { requestId: req.id },
     orderBy: { createdAt: "asc" },
-    include: { actor: { select: { name: true, email: true } } },
+    include: { actor: { select: { id: true, name: true, email: true } } },
   });
 
   const fieldHistory = await prisma.fieldHistoryEntry.findMany({
@@ -360,7 +361,7 @@ function TimelineRow({
 }) {
   const Icon = ICONS[item.icon];
   const tone = TONES[item.tone];
-  const who = [item.by, item.via].filter(Boolean).join(" · ");
+  const hasWho = Boolean(item.by || item.via);
   return (
     <li className="relative flex gap-4 pb-6 last:pb-0">
       {!last ? (
@@ -396,10 +397,18 @@ function TimelineRow({
             {riyadhTime(item.at)}
           </time>
         </div>
-        {who || item.waitedMs != null ? (
+        {hasWho || item.waitedMs != null ? (
           <p className="text-caption text-stone mt-0.5">
-            {who}
-            {who && item.waitedMs != null ? " · " : ""}
+            {item.by ? (
+              <UserQuickCard
+                userId={item.byUserId}
+                name={item.by}
+                className="text-charcoal"
+              />
+            ) : null}
+            {item.by && item.via ? " · " : ""}
+            {item.via}
+            {hasWho && item.waitedMs != null ? " · " : ""}
             {item.waitedMs != null
               ? `after ${formatDuration(item.waitedMs / 60000)} waiting`
               : ""}

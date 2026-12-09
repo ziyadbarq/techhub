@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import { getContainer } from "@/di/container";
 import { DI_TOKENS } from "@/di/types";
+import { prepareRequesterLineManager } from "@/lib/workflows/prepare-line-manager";
 import { FEATURE_FLAGS } from "@/lib/features/feature-flag-keys";
 import { requireFeature } from "@/lib/features/server";
 import { PERMISSIONS } from "@/core/domain/value-objects/permission-key";
@@ -37,6 +38,8 @@ export async function POST(
       { status: 400 },
     );
   }
+
+  await prepareRequesterLineManager(userId, { ensureAccount: true });
 
   const actor: ActorContext = { userId };
 

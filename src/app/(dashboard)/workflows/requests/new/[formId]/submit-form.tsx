@@ -5,8 +5,14 @@ import { useRouter } from "next/navigation";
 import { useState, useSyncExternalStore } from "react";
 
 import { Button, Card } from "@/components/design";
-import { FormRenderer } from "@/components/workflows/form-renderer";
-import type { Expression } from "@/core/domain/workflow";
+import {
+  FormRenderer,
+  type RequesterIdentityIds,
+} from "@/components/workflows/form-renderer";
+import type {
+  Expression,
+  LineManagerRequirement,
+} from "@/core/domain/workflow";
 
 interface FormSchema {
   fields: Array<{
@@ -55,12 +61,16 @@ export function SubmitRequestForm({
   users,
   formNameToId,
   systemFieldValues,
+  requesterIdentity,
+  lineManagerRequirement,
 }: {
   formId: string;
   schema: FormSchema;
   users: User[];
   formNameToId?: Record<string, string>;
   systemFieldValues?: Record<string, string>;
+  requesterIdentity?: RequesterIdentityIds;
+  lineManagerRequirement?: LineManagerRequirement;
 }) {
   const router = useRouter();
   const [values, setValues] = useState<Record<string, unknown>>({});
@@ -69,6 +79,10 @@ export function SubmitRequestForm({
   const [missing, setMissing] = useState<string[]>([]);
   /** Fields the form currently shows; null until the form reports them. */
   const [visibleKeys, setVisibleKeys] = useState<string[] | null>(null);
+  /** Whether each chosen ACCESS_SERVICES field requires manager approval. */
+  const [serviceManagerRequired, setServiceManagerRequired] = useState<
+    Record<string, boolean>
+  >({});
   const isShown = (key: string) => !visibleKeys || visibleKeys.includes(key);
   const fieldValue = (field: FormSchema["fields"][number]) => {
     if (field.type !== "SYSTEM_FIELD") return values[field.key];
@@ -95,9 +109,18 @@ export function SubmitRequestForm({
   // front instead of after pressing Submit.
   const unavailable = remaining.filter((f) => f.type === "SYSTEM_FIELD");
   const toAnswer = remaining.filter((f) => f.type !== "SYSTEM_FIELD");
+  const hasLineManager = !isEmpty(systemFieldValues?.REQUESTER_MANAGER_NAME);
+  const workflowNeedsLineManager =
+    lineManagerRequirement?.kind === "always" ||
+    (lineManagerRequirement?.kind === "when_service_requires" &&
+      lineManagerRequirement.serviceFieldKeys.some(
+        (key) => serviceManagerRequired[key] === true,
+      ));
+  const missingWorkflowLineManager =
+    workflowNeedsLineManager && !hasLineManager;
   // The button stays off until every required value shown is there, so
   // nobody has to press it to find out what is missing.
-  const canSubmit = remaining.length === 0;
+  const canSubmit = remaining.length === 0 && !missingWorkflowLineManager;
 
   function validate(): string[] {
     // A field hidden by its condition (e.g. "GCP project" when the service
@@ -149,6 +172,12 @@ export function SubmitRequestForm({
       );
       return;
     }
+    if (missingWorkflowLineManager) {
+      setError(
+        "You cannot submit this request because you do not have an active line manager assigned in your profile. Contact your administrator.",
+      );
+      return;
+    }
     setMissing([]);
     setSubmitting(true);
     try {
@@ -179,9 +208,11 @@ export function SubmitRequestForm({
     </p>
   ) : null;
   const unavailableBox =
-    unavailable.length > 0 && !error ? (
+    !error && (unavailable.length > 0 || missingWorkflowLineManager) ? (
       <p className="text-body-sm rounded-md border border-[var(--color-brand-red-dark)] bg-[var(--color-brand-red)]/40 px-3 py-2 text-[var(--color-coral-dark)]">
-        {`Required requester information is unavailable: ${unavailable.map((f) => f.label).join(", ")}. Contact your administrator.`}
+        {unavailable.length > 0
+          ? `Required requester information is unavailable: ${unavailable.map((f) => f.label).join(", ")}. Contact your administrator.`
+          : "You cannot submit this request because you do not have an active line manager assigned in your profile. Contact your administrator."}
       </p>
     ) : null;
   const submitButton = (
@@ -192,7 +223,7 @@ export function SubmitRequestForm({
       title={
         canSubmit
           ? undefined
-          : unavailable.length > 0
+          : unavailable.length > 0 || missingWorkflowLineManager
             ? "Your account is missing required details"
             : "Answer the required questions to submit"
       }
@@ -231,7 +262,9 @@ export function SubmitRequestForm({
           invalidFieldKeys={missing}
           formNameToId={formNameToId}
           systemFieldValues={systemFieldValues}
+          requesterIdentity={requesterIdentity}
           onVisibleFieldsChange={setVisibleKeys}
+          onServiceManagerRequirementChange={setServiceManagerRequired}
           panels={
             isWide ? { requester: requesterPanel, route: null } : undefined
           }

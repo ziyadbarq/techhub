@@ -16,7 +16,7 @@ interface AuditRow {
   stepInstanceId: string | null;
   actorSystem: string | null;
   payloadJson: unknown;
-  actor: { name: string | null; email: string } | null;
+  actor: { id?: string; name: string | null; email: string } | null;
 }
 
 /**
@@ -97,8 +97,7 @@ export async function buildRequestTimeline(input: {
     userName: (id) => userName.get(id) ?? null,
     holdReason: (id) => holdLabel.get(id) ?? null,
     outcomeCode: (id) => codeLabel.get(id) ?? null,
-    assigneesOf: (id) =>
-      stepById.get(id)?.snapshots.map((a) => a.userId) ?? [],
+    assigneesOf: (id) => stepById.get(id)?.snapshots.map((a) => a.userId) ?? [],
   };
 
   const items = describeTimeline(
@@ -107,6 +106,7 @@ export async function buildRequestTimeline(input: {
       action: e.action,
       createdAt: e.createdAt,
       stepInstanceId: e.stepInstanceId,
+      actorId: e.actor?.id ?? null,
       actorName: e.actor ? e.actor.name || e.actor.email : null,
       actorSystem: e.actorSystem,
       payload: e.payloadJson,

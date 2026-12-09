@@ -25,9 +25,10 @@ import {
   stepName,
   type StepDef,
 } from "@/lib/workflows/builder/graph";
-import { joinNames, type StepPeople } from "@/lib/workflows/step-people";
+import type { StepPeople } from "@/lib/workflows/step-people";
 
 import { STEP_STATUS, STEP_TYPE_TONE, TONE } from "./tones";
+import { UserQuickCard, UserQuickList } from "./user-quick-card";
 
 interface StepNode {
   key: string;
@@ -422,7 +423,7 @@ function StepPeopleLine({
           <span>
             Assigned to{" "}
             <span className="text-[var(--color-ink)]">
-              {joinNames(people.assigned)}
+              <UserQuickList users={people.assigned} />
             </span>
           </span>
         </p>
@@ -434,14 +435,16 @@ function StepPeopleLine({
       >
         {people.actors.map((actor, index) => (
           <p
-            key={`${actor.name}-${index}`}
+            key={`${actor.id ?? actor.name}-${index}`}
             className="flex flex-wrap items-center gap-1.5"
           >
             <UserCheck className="h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
             {actor.action} by{" "}
-            <span className="font-medium text-[var(--color-ink)]">
-              {actor.name}
-            </span>
+            <UserQuickCard
+              userId={actor.id}
+              name={actor.name}
+              className="font-medium text-[var(--color-ink)]"
+            />
             {actor.asFormOwner ? (
               <span className="rounded-full bg-amber-100 px-1.5 py-px text-[10px] font-semibold text-amber-900 dark:bg-amber-400/15 dark:text-amber-200">
                 as form owner
@@ -460,10 +463,10 @@ function StepPeopleLine({
       >
         <Hourglass className="mt-0.5 h-3.5 w-3.5 shrink-0 text-blue-600 dark:text-blue-400" />
         {people.assigned.length > 0 ? (
-          <span title={people.assigned.join(", ")}>
+          <span title={people.assigned.map((p) => p.name).join(", ")}>
             Waiting for{" "}
             <span className="font-medium text-[var(--color-ink)]">
-              {joinNames(people.assigned)}
+              <UserQuickList users={people.assigned} />
             </span>
           </span>
         ) : (
@@ -481,10 +484,10 @@ function StepPeopleLine({
       className={`text-caption mt-1 flex items-start gap-1.5 ${indent} text-[var(--color-stone)]`}
     >
       <Users className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-      <span title={people.expected.join(", ")}>
+      <span title={people.expected.map((p) => p.name).join(", ")}>
         Goes to{" "}
         <span className="text-[var(--color-ink)]">
-          {joinNames(people.expected)}
+          <UserQuickList users={people.expected} />
         </span>
       </span>
     </p>

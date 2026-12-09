@@ -20,7 +20,10 @@ import {
   decideConditionalSkip,
   serviceFieldGatingStep,
 } from "./conditional-skip";
-import { resolveRequesterSystemFields } from "./requester-system-fields";
+import {
+  resolveRequesterSystemContext,
+  resolveRequesterSystemFields,
+} from "./requester-system-fields";
 import {
   isAccessServiceField,
   serviceSlugKey,
@@ -38,6 +41,7 @@ import {
   lineManagerPersonId,
   NotFoundError,
   SUBMIT_STEP_KEY,
+  workflowLineManagerRequirement,
 } from "@/core/domain/workflow";
 import type {
   ActorContext,
@@ -303,6 +307,14 @@ export class WorkflowEngine implements IWorkflowEngine {
         throw new ConfigurationError("Workflow has no published version");
       }
 
+      const graph = wfVersion.graphJson as unknown as WorkflowGraph;
+      await this.assertLineManagerAvailable(
+        tx,
+        ctx.userId ?? "",
+        graph,
+        sanitizedFieldValues,
+      );
+
       const referenceNumber = await this.referenceNumbers.generate(form.id, tx);
 
       const request = await this.requests.create(tx, {
@@ -401,7 +413,6 @@ export class WorkflowEngine implements IWorkflowEngine {
       // role subscriptions. Resolved once at submit time and frozen.
       await this.resolveWatchers(tx, request.id, form.id, request.requesterId);
 
-      const graph = wfVersion.graphJson as unknown as WorkflowGraph;
       await this.activateStep(tx, ctx, request.id, graph, graph.start);
 
       // Built-in "we received your request" to the requester (admin can
@@ -868,11 +879,6 @@ export class WorkflowEngine implements IWorkflowEngine {
         });
       }
 
-      await this.requests.update(tx, req.id, {
-        status: "SUBMITTED",
-        submittedAt: new Date(),
-      });
-
       const wfVersion = await this.workflows.findVersion(
         tx,
         req.workflowVersionId,
@@ -880,6 +886,19 @@ export class WorkflowEngine implements IWorkflowEngine {
       if (!wfVersion)
         throw new NotFoundError("WorkflowVersion", req.workflowVersionId);
       const graph = wfVersion.graphJson as unknown as WorkflowGraph;
+
+      const currentFieldValues = await this.requests.getFieldValues(tx, req.id);
+      await this.assertLineManagerAvailable(
+        tx,
+        req.requesterId,
+        graph,
+        currentFieldValues,
+      );
+
+      await this.requests.update(tx, req.id, {
+        status: "SUBMITTED",
+        submittedAt: new Date(),
+      });
 
       await this.activateStep(tx, ctx, req.id, graph, graph.start);
     });
@@ -2062,6 +2081,46 @@ export class WorkflowEngine implements IWorkflowEngine {
   // Snapshot helpers (called inside submit transaction)
   // --------------------------------------------------------------------------
 
+  /**
+   * Ensure the requester has an assignable line manager whenever the workflow
+   * has a `REQUESTER_MANAGER` step that will actually run for this submission.
+   */
+  private async assertLineManagerAvailable(
+    tx: Tx,
+    requesterId: string,
+    graph: WorkflowGraph,
+    fieldValues: Record<string, unknown>,
+  ): Promise<void> {
+    const requirement = workflowLineManagerRequirement(graph);
+    if (requirement.kind === "never") return;
+
+    let required = requirement.kind === "always";
+    if (requirement.kind === "when_service_requires") {
+      for (const fieldKey of requirement.serviceFieldKeys) {
+        const serviceId = fieldValues[fieldKey];
+        if (typeof serviceId !== "string" || !serviceId) {
+          required = true;
+          break;
+        }
+        const service = await this.accessServices.findById(serviceId, tx);
+        if (!service || service.requireManagerApproval) {
+          required = true;
+          break;
+        }
+      }
+    }
+    if (!required) return;
+
+    const systemCtx = requesterId
+      ? await resolveRequesterSystemContext(tx, requesterId)
+      : null;
+    if (!systemCtx?.hasAssignableManager) {
+      throw new InvalidStateError(
+        "You cannot submit this request because you do not have an active line manager assigned in your profile. Contact your administrator.",
+      );
+    }
+  }
+
   private async createRequesterIdentitySnapshot(
     tx: Tx,
     requestId: string,
@@ -2093,9 +2152,16 @@ export class WorkflowEngine implements IWorkflowEngine {
     if (managerPersonId) {
       const mgr = await tx.person.findUnique({
         where: { id: managerPersonId },
-        select: { firstName: true, lastName: true, email: true, userId: true },
+        select: {
+          firstName: true,
+          lastName: true,
+          email: true,
+          userId: true,
+          isActive: true,
+          isExcluded: true,
+        },
       });
-      if (mgr?.userId) {
+      if (mgr?.userId && mgr.isActive && !mgr.isExcluded) {
         managerUserId = mgr.userId;
         managerName = `${mgr.firstName} ${mgr.lastName}`.trim();
         managerEmail = mgr.email;

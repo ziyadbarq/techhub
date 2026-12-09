@@ -27,6 +27,10 @@ import {
 } from "@/lib/workflows/request-list-scope";
 
 import { workflowLabel } from "@/components/workflows/status-label";
+import {
+  UserQuickCard,
+  UserQuickList,
+} from "@/components/workflows/user-quick-card";
 
 import { RequestSearchInput } from "./request-search-input";
 import { SavedFiltersBar } from "./saved-filters-bar";
@@ -149,7 +153,7 @@ export default async function RequestsListPage({
         where: listWhere,
         include: {
           form: { select: { name: true } },
-          requester: { select: { name: true, email: true } },
+          requester: { select: { id: true, name: true, email: true } },
           holdReason: { select: { label: true } },
           stepInstances: {
             where: { status: "ACTIVE" },
@@ -387,7 +391,10 @@ export default async function RequestsListPage({
               );
             } else if (open && active) {
               const others = people.filter((u) => u.id !== userId);
-              const names = others.map((u) => u.name || u.email);
+              const otherRefs = others.map((u) => ({
+                id: u.id,
+                name: u.name || u.email,
+              }));
               now = (
                 <span className="flex min-w-0 flex-col">
                   <span className="text-ink truncate">
@@ -399,12 +406,17 @@ export default async function RequestsListPage({
                         You
                       </span>
                     ) : null}
-                    <span className="truncate">
-                      {people.length === 0
-                        ? "No one assigned yet"
-                        : names.length === 0
-                          ? "Waiting for your decision"
-                          : `${forMe ? "or " : "Waiting for "}${names.slice(0, 2).join(", ")}${names.length > 2 ? ` +${names.length - 2}` : ""}`}
+                    <span className="relative z-10 truncate">
+                      {people.length === 0 ? (
+                        "No one assigned yet"
+                      ) : otherRefs.length === 0 ? (
+                        "Waiting for your decision"
+                      ) : (
+                        <>
+                          {forMe ? "or " : "Waiting for "}
+                          <UserQuickList users={otherRefs} max={2} />
+                        </>
+                      )}
                     </span>
                   </span>
                 </span>
@@ -414,43 +426,46 @@ export default async function RequestsListPage({
             }
             const when = r.updatedAt;
             return (
-              <li key={r.id} className="border-b last:border-b-0">
+              <li
+                key={r.id}
+                className={`group relative grid grid-cols-1 gap-2 border-b px-5 py-3.5 transition-colors last:border-b-0 hover:bg-[var(--color-surface-soft)] md:grid-cols-[minmax(0,1.6fr)_minmax(0,1.1fr)_minmax(0,1.8fr)_minmax(0,0.9fr)_96px_20px] md:items-center md:gap-4 ${
+                  forMe ? "border-l-[3px] border-l-blue-600 pl-[17px]" : ""
+                }`}
+              >
                 <Link
                   href={`/workflows/requests/${r.id}`}
-                  className={`group grid grid-cols-1 gap-2 px-5 py-3.5 transition-colors hover:bg-[var(--color-surface-soft)] md:grid-cols-[minmax(0,1.6fr)_minmax(0,1.1fr)_minmax(0,1.8fr)_minmax(0,0.9fr)_96px_20px] md:items-center md:gap-4 ${
-                    forMe ? "border-l-[3px] border-l-blue-600 pl-[17px]" : ""
-                  }`}
+                  className="min-w-0 after:absolute after:inset-0"
                 >
-                  <span className="min-w-0">
-                    <span className="text-body-sm-medium text-ink block truncate">
-                      {r.form.name}
-                    </span>
-                    <span className="text-caption text-stone font-mono">
-                      {r.referenceNumber}
-                    </span>
+                  <span className="text-body-sm-medium text-ink block truncate">
+                    {r.form.name}
                   </span>
-                  <span className="text-body-sm text-charcoal flex min-w-0 items-center gap-2">
-                    <span
-                      aria-hidden
-                      className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--color-surface-soft)] text-[10px] font-semibold text-[var(--color-charcoal)]"
-                    >
-                      {initials(requester)}
-                    </span>
-                    <span className="truncate">{requester}</span>
+                  <span className="text-caption text-stone font-mono">
+                    {r.referenceNumber}
                   </span>
-                  <span className="text-body-sm min-w-0">{now}</span>
-                  <span>{statusBadge(r.status, r.outcome)}</span>
-                  <span
-                    className="text-caption text-stone"
-                    title={`Submitted ${r.submittedAt ? new Date(r.submittedAt).toLocaleString("en-GB") : "—"} · updated ${when.toLocaleString("en-GB")}`}
-                  >
-                    {relativeTime(when)}
-                  </span>
-                  <ChevronRight
-                    aria-hidden
-                    className="text-stone hidden h-4 w-4 transition-transform group-hover:translate-x-0.5 md:block"
-                  />
                 </Link>
+                <span className="text-body-sm text-charcoal flex min-w-0 items-center gap-2">
+                  <span
+                    aria-hidden
+                    className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--color-surface-soft)] text-[10px] font-semibold text-[var(--color-charcoal)]"
+                  >
+                    {initials(requester)}
+                  </span>
+                  <span className="relative z-10 min-w-0 truncate">
+                    <UserQuickCard userId={r.requester.id} name={requester} />
+                  </span>
+                </span>
+                <span className="text-body-sm min-w-0">{now}</span>
+                <span>{statusBadge(r.status, r.outcome)}</span>
+                <span
+                  className="text-caption text-stone"
+                  title={`Submitted ${r.submittedAt ? new Date(r.submittedAt).toLocaleString("en-GB") : "—"} · updated ${when.toLocaleString("en-GB")}`}
+                >
+                  {relativeTime(when)}
+                </span>
+                <ChevronRight
+                  aria-hidden
+                  className="text-stone hidden h-4 w-4 transition-transform group-hover:translate-x-0.5 md:block"
+                />
               </li>
             );
           })}

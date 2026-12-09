@@ -28,11 +28,18 @@ function setup(
       orgUnit: { managerId: null },
     }),
     findUnique: vi.fn().mockResolvedValue({
+      id: "manager-id",
       firstName: "Line",
       lastName: "Manager",
+      userId: "manager-user-id",
+      isActive: true,
+      isExcluded: false,
     }),
   };
-  const tx = { person };
+  const tx = {
+    person,
+    accessService: { findMany: vi.fn().mockResolvedValue([]) },
+  };
   const findWorkflow = vi
     .fn()
     .mockRejectedValue(new Error("validation passed"));
@@ -149,5 +156,129 @@ describe("required requester information", () => {
     expect(person.findUnique).toHaveBeenCalledWith(
       expect.objectContaining({ where: { id: "org-manager" } }),
     );
+  });
+
+  it("rejects an inactive line manager", async () => {
+    const { engine, person, findWorkflow } = setup();
+    person.findUnique.mockResolvedValueOnce({
+      id: "manager-id",
+      firstName: "Former",
+      lastName: "Manager",
+      userId: "manager-user-id",
+      isActive: false,
+      isExcluded: false,
+    });
+    await expect(
+      engine.submit({ formId: "form", fieldValues: {} }, { userId: "user" }),
+    ).rejects.toThrow("Required requester information is unavailable: Manager");
+    expect(findWorkflow).not.toHaveBeenCalled();
+  });
+
+  it("blocks submission when workflow requires a line manager for the chosen service", async () => {
+    const { engine } = setup(
+      {
+        key: "service",
+        label: "Service",
+        type: "LOOKUP",
+        required: true,
+        position: 0,
+        config: { dataSource: "ACCESS_SERVICES" },
+      },
+      null,
+    );
+    Object.assign(engine, {
+      workflows: {
+        findById: vi.fn().mockResolvedValue({ id: "workflow" }),
+        findPublishedVersion: vi.fn().mockResolvedValue({
+          id: "wf-v1",
+          graphJson: {
+            start: "mgr",
+            steps: [
+              {
+                key: "mgr",
+                type: "APPROVAL",
+                position: 0,
+                config: {
+                  type: "APPROVAL",
+                  assignees: [{ kind: "REQUESTER_MANAGER" }],
+                  onlyWhenServiceRequiresManagerApproval: "service",
+                },
+              },
+            ],
+          },
+        }),
+      },
+      accessServices: {
+        findById: vi.fn().mockResolvedValue({
+          id: "svc-1",
+          slug: "airflow",
+          requireManagerApproval: true,
+        }),
+      },
+      referenceNumbers: {
+        generate: vi.fn().mockRejectedValue(new Error("reached reference")),
+      },
+    });
+
+    await expect(
+      engine.submit(
+        { formId: "form", fieldValues: { service: "svc-1" } },
+        { userId: "user" },
+      ),
+    ).rejects.toThrow("do not have an active line manager assigned");
+  });
+
+  it("allows submission without a line manager when chosen service does not require manager approval", async () => {
+    const { engine } = setup(
+      {
+        key: "service",
+        label: "Service",
+        type: "LOOKUP",
+        required: true,
+        position: 0,
+        config: { dataSource: "ACCESS_SERVICES" },
+      },
+      null,
+    );
+    Object.assign(engine, {
+      workflows: {
+        findById: vi.fn().mockResolvedValue({ id: "workflow" }),
+        findPublishedVersion: vi.fn().mockResolvedValue({
+          id: "wf-v1",
+          graphJson: {
+            start: "mgr",
+            steps: [
+              {
+                key: "mgr",
+                type: "APPROVAL",
+                position: 0,
+                config: {
+                  type: "APPROVAL",
+                  assignees: [{ kind: "REQUESTER_MANAGER" }],
+                  onlyWhenServiceRequiresManagerApproval: "service",
+                },
+              },
+            ],
+          },
+        }),
+      },
+      accessServices: {
+        findById: vi.fn().mockResolvedValue({
+          id: "svc-2",
+          slug: "public-tool",
+          requireManagerApproval: false,
+        }),
+      },
+      referenceNumbers: {
+        generate: vi.fn().mockRejectedValue(new Error("reached reference")),
+      },
+    });
+
+    await expect(
+      engine.submit(
+        { formId: "form", fieldValues: { service: "svc-2" } },
+        { userId: "user" },
+      ),
+    ).rejects.toThrow("reached reference");
   });
 });

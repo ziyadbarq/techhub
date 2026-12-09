@@ -14,7 +14,10 @@ const APPROVER_NAMES = {
     // submission (linked Person is active), so the form never shows someone
     // the request won't actually be assigned to.
     where: { user: { person: { isActive: true } } },
-    select: { role: true, user: { select: { name: true } } },
+    select: {
+      role: true,
+      user: { select: { id: true, name: true, email: true } },
+    },
     orderBy: { createdAt: "asc" as const },
   },
 };
@@ -101,18 +104,21 @@ export class AccessServiceLookupProvider implements ILookupProvider {
     slug: string;
     requireManagerApproval: boolean;
     instructions: string | null;
-    assignees?: Array<{ role: string; user: { name: string | null } | null }>;
+    assignees?: Array<{
+      role: string;
+      user: { id: string; name: string | null; email: string } | null;
+    }>;
   }): LookupOption {
-    // Who will act on the request, by display name only (no ids or emails),
-    // so the requester sees the approval chain before submitting — the same
-    // names the intranet form shows. The engine still resolves the real
-    // assignees from the submission snapshot.
-    const namesFor = (role: string) =>
+    // Who will act on the request, so the requester sees the approval chain
+    // before submitting and can inspect quick details. The engine still
+    // resolves the real assignees from the submission snapshot.
+    const peopleFor = (role: string) =>
       (row.assignees ?? [])
-        .filter((a) => a.role === role)
-        .map((a) => a.user?.name?.trim())
-        .filter((name): name is string => !!name)
-        .join(", ") || null;
+        .filter((a) => a.role === role && a.user)
+        .map((a) => ({
+          id: a.user!.id,
+          name: a.user!.name?.trim() || a.user!.email,
+        }));
     return {
       id: row.id,
       label: row.name,
@@ -121,9 +127,9 @@ export class AccessServiceLookupProvider implements ILookupProvider {
         slug: row.slug,
         requireManagerApproval: row.requireManagerApproval,
         instructions: row.instructions ?? null,
-        ownerNames: namesFor("OWNER"),
-        cybersecurityNames: namesFor("CYBERSECURITY"),
-        implementerNames: namesFor("IMPLEMENTER"),
+        owners: peopleFor("OWNER"),
+        cybersecurity: peopleFor("CYBERSECURITY"),
+        implementers: peopleFor("IMPLEMENTER"),
       },
     };
   }

@@ -70,6 +70,7 @@ export interface TimelineAuditEntry {
   action: string;
   createdAt: Date;
   stepInstanceId: string | null;
+  actorId?: string | null;
   actorName: string | null;
   actorSystem: string | null;
   payload: unknown;
@@ -122,6 +123,7 @@ export interface TimelineItem {
   step: string | null;
   /** Who did it; null when TechHub did it on its own. */
   by: string | null;
+  byUserId?: string | null;
   /** How: "by email", "as form owner", "automatically". */
   via: string | null;
   /** Short facts under the title, each a full sentence. */
@@ -294,6 +296,7 @@ export function describeTimeline(
       title: "Updated the request",
       step,
       by: e.actorName,
+      byUserId: e.actorId ?? null,
       via: actingAs ?? systemVia,
       lines: [],
       quote: null,

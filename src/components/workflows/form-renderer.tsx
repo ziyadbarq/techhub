@@ -15,6 +15,13 @@ import {
 
 import { DateField } from "./date-field";
 import { RequestLinkPicker } from "./request-link-picker";
+import { UserQuickCard, type UserQuickRef } from "./user-quick-card";
+
+export interface RequesterIdentityIds {
+  requesterUserId?: string | null;
+  managerUserId?: string | null;
+  managerPersonId?: string | null;
+}
 
 type FieldVisibility = "VISIBLE" | "HIDDEN" | "ADMINISTRATIVE";
 
@@ -69,12 +76,21 @@ interface FormRendererProps {
   mode?: "submit" | "admin";
   /** Values for SYSTEM_FIELD display (resolved server-side from requester identity). */
   systemFieldValues?: Record<string, string>;
+  /** User/person IDs for clickable requester & line manager quick cards. */
+  requesterIdentity?: RequesterIdentityIds;
   /**
    * Keys of the fields currently shown (after step state, visibility and
    * conditions). The submit page uses it so a field hidden by its
    * condition is not required.
    */
   onVisibleFieldsChange?: (keys: string[]) => void;
+  /**
+   * Reports whether each chosen ACCESS_SERVICES field requires line-manager
+   * approval, so the submit page can block submission when missing.
+   */
+  onServiceManagerRequirementChange?: (
+    byFieldKey: Record<string, boolean>,
+  ) => void;
   /**
    * A side panel to show the requester's details and the chosen service's
    * approvers in, instead of inline (the submit page on wide screens).
@@ -107,7 +123,9 @@ export function FormRenderer({
   formNameToId = {},
   mode = "submit",
   systemFieldValues,
+  requesterIdentity,
   onVisibleFieldsChange,
+  onServiceManagerRequirementChange,
   panels,
 }: FormRendererProps) {
   const resolvedSystemFieldValues = systemFieldValues ?? {};
@@ -123,6 +141,9 @@ export function FormRenderer({
   // Slug of the service chosen in each access-service field, so conditions
   // can say "Service is GCP" without depending on per-environment ids.
   const [serviceSlugs, setServiceSlugs] = useState<Record<string, string>>({});
+  const [serviceManagerReq, setServiceManagerReq] = useState<
+    Record<string, boolean>
+  >({});
   const setServiceSlug = (fieldKey: string, slug: string | null) =>
     setServiceSlugs((prev) => {
       if ((prev[fieldKey] ?? null) === slug) return prev;
@@ -131,6 +152,20 @@ export function FormRenderer({
       else delete next[fieldKey];
       return next;
     });
+  const setServiceRequiresManager = (
+    fieldKey: string,
+    requiresManager: boolean | null,
+  ) =>
+    setServiceManagerReq((prev) => {
+      if ((prev[fieldKey] ?? null) === requiresManager) return prev;
+      const next = { ...prev };
+      if (requiresManager === null) delete next[fieldKey];
+      else next[fieldKey] = requiresManager;
+      return next;
+    });
+  useEffect(() => {
+    onServiceManagerRequirementChange?.(serviceManagerReq);
+  }, [serviceManagerReq, onServiceManagerRequirementChange]);
   const derived: Record<string, unknown> = {};
   for (const [fieldKey, slug] of Object.entries(serviceSlugs)) {
     if (values[fieldKey]) derived[serviceSlugKey(fieldKey)] = slug;
@@ -207,6 +242,7 @@ export function FormRenderer({
           key={field.key}
           fields={fields}
           values={resolvedSystemFieldValues}
+          requesterIdentity={requesterIdentity}
         />
       );
     }
@@ -315,7 +351,11 @@ export function FormRenderer({
             onChange={(v) => update(field.key, v)}
             formNameToId={formNameToId}
             systemFieldValues={resolvedSystemFieldValues}
+            requesterIdentity={requesterIdentity}
             onServiceSlug={(slug) => setServiceSlug(field.key, slug)}
+            onServiceRequiresManager={(req) =>
+              setServiceRequiresManager(field.key, req)
+            }
             routeTarget={panels?.route ?? null}
           />
         </div>
@@ -360,6 +400,7 @@ export function FormRenderer({
             <RequesterDetails
               fields={allSystemFields}
               values={resolvedSystemFieldValues}
+              requesterIdentity={requesterIdentity}
               stacked
             />,
             panels.requester,
@@ -380,7 +421,9 @@ function FieldInput({
   onChange,
   formNameToId,
   systemFieldValues = {},
+  requesterIdentity,
   onServiceSlug,
+  onServiceRequiresManager,
   routeTarget = null,
 }: {
   field: FormFieldDef;
@@ -390,7 +433,9 @@ function FieldInput({
   onChange: (value: unknown) => void;
   formNameToId: Record<string, string>;
   systemFieldValues?: Record<string, string>;
+  requesterIdentity?: RequesterIdentityIds;
   onServiceSlug?: (slug: string | null) => void;
+  onServiceRequiresManager?: (requiresManager: boolean | null) => void;
   /** Where to show the chosen service's approvers (a side panel). */
   routeTarget?: HTMLElement | null;
 }) {
@@ -665,7 +710,9 @@ function FieldInput({
             value={(value as string | undefined) ?? ""}
             onChange={onChange}
             onSlugChange={onServiceSlug}
+            onRequiresManagerChange={onServiceRequiresManager}
             managerName={systemFieldValues.REQUESTER_MANAGER_NAME}
+            requesterIdentity={requesterIdentity}
             routeTarget={routeTarget}
             readOnly={readOnly}
             inputBase={inputBase}
@@ -905,9 +952,9 @@ interface AccessServiceOption {
     slug?: string;
     requireManagerApproval?: boolean;
     instructions?: string | null;
-    ownerNames?: string | null;
-    cybersecurityNames?: string | null;
-    implementerNames?: string | null;
+    owners?: Array<{ id: string; name: string }>;
+    cybersecurity?: Array<{ id: string; name: string }>;
+    implementers?: Array<{ id: string; name: string }>;
   };
 }
 
@@ -919,22 +966,36 @@ interface AccessServiceOption {
 function ServiceApprovers({
   meta,
   managerName,
+  requesterIdentity,
 }: {
   meta: AccessServiceOption["publicMetadata"];
   managerName?: string;
+  requesterIdentity?: RequesterIdentityIds;
 }) {
   const stages: Array<{
     title: string;
-    people: string[];
+    people: UserQuickRef[];
     /** Shown instead of people (a skipped stage, or no one set). */
     note?: string;
     skipped?: boolean;
+    warning?: boolean;
   }> = [
     meta.requireManagerApproval
       ? {
           title: "Line manager",
-          people: managerName ? [managerName] : [],
-          note: managerName ? undefined : "Your line manager",
+          people: managerName
+            ? [
+                {
+                  id: requesterIdentity?.managerUserId,
+                  personId: requesterIdentity?.managerPersonId,
+                  name: managerName,
+                },
+              ]
+            : [],
+          note: managerName
+            ? undefined
+            : "No line manager assigned in your profile — required to submit",
+          warning: !managerName,
         }
       : {
           title: "Line manager",
@@ -942,9 +1003,9 @@ function ServiceApprovers({
           note: "Not needed for this service",
           skipped: true,
         },
-    { title: "Service owner", people: splitNames(meta.ownerNames) },
-    { title: "Cybersecurity", people: splitNames(meta.cybersecurityNames) },
-    { title: "Implementation", people: splitNames(meta.implementerNames) },
+    { title: "Service owner", people: meta.owners ?? [] },
+    { title: "Cybersecurity", people: meta.cybersecurity ?? [] },
+    { title: "Implementation", people: meta.implementers ?? [] },
   ];
   let number = 0;
   return (
@@ -974,7 +1035,9 @@ function ServiceApprovers({
                 className={`relative z-[1] flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${
                   stage.skipped
                     ? "border border-dashed border-[var(--color-hairline-strong)] bg-[var(--color-surface-soft)] text-[var(--color-stone)]"
-                    : "bg-[var(--color-ink)] text-[var(--color-canvas)]"
+                    : stage.warning
+                      ? "bg-[var(--color-coral-dark)] text-white"
+                      : "bg-[var(--color-ink)] text-[var(--color-canvas)]"
                 }`}
               >
                 {stage.skipped ? "–" : number}
@@ -996,12 +1059,21 @@ function ServiceApprovers({
                 ) : null}
                 {stage.people.length > 0 ? (
                   <div className="mt-2 flex flex-wrap gap-1.5">
-                    {stage.people.map((name) => (
-                      <PersonChip key={name} name={name} />
+                    {stage.people.map((person, idx) => (
+                      <PersonChip
+                        key={`${person.id ?? person.personId ?? person.name}-${idx}`}
+                        person={person}
+                      />
                     ))}
                   </div>
                 ) : (
-                  <p className="text-caption mt-1 text-[var(--color-stone)]">
+                  <p
+                    className={`text-caption mt-1 ${
+                      stage.warning
+                        ? "font-medium text-[var(--color-coral-dark)]"
+                        : "text-[var(--color-stone)]"
+                    }`}
+                  >
                     {stage.note ??
                       "No one assigned yet — an admin will route it"}
                   </p>
@@ -1015,13 +1087,6 @@ function ServiceApprovers({
   );
 }
 
-function splitNames(names: string | null | undefined): string[] {
-  return (names ?? "")
-    .split(",")
-    .map((n) => n.trim())
-    .filter(Boolean);
-}
-
 function initialsOf(name: string): string {
   const parts = name.split(/[\s@.]+/).filter(Boolean);
   const first = parts[0]?.[0] ?? "?";
@@ -1029,20 +1094,31 @@ function initialsOf(name: string): string {
   return (first + last).toUpperCase();
 }
 
-function PersonChip({ name }: { name: string }) {
-  return (
+function PersonChip({ person }: { person: UserQuickRef }) {
+  const chip = (
     <span
-      title={name}
-      className="text-caption inline-flex max-w-full items-center gap-1.5 rounded-full border border-[var(--color-hairline)] bg-[var(--color-canvas)] py-0.5 pr-2.5 pl-0.5 text-[var(--color-ink)]"
+      title={person.name}
+      className="text-caption inline-flex max-w-full items-center gap-1.5 rounded-full border border-[var(--color-hairline)] bg-[var(--color-canvas)] py-0.5 pr-2.5 pl-0.5 text-[var(--color-ink)] transition-colors hover:border-[var(--color-hairline-strong)]"
     >
       <span
         aria-hidden
         className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[var(--color-hairline)] text-[9px] font-semibold text-[var(--color-charcoal)]"
       >
-        {initialsOf(name)}
+        {initialsOf(person.name)}
       </span>
-      <span className="truncate">{name}</span>
+      <span className="truncate">{person.name}</span>
     </span>
+  );
+  if (!person.id && !person.personId) return chip;
+  return (
+    <UserQuickCard
+      userId={person.id}
+      personId={person.personId}
+      name={person.name}
+      className="max-w-full no-underline"
+    >
+      {chip}
+    </UserQuickCard>
   );
 }
 
@@ -1054,10 +1130,12 @@ function PersonChip({ name }: { name: string }) {
 function RequesterDetails({
   fields,
   values,
+  requesterIdentity,
   stacked = false,
 }: {
   fields: FormFieldDef[];
   values: Record<string, string>;
+  requesterIdentity?: RequesterIdentityIds;
   /** One column, for a narrow side panel. */
   stacked?: boolean;
 }) {
@@ -1085,7 +1163,14 @@ function RequesterDetails({
               Requested by
             </p>
             <p className="text-body-sm-medium truncate text-[var(--color-ink)]">
-              {name || email || "Not found in Active Directory"}
+              {name || email ? (
+                <UserQuickCard
+                  userId={requesterIdentity?.requesterUserId}
+                  name={name || email || ""}
+                />
+              ) : (
+                "Not found in Active Directory"
+              )}
             </p>
             {name && email ? (
               <p className="text-caption truncate text-[var(--color-stone)]">
@@ -1109,7 +1194,9 @@ function RequesterDetails({
           }`}
         >
           {others.map((f) => {
-            const value = values[keyOf(f)];
+            const systemKey = keyOf(f);
+            const value = values[systemKey];
+            const isManager = systemKey === "REQUESTER_MANAGER_NAME";
             return (
               <div key={f.key} className="min-w-0">
                 <dt className="text-caption text-[var(--color-stone)]">
@@ -1122,7 +1209,19 @@ function RequesterDetails({
                       : "font-normal text-[var(--color-stone)]"
                   }`}
                 >
-                  {value || "Not found in Active Directory"}
+                  {value ? (
+                    isManager ? (
+                      <UserQuickCard
+                        userId={requesterIdentity?.managerUserId}
+                        personId={requesterIdentity?.managerPersonId}
+                        name={value}
+                      />
+                    ) : (
+                      value
+                    )
+                  ) : (
+                    "Not found in Active Directory"
+                  )}
                 </dd>
               </div>
             );
@@ -1144,7 +1243,9 @@ function AccessServiceCombobox({
   value,
   onChange,
   onSlugChange,
+  onRequiresManagerChange,
   managerName,
+  requesterIdentity,
   routeTarget,
   readOnly,
   inputBase,
@@ -1153,8 +1254,10 @@ function AccessServiceCombobox({
   value: string;
   onChange: (v: unknown) => void;
   onSlugChange?: (slug: string | null) => void;
+  onRequiresManagerChange?: (requiresManager: boolean | null) => void;
   /** The requester's line manager, named on the approval path. */
   managerName?: string;
+  requesterIdentity?: RequesterIdentityIds;
   /** Shows the approval path there (a side panel) instead of here. */
   routeTarget?: HTMLElement | null;
   readOnly: boolean;
@@ -1179,9 +1282,15 @@ function AccessServiceCombobox({
   // Tell the form which service is chosen (by slug) so conditions such as
   // "show Project when Service is GCP" update as soon as it resolves.
   const selectedSlug = selected?.publicMetadata.slug ?? null;
+  const selectedRequiresManager = selected
+    ? Boolean(selected.publicMetadata.requireManagerApproval)
+    : null;
   useEffect(() => {
     onSlugChange?.(selectedSlug);
   }, [selectedSlug, onSlugChange]);
+  useEffect(() => {
+    onRequiresManagerChange?.(selectedRequiresManager);
+  }, [selectedRequiresManager, onRequiresManagerChange]);
 
   // Resolve label for current value on mount / value change
   useEffect(() => {
@@ -1386,6 +1495,7 @@ function AccessServiceCombobox({
             <ServiceApprovers
               meta={selected.publicMetadata}
               managerName={managerName}
+              requesterIdentity={requesterIdentity}
             />,
             routeTarget,
           )
@@ -1393,6 +1503,7 @@ function AccessServiceCombobox({
           <ServiceApprovers
             meta={selected.publicMetadata}
             managerName={managerName}
+            requesterIdentity={requesterIdentity}
           />
         )
       ) : null}

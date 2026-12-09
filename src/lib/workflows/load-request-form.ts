@@ -5,7 +5,8 @@ import { getCurrentUserId } from "@/lib/auth/session";
 import { FEATURE_FLAGS } from "@/lib/features/feature-flag-keys";
 import { requireFeature } from "@/lib/features/server";
 import { PERMISSIONS } from "@/core/domain/value-objects/permission-key";
-import { resolveRequesterSystemFields } from "@/core/use-cases/workflow/engine/requester-system-fields";
+import { workflowLineManagerRequirement } from "@/core/domain/workflow/line-manager";
+import { resolveRequesterSystemContext } from "@/core/use-cases/workflow/engine/requester-system-fields";
 import { prepareRequesterLineManager } from "./prepare-line-manager";
 import { requirePermission } from "@/lib/permissions/server";
 
@@ -26,6 +27,11 @@ export async function loadRequestFormData(formId: string) {
     },
     include: {
       publishedVersion: { select: { schemaJson: true, versionNumber: true } },
+      workflowDefinition: {
+        select: {
+          publishedVersion: { select: { graphJson: true } },
+        },
+      },
     },
   });
 
@@ -67,7 +73,21 @@ export async function loadRequestFormData(formId: string) {
   // Link the line manager from Active Directory if it isn't yet.
   await prepareRequesterLineManager(userId, { ensureAccount: false });
 
-  const systemFieldValues = await resolveRequesterSystemFields(prisma, userId);
+  const systemContext = await resolveRequesterSystemContext(prisma, userId);
+  const lineManagerRequirement = workflowLineManagerRequirement(
+    form.workflowDefinition.publishedVersion?.graphJson as never,
+  );
 
-  return { form, orgUsers, formNameToId, systemFieldValues };
+  return {
+    form,
+    orgUsers,
+    formNameToId,
+    systemFieldValues: systemContext.values,
+    requesterIdentity: {
+      requesterUserId: systemContext.requesterUserId,
+      managerUserId: systemContext.managerUserId,
+      managerPersonId: systemContext.managerPersonId,
+    },
+    lineManagerRequirement,
+  };
 }

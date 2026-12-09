@@ -1,5 +1,8 @@
 import { describe, it, expect } from "vitest";
-import { lineManagerPersonId } from "../line-manager";
+import {
+  lineManagerPersonId,
+  workflowLineManagerRequirement,
+} from "../line-manager";
 
 describe("lineManagerPersonId", () => {
   it("uses the manager from the directory first", () => {
@@ -37,5 +40,69 @@ describe("lineManagerPersonId", () => {
         orgUnitManagerId: null,
       }),
     ).toBeNull();
+  });
+});
+
+describe("workflowLineManagerRequirement", () => {
+  it("returns never when no step assigns REQUESTER_MANAGER", () => {
+    expect(
+      workflowLineManagerRequirement({
+        steps: [
+          {
+            type: "APPROVAL",
+            config: { type: "APPROVAL", assignees: [{ kind: "USER" }] },
+          },
+        ],
+      }),
+    ).toEqual({ kind: "never" });
+  });
+
+  it("returns always when a human step unconditionally uses REQUESTER_MANAGER", () => {
+    expect(
+      workflowLineManagerRequirement({
+        steps: [
+          {
+            type: "APPROVAL",
+            config: {
+              type: "APPROVAL",
+              assignees: [{ kind: "REQUESTER_MANAGER" }],
+            },
+          },
+        ],
+      }),
+    ).toEqual({ kind: "always" });
+  });
+
+  it("returns when_service_requires when gated on an access service field", () => {
+    expect(
+      workflowLineManagerRequirement({
+        steps: [
+          {
+            type: "APPROVAL",
+            config: {
+              type: "APPROVAL",
+              assignees: [{ kind: "REQUESTER_MANAGER" }],
+              onlyWhenServiceRequiresManagerApproval: "service",
+            },
+          },
+        ],
+      }),
+    ).toEqual({ kind: "when_service_requires", serviceFieldKeys: ["service"] });
+  });
+
+  it("returns never when REQUESTER_MANAGER is wrapped in a FALLBACK spec", () => {
+    expect(
+      workflowLineManagerRequirement({
+        steps: [
+          {
+            type: "APPROVAL",
+            config: {
+              type: "APPROVAL",
+              assignees: [{ kind: "FALLBACK" }],
+            },
+          },
+        ],
+      }),
+    ).toEqual({ kind: "never" });
   });
 });

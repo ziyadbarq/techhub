@@ -11,12 +11,20 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
 vi.mock("@/components/workflows/form-renderer", () => ({
   FormRenderer: ({
     onVisibleFieldsChange,
+    onServiceManagerRequirementChange,
   }: {
     onVisibleFieldsChange: (keys: string[]) => void;
+    onServiceManagerRequirementChange?: (
+      byField: Record<string, boolean>,
+    ) => void;
   }) => {
     useEffect(
       () => onVisibleFieldsChange(["manager"]),
       [onVisibleFieldsChange],
+    );
+    useEffect(
+      () => onServiceManagerRequirementChange?.({ service: true }),
+      [onServiceManagerRequirementChange],
     );
     return null;
   },
@@ -91,5 +99,27 @@ describe("requester information submission", () => {
       ).length,
     ).toBeGreaterThan(0);
     expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("blocks submission when the chosen service requires a line manager and none is assigned", () => {
+    render(
+      <SubmitRequestForm
+        formId="form"
+        schema={{ fields: [] }}
+        users={[]}
+        systemFieldValues={{}}
+        lineManagerRequirement={{
+          kind: "when_service_requires",
+          serviceFieldKeys: ["service"],
+        }}
+      />,
+    );
+    const button = screen.getAllByRole("button", { name: "Submit request" })[1];
+    expect(button.hasAttribute("disabled")).toBe(true);
+    expect(
+      screen.getAllByText(
+        "You cannot submit this request because you do not have an active line manager assigned in your profile. Contact your administrator.",
+      ).length,
+    ).toBeGreaterThan(0);
   });
 });

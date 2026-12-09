@@ -13,7 +13,13 @@
  * preview.
  */
 
+export interface StepPersonRef {
+  id?: string | null;
+  name: string;
+}
+
 export interface StepActor {
+  id?: string | null;
   name: string;
   /** "Approved", "Rejected", "Completed", "Acknowledged". */
   action: string;
@@ -21,19 +27,21 @@ export interface StepActor {
 }
 
 export type StepPeople =
-  | { state: "done"; actors: StepActor[]; assigned: string[] }
-  | { state: "waiting"; assigned: string[] }
-  | { state: "upcoming"; expected: string[] };
+  | { state: "done"; actors: StepActor[]; assigned: StepPersonRef[] }
+  | { state: "waiting"; assigned: StepPersonRef[] }
+  | { state: "upcoming"; expected: StepPersonRef[] };
 
 export interface StepPeopleContext {
   nameOfUser: (userId: string) => string | null;
   roleLabel: (roleId: string) => string | null;
   fieldLabel: (fieldKey: string) => string;
   fieldValues: Record<string, unknown>;
+  requesterId?: string | null;
   requesterName: string | null;
+  managerId?: string | null;
   managerName: string | null;
-  /** Names of the people in a role of the service chosen in a field. */
-  serviceAssignees: (fieldKey: string, role: string) => string[];
+  /** People in a role of the service chosen in a field. */
+  serviceAssignees: (fieldKey: string, role: string) => StepPersonRef[];
 }
 
 const SERVICE_ROLE_LABEL: Record<string, string> = {
@@ -63,34 +71,45 @@ function asList(value: unknown): string[] {
   return typeof value === "string" && value ? [value] : [];
 }
 
-function names(ids: readonly string[], ctx: StepPeopleContext): string[] {
-  return ids
-    .map((id) => ctx.nameOfUser(id))
-    .filter((name): name is string => !!name);
+function userRefs(
+  ids: readonly string[],
+  ctx: StepPeopleContext,
+): StepPersonRef[] {
+  const refs: StepPersonRef[] = [];
+  for (const id of ids) {
+    const name = ctx.nameOfUser(id);
+    if (name) refs.push({ id, name });
+  }
+  return refs;
 }
 
 /** The people (or a description of them) one assignee spec points to. */
-function expectedFor(raw: unknown, ctx: StepPeopleContext): string[] {
+function expectedFor(raw: unknown, ctx: StepPeopleContext): StepPersonRef[] {
   const spec = (raw ?? {}) as Record<string, unknown>;
   switch (spec.kind) {
     case "USER": {
-      const name = ctx.nameOfUser(String(spec.userId ?? ""));
-      return name ? [name] : [];
+      const id = String(spec.userId ?? "");
+      const name = ctx.nameOfUser(id);
+      return name ? [{ id, name }] : [];
     }
     case "ROLE": {
       const role = ctx.roleLabel(String(spec.roleId ?? ""));
-      return [role ? `Anyone with the ${role} role` : "A role"];
+      return [{ name: role ? `Anyone with the ${role} role` : "A role" }];
     }
     case "REQUESTER":
-      return [ctx.requesterName ?? "The requester"];
+      return ctx.requesterName
+        ? [{ id: ctx.requesterId ?? null, name: ctx.requesterName }]
+        : [{ name: "The requester" }];
     case "REQUESTER_MANAGER":
-      return [ctx.managerName ?? "Requester's line manager"];
+      return ctx.managerName
+        ? [{ id: ctx.managerId ?? null, name: ctx.managerName }]
+        : [{ name: "Requester's line manager" }];
     case "FIELD_USER": {
       const key = String(spec.fieldKey ?? "");
-      const picked = names(asList(ctx.fieldValues[key]), ctx);
+      const picked = userRefs(asList(ctx.fieldValues[key]), ctx);
       return picked.length > 0
         ? picked
-        : [`The person in ${ctx.fieldLabel(key)}`];
+        : [{ name: `The person in ${ctx.fieldLabel(key)}` }];
     }
     case "ACCESS_SERVICE_ROLE": {
       const key = String(spec.serviceSnapshotKey ?? "");
@@ -99,7 +118,9 @@ function expectedFor(raw: unknown, ctx: StepPeopleContext): string[] {
       return people.length > 0
         ? people
         : [
-            `${SERVICE_ROLE_LABEL[role] ?? "Service owner"} of the chosen service`,
+            {
+              name: `${SERVICE_ROLE_LABEL[role] ?? "Service owner"} of the chosen service`,
+            },
           ];
     }
     case "OPTION_USERS": {
@@ -107,15 +128,15 @@ function expectedFor(raw: unknown, ctx: StepPeopleContext): string[] {
       const options = (spec.options ?? {}) as Record<string, unknown>;
       const chosen = asList(ctx.fieldValues[key]);
       const ids = chosen.flatMap((option) => asList(options[option]));
-      const people = names(ids, ctx);
+      const people = userRefs(ids, ctx);
       return people.length > 0
         ? people
-        : [`Whoever is chosen in ${ctx.fieldLabel(key)}`];
+        : [{ name: `Whoever is chosen in ${ctx.fieldLabel(key)}` }];
     }
     case "FALLBACK": {
       const primary = expectedFor(spec.primary, ctx);
       const fallbackKey = String(spec.fallbackFieldKey ?? "");
-      const fallback = names(asList(ctx.fieldValues[fallbackKey]), ctx);
+      const fallback = userRefs(asList(ctx.fieldValues[fallbackKey]), ctx);
       // The manager when there is one, else the person picked instead.
       return ctx.managerName || fallback.length === 0 ? primary : fallback;
     }
@@ -128,9 +149,19 @@ function expectedFor(raw: unknown, ctx: StepPeopleContext): string[] {
 export function expectedAssignees(
   assignees: unknown,
   ctx: StepPeopleContext,
-): string[] {
+): StepPersonRef[] {
   if (!Array.isArray(assignees)) return [];
-  return [...new Set(assignees.flatMap((spec) => expectedFor(spec, ctx)))];
+  const seen = new Set<string>();
+  const result: StepPersonRef[] = [];
+  for (const spec of assignees) {
+    for (const ref of expectedFor(spec, ctx)) {
+      const key = ref.id ? `id:${ref.id}` : `name:${ref.name}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      result.push(ref);
+    }
+  }
+  return result;
 }
 
 /** "Ahmed, Sara and 2 others" — keeps a step card to one line. */

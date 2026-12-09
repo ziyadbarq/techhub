@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { Button, Card, TextArea } from "@/components/design";
+import { UserQuickCard } from "./user-quick-card";
 
 interface User {
   id: string;
@@ -193,8 +194,11 @@ export function CommentThread({ requestId }: { requestId: string }) {
                   </a>
                   <span className="text-caption text-stone">
                     {formatBytes(a.byteSize)} ·{" "}
-                    {a.uploadedBy.name || a.uploadedBy.email} ·{" "}
-                    {new Date(a.createdAt).toLocaleString()}
+                    <UserQuickCard
+                      userId={a.uploadedBy.id}
+                      name={a.uploadedBy.name || a.uploadedBy.email}
+                    />{" "}
+                    · {new Date(a.createdAt).toLocaleString()}
                   </span>
                 </li>
               ))}
@@ -216,7 +220,10 @@ export function CommentThread({ requestId }: { requestId: string }) {
             >
               <div className="flex items-baseline justify-between gap-3">
                 <p className="text-body-sm-medium text-ink">
-                  {c.author.name || c.author.email}
+                  <UserQuickCard
+                    userId={c.author.id}
+                    name={c.author.name || c.author.email}
+                  />
                 </p>
                 <span className="text-caption text-stone">
                   {new Date(c.createdAt).toLocaleString()}

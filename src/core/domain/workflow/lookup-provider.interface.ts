@@ -6,7 +6,13 @@ import type { Tx } from "@/core/repositories/workflow/types";
  * Private data (assignee IDs, internal config) must NEVER be exposed.
  */
 export interface LookupPublicMetadata {
-  [key: string]: string | number | boolean | null | undefined;
+  [key: string]:
+    | string
+    | number
+    | boolean
+    | Array<{ id: string; name: string }>
+    | null
+    | undefined;
 }
 
 /** A single option returned by a lookup data source */

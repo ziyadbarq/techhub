@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { AnimatedCount, Badge, Card, LinkButton } from "@/components/design";
 import { AutoRefresh } from "@/components/workflows/auto-refresh";
 import { InboxQuickActions } from "@/components/workflows/inbox-quick-actions";
+import { UserQuickCard } from "@/components/workflows/user-quick-card";
 import { prisma } from "@/infrastructure/database/prisma/client";
 import { getCurrentUserId } from "@/lib/auth/session";
 import { FEATURE_FLAGS } from "@/lib/features/feature-flag-keys";
@@ -36,7 +37,7 @@ export default async function InboxPage() {
           createdAt: true,
           submittedAt: true,
           form: { select: { name: true } },
-          requester: { select: { name: true, email: true } },
+          requester: { select: { id: true, name: true, email: true } },
         },
       },
       workflowVersion: { select: { graphJson: true } },
@@ -101,31 +102,37 @@ export default async function InboxPage() {
                 className="transition-shadow hover:shadow-[var(--shadow-2)]"
               >
                 <div className="flex flex-wrap items-start justify-between gap-4">
-                  <Link
-                    href={`/workflows/requests/${s.request.id}`}
-                    className="min-w-0 flex-1"
-                  >
-                    <p className="text-caption text-stone font-mono">
-                      {s.request.referenceNumber}
-                    </p>
-                    <h3 className="text-h5 text-ink mt-1 hover:underline">
-                      {s.request.form.name}
-                    </h3>
-                    <p className="text-body-sm text-slate mt-1">
-                      <span className="text-charcoal font-medium">
-                        {stepNameByInstance.get(s.id)}
-                      </span>
-                      {s.activatedAt
-                        ? ` · activated ${new Date(s.activatedAt).toLocaleString()}`
-                        : null}
-                    </p>
+                  <div className="min-w-0 flex-1">
+                    <Link
+                      href={`/workflows/requests/${s.request.id}`}
+                      className="block"
+                    >
+                      <p className="text-caption text-stone font-mono">
+                        {s.request.referenceNumber}
+                      </p>
+                      <h3 className="text-h5 text-ink mt-1 hover:underline">
+                        {s.request.form.name}
+                      </h3>
+                      <p className="text-body-sm text-slate mt-1">
+                        <span className="text-charcoal font-medium">
+                          {stepNameByInstance.get(s.id)}
+                        </span>
+                        {s.activatedAt
+                          ? ` · activated ${new Date(s.activatedAt).toLocaleString()}`
+                          : null}
+                      </p>
+                    </Link>
                     <p className="text-caption text-stone mt-1">
                       Requester:{" "}
-                      <span className="text-charcoal">
-                        {s.request.requester.name || s.request.requester.email}
-                      </span>
+                      <UserQuickCard
+                        userId={s.request.requester.id}
+                        name={
+                          s.request.requester.name || s.request.requester.email
+                        }
+                        className="text-charcoal"
+                      />
                     </p>
-                  </Link>
+                  </div>
                   <div className="flex shrink-0 flex-col items-end gap-2">
                     <Badge tone="purple">Action needed</Badge>
                     <InboxQuickActions

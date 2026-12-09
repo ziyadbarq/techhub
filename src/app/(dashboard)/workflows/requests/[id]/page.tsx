@@ -5,6 +5,10 @@ import { notFound, redirect } from "next/navigation";
 
 import { Badge, Card, LinkButton } from "@/components/design";
 import { CommentThread } from "@/components/workflows/comment-thread";
+import {
+  UserQuickCard,
+  UserQuickList,
+} from "@/components/workflows/user-quick-card";
 import { WorkflowGraph } from "@/components/workflows/workflow-graph";
 import { workflowLabel } from "@/components/workflows/status-label";
 import { prisma } from "@/infrastructure/database/prisma/client";
@@ -170,7 +174,9 @@ export default async function RequestDetailPage({
   const serviceSnapshots = await prisma.accessServiceRequestSnapshot.findMany({
     where: { requestId: req.id },
     include: {
-      assigneeRows: { select: { userName: true, userEmail: true, role: true } },
+      assigneeRows: {
+        select: { userId: true, userName: true, userEmail: true, role: true },
+      },
     },
   });
   // Map from field key to snapshotted service name
@@ -199,7 +205,7 @@ export default async function RequestDetailPage({
         stepInstanceId: true,
         action: true,
         payloadJson: true,
-        actor: { select: { name: true, email: true } },
+        actor: { select: { id: true, name: true, email: true } },
       },
     }),
     prisma.role.findMany({
@@ -223,13 +229,18 @@ export default async function RequestDetailPage({
         return field ? `“${field.label}”` : `“${key}”`;
       },
       fieldValues,
+      requesterId: req.requester.id,
       requesterName: req.requester.name || req.requester.email,
+      managerId: requesterSnapshot?.managerUserId ?? null,
       managerName: requesterSnapshot?.managerName ?? null,
       serviceAssignees: (fieldKey, role) =>
         serviceSnapshots
           .find((snap) => snap.sourceFieldKey === fieldKey)
           ?.assigneeRows.filter((row) => row.role === role)
-          .map((row) => row.userName || row.userEmail) ?? [],
+          .map((row) => ({
+            id: row.userId,
+            name: row.userName || row.userEmail,
+          })) ?? [],
     },
   });
 
@@ -315,11 +326,11 @@ export default async function RequestDetailPage({
           : undefined;
       const people =
         f.type === "USER_PICKER" && typeof value === "string"
-          ? [userNameById.get(value) ?? value]
+          ? [{ id: value, name: userNameById.get(value) ?? value }]
           : f.type === "MULTI_USER_PICKER" && Array.isArray(value)
-            ? value.map((id) =>
-                typeof id === "string" ? (userNameById.get(id) ?? id) : "",
-              )
+            ? value
+                .filter((id): id is string => typeof id === "string" && !!id)
+                .map((id) => ({ id, name: userNameById.get(id) ?? id }))
             : null;
       const empty =
         !serviceName && (isBlank(value) || (people !== null && !people.length));
@@ -330,7 +341,7 @@ export default async function RequestDetailPage({
         (typeof value === "string" && value.length > 60);
       let node: ReactNode;
       if (serviceName) node = serviceName;
-      else if (people) node = people.filter(Boolean).join(", ");
+      else if (people) node = <UserQuickList users={people} max={10} />;
       else if (f.type === "FILE") node = <FileList value={value} />;
       else if (linkInfo)
         node = (
@@ -609,7 +620,10 @@ export default async function RequestDetailPage({
                 </span>
                 <div className="min-w-0">
                   <p className="text-body-sm-medium text-ink truncate">
-                    {requesterName}
+                    <UserQuickCard
+                      userId={req.requester.id}
+                      name={requesterName}
+                    />
                   </p>
                   <p className="text-caption text-stone truncate">
                     {requesterEmail}
@@ -619,9 +633,11 @@ export default async function RequestDetailPage({
               {systemFieldSnapshotValues.REQUESTER_MANAGER_NAME ? (
                 <p className="text-caption text-stone mt-3 border-t border-[var(--color-hairline-soft)] pt-3">
                   Line manager{" "}
-                  <span className="text-ink font-medium">
-                    {systemFieldSnapshotValues.REQUESTER_MANAGER_NAME}
-                  </span>
+                  <UserQuickCard
+                    userId={requesterSnapshot?.managerUserId ?? null}
+                    name={systemFieldSnapshotValues.REQUESTER_MANAGER_NAME}
+                    className="text-ink font-medium"
+                  />
                 </p>
               ) : null}
             </div>
@@ -704,13 +720,15 @@ function buildStepPeople(input: {
     id: string;
     stepKey: string;
     status: string;
-    snapshots: Array<{ user: { name: string | null; email: string } }>;
+    snapshots: Array<{
+      user: { id: string; name: string | null; email: string };
+    }>;
   }>;
   decisions: Array<{
     stepInstanceId: string | null;
     action: string;
     payloadJson: unknown;
-    actor: { name: string | null; email: string } | null;
+    actor: { id: string; name: string | null; email: string } | null;
   }>;
   context: StepPeopleContext;
 }): Record<string, StepPeople> {
@@ -730,7 +748,10 @@ function buildStepPeople(input: {
       };
       continue;
     }
-    const assigned = instance.snapshots.map((s) => s.user.name || s.user.email);
+    const assigned = instance.snapshots.map((s) => ({
+      id: s.user.id,
+      name: s.user.name || s.user.email,
+    }));
     if (instance.status === "ACTIVE" || instance.status === "PENDING") {
       people[step.key] = { state: "waiting", assigned };
       continue;
@@ -738,6 +759,7 @@ function buildStepPeople(input: {
     const actors: StepActor[] = input.decisions
       .filter((d) => d.stepInstanceId === instance.id && d.actor)
       .map((d) => ({
+        id: d.actor!.id,
         name: d.actor!.name || d.actor!.email,
         action: actionLabel(d.action) ?? "Acted",
         asFormOwner:
