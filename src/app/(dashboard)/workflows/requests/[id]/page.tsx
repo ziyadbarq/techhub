@@ -98,7 +98,10 @@ export default async function RequestDetailPage({
     orderBy: { createdAt: "asc" },
     include: {
       snapshots: {
-        select: { user: { select: { id: true, name: true, email: true } } },
+        select: {
+          viaDelegationChainJson: true,
+          user: { select: { id: true, name: true, email: true } },
+        },
       },
     },
   });
@@ -721,6 +724,7 @@ function buildStepPeople(input: {
     stepKey: string;
     status: string;
     snapshots: Array<{
+      viaDelegationChainJson?: unknown;
       user: { id: string; name: string | null; email: string };
     }>;
   }>;
@@ -748,10 +752,25 @@ function buildStepPeople(input: {
       };
       continue;
     }
-    const assigned = instance.snapshots.map((s) => ({
-      id: s.user.id,
-      name: s.user.name || s.user.email,
-    }));
+    const assigned = instance.snapshots.map((s) => {
+      const chain = Array.isArray(s.viaDelegationChainJson)
+        ? s.viaDelegationChainJson.filter(
+            (id): id is string => typeof id === "string" && !!id,
+          )
+        : [];
+      const originalId =
+        chain.length > 1 && chain[0] !== s.user.id ? chain[0] : null;
+      return {
+        id: s.user.id,
+        name: s.user.name || s.user.email,
+        delegatedFrom: originalId
+          ? {
+              id: originalId,
+              name: input.context.nameOfUser(originalId) ?? originalId,
+            }
+          : null,
+      };
+    });
     if (instance.status === "ACTIVE" || instance.status === "PENDING") {
       people[step.key] = { state: "waiting", assigned };
       continue;

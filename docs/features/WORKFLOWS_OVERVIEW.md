@@ -215,15 +215,11 @@ HTTP cron endpoints (`/api/workflow/cron/*`) remain as manual triggers protected
 
 ## What's deferred / not yet done
 
-- **Migration** — must be applied to a running DB (`npx prisma migrate dev --name add_workflow_engine`); deferred from PR 1 until a postgres is reachable on `localhost:5434`
 - **DB triggers for append-only enforcement** — currently application-layer only (PRD Phase 00 invariant 1)
-- **REQUESTER_MANAGER resolver** — stub; needs HR manager-chain
 - **GROUP / DYNAMIC / ESCALATION_CHAIN resolvers** — not implemented (out of scope for v1)
-- **Visual form + workflow builders** — Phase 05; basic JSON-editor admin pages are in place
-- **Change Management seed (cm-seed.ts)** — the donor app's full CR/AR/IR/CFR seed has not been ported yet. Run it manually from `flowbit/` if needed for demos; production seed remains lean
+- **Change Management seed (cm-seed.ts)** — the donor app's full CR/AR/IR/CFR seed has not been ported yet; production seed remains lean
 - **Action gating ("Phase 06")** — intercepting existing TechHub actions (asset assignment, license allocation, etc.) and routing them through workflows; planned future work
 - **Expression DSL evaluator** — full implementation lives in `expression-evaluator.service.ts`; complex grammar tests are sparse
-- **Donor `flowbit/` directory** — kept in repo root as a reference during integration. Safe to delete once the merged version is validated end-to-end
 
 ## Quick smoke test (after migration + flag on)
 

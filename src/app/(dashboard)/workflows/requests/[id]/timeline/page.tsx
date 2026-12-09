@@ -20,7 +20,10 @@ import type { ReactNode } from "react";
 import { notFound, redirect } from "next/navigation";
 
 import { Badge, Card, LinkButton } from "@/components/design";
-import { UserQuickCard } from "@/components/workflows/user-quick-card";
+import {
+  UserQuickCard,
+  UserQuickList,
+} from "@/components/workflows/user-quick-card";
 import { prisma } from "@/infrastructure/database/prisma/client";
 import { getCurrentUserId } from "@/lib/auth/session";
 import { FEATURE_FLAGS } from "@/lib/features/feature-flag-keys";
@@ -531,10 +534,12 @@ function renderValue(
       "A removed service"
     );
   }
-  if (def?.type === "USER_PICKER") {
-    return asIds(v)
-      .map((id) => ctx.userName.get(id) ?? "A removed user")
-      .join(", ");
+  if (def?.type === "USER_PICKER" || def?.type === "MULTI_USER_PICKER") {
+    const refs = asIds(v).map((id) => ({
+      id: ctx.userName.has(id) ? id : null,
+      name: ctx.userName.get(id) ?? "A removed user",
+    }));
+    return <UserQuickList users={refs} max={10} />;
   }
   if (def?.type === "FILE" && Array.isArray(v)) {
     const files = v.filter(

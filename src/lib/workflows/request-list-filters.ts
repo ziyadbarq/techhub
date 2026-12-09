@@ -11,6 +11,7 @@
 export const QUICK_FILTERS = [
   "all",
   "waiting",
+  "unassigned",
   "open",
   "on_hold",
   "returned",
@@ -22,6 +23,7 @@ export type QuickFilter = (typeof QUICK_FILTERS)[number];
 export const QUICK_FILTER_LABEL: Record<QuickFilter, string> = {
   all: "All",
   waiting: "Waiting for me",
+  unassigned: "Unassigned",
   open: "Open",
   on_hold: "On hold",
   returned: "Returned",
@@ -60,6 +62,13 @@ export function quickFilterWhere(filter: QuickFilter, userId: string) {
         status: { in: [...OPEN_STATUSES] },
         stepInstances: {
           some: { status: "ACTIVE" as const, snapshots: { some: { userId } } },
+        },
+      };
+    case "unassigned":
+      return {
+        status: { in: [...OPEN_STATUSES] },
+        stepInstances: {
+          some: { status: "ACTIVE" as const, snapshots: { none: {} } },
         },
       };
     case "open":

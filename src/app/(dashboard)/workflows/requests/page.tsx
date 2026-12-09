@@ -88,6 +88,7 @@ function initials(name: string): string {
 
 const EMPTY: Record<string, string> = {
   waiting: "Nothing is waiting for you. You're all caught up.",
+  unassigned: "No unassigned requests right now.",
   open: "No open requests here.",
   on_hold: "No requests are on hold.",
   returned: "No requests are back with their requester.",
@@ -147,48 +148,58 @@ export default async function RequestsListPage({
   const pageCount = Math.max(1, Math.ceil(listTotal / PAGE_SIZE));
   const page = Math.min(requestedPage, pageCount);
 
-  const [requests, byStatus, waitingCount, savedFilters, formsForFilter] =
-    await Promise.all([
-      prisma.request.findMany({
-        where: listWhere,
-        include: {
-          form: { select: { name: true } },
-          requester: { select: { id: true, name: true, email: true } },
-          holdReason: { select: { label: true } },
-          stepInstances: {
-            where: { status: "ACTIVE" },
-            select: {
-              stepKey: true,
-              snapshots: {
-                select: {
-                  user: { select: { id: true, name: true, email: true } },
-                },
+  const [
+    requests,
+    byStatus,
+    waitingCount,
+    unassignedCount,
+    savedFilters,
+    formsForFilter,
+  ] = await Promise.all([
+    prisma.request.findMany({
+      where: listWhere,
+      include: {
+        form: { select: { name: true } },
+        requester: { select: { id: true, name: true, email: true } },
+        holdReason: { select: { label: true } },
+        stepInstances: {
+          where: { status: "ACTIVE" },
+          select: {
+            stepKey: true,
+            snapshots: {
+              select: {
+                user: { select: { id: true, name: true, email: true } },
               },
             },
           },
         },
-        orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
-        skip: (page - 1) * PAGE_SIZE,
-        take: PAGE_SIZE,
-      }),
-      prisma.request.groupBy({ by: ["status"], where: base, _count: true }),
-      prisma.request.count({
-        where: { AND: [base, quickFilterWhere("waiting", userId)] },
-      }),
-      prisma.savedFilter.findMany({
-        where: { userId },
-        orderBy: { name: "asc" },
-      }),
-      prisma.form.findMany({
-        select: { id: true, name: true },
-        orderBy: { name: "asc" },
-      }),
-    ]);
+      },
+      orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
+      skip: (page - 1) * PAGE_SIZE,
+      take: PAGE_SIZE,
+    }),
+    prisma.request.groupBy({ by: ["status"], where: base, _count: true }),
+    prisma.request.count({
+      where: { AND: [base, quickFilterWhere("waiting", userId)] },
+    }),
+    prisma.request.count({
+      where: { AND: [base, quickFilterWhere("unassigned", userId)] },
+    }),
+    prisma.savedFilter.findMany({
+      where: { userId },
+      orderBy: { name: "asc" },
+    }),
+    prisma.form.findMany({
+      select: { id: true, name: true },
+      orderBy: { name: "asc" },
+    }),
+  ]);
 
   // Counts for the quick filters.
   const counts: Record<QuickFilter, number> = {
     all: 0,
     waiting: waitingCount,
+    unassigned: unassignedCount,
     open: 0,
     on_hold: 0,
     returned: 0,
@@ -322,9 +333,15 @@ export default async function RequestsListPage({
           />
         </div>
         <nav aria-label="Filter by status" className="flex flex-wrap gap-1.5">
-          {QUICK_FILTERS.map((f) => {
+          {QUICK_FILTERS.filter(
+            (f) =>
+              f !== "unassigned" ||
+              counts.unassigned > 0 ||
+              filter === "unassigned",
+          ).map((f) => {
             const active = f === filter;
             const attention = f === "waiting" && counts.waiting > 0;
+            const warning = f === "unassigned" && counts.unassigned > 0;
             return (
               <Link
                 key={f}
@@ -341,9 +358,11 @@ export default async function RequestsListPage({
                   className={`rounded-full px-1.5 text-[11px] font-semibold tabular-nums ${
                     active
                       ? "bg-white/20"
-                      : attention
-                        ? "bg-blue-600 text-white"
-                        : "bg-[var(--color-surface-soft)] text-[var(--color-stone)]"
+                      : warning
+                        ? "bg-amber-600 text-white"
+                        : attention
+                          ? "bg-blue-600 text-white"
+                          : "bg-[var(--color-surface-soft)] text-[var(--color-stone)]"
                   }`}
                 >
                   {counts[f]}

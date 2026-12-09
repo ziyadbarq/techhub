@@ -1,5 +1,6 @@
 import { LinkButton } from "@/components/design";
 import { SearchableRows } from "@/components/ui/list-controls";
+import { UserQuickCard } from "@/components/workflows/user-quick-card";
 import { prisma } from "@/infrastructure/database/prisma/client";
 import { FEATURE_FLAGS } from "@/lib/features/feature-flag-keys";
 import { requireFeature } from "@/lib/features/server";
@@ -135,7 +136,10 @@ export default async function AdminUsersPage() {
                     </span>
                     <div className="min-w-0">
                       <p className="text-body-sm-medium text-ink truncate">
-                        {m.name || "(no name)"}
+                        <UserQuickCard
+                          userId={m.id}
+                          name={m.name || "(no name)"}
+                        />
                       </p>
                       <p className="text-caption text-stone truncate">
                         {m.email}

@@ -34,6 +34,15 @@ describe("quickFilterWhere", () => {
     });
     expect(quickFilterWhere("all", "u1")).toEqual({});
   });
+
+  it("unassigned = open with an active step that has no assignee snapshots", () => {
+    expect(quickFilterWhere("unassigned", "u1")).toEqual({
+      status: { in: ["SUBMITTED", "IN_REVIEW", "IN_PROGRESS"] },
+      stepInstances: {
+        some: { status: "ACTIVE", snapshots: { none: {} } },
+      },
+    });
+  });
 });
 
 describe("requestSearchWhere", () => {

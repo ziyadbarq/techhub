@@ -33,6 +33,7 @@ export interface UserQuickRef {
   id?: string | null;
   personId?: string | null;
   name: string;
+  delegatedFrom?: { id?: string | null; name: string } | null;
 }
 
 const cardCache = new Map<string, UserCardData>();
@@ -301,6 +302,18 @@ export function UserQuickList({
             name={user.name}
             className={itemClassName}
           />
+          {user.delegatedFrom ? (
+            <span className="font-normal text-[var(--color-stone)]">
+              {" "}
+              (delegated from{" "}
+              <UserQuickCard
+                userId={user.delegatedFrom.id}
+                name={user.delegatedFrom.name}
+                className="text-[var(--color-charcoal)]"
+              />
+              )
+            </span>
+          ) : null}
         </Fragment>
       ))}
       {rest.length > 0 ? (

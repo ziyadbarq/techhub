@@ -16,6 +16,7 @@
 export interface StepPersonRef {
   id?: string | null;
   name: string;
+  delegatedFrom?: { id?: string | null; name: string } | null;
 }
 
 export interface StepActor {

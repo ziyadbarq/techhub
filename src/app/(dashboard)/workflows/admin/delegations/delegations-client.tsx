@@ -17,6 +17,7 @@ import {
   useListControls,
 } from "@/components/ui/list-controls";
 import { DateField } from "@/components/workflows/date-field";
+import { UserQuickCard } from "@/components/workflows/user-quick-card";
 
 interface User {
   id: string;
@@ -205,10 +206,16 @@ export function DelegationsClient({
                   className="border-b border-[var(--color-hairline-soft)] last:border-0"
                 >
                   <td className="text-body-sm-medium text-ink px-5 py-3">
-                    {d.fromUser.name || d.fromUser.email}
+                    <UserQuickCard
+                      userId={d.fromUser.id}
+                      name={d.fromUser.name || d.fromUser.email}
+                    />
                   </td>
                   <td className="text-body-sm-medium text-ink px-5 py-3">
-                    {d.toUser.name || d.toUser.email}
+                    <UserQuickCard
+                      userId={d.toUser.id}
+                      name={d.toUser.name || d.toUser.email}
+                    />
                   </td>
                   <td className="text-body-sm text-stone px-5 py-3">
                     {new Date(d.startsAt).toLocaleString()}
