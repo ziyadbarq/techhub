@@ -1,8 +1,21 @@
 "use client";
 
-import { Download, Mail, MessageSquare } from "lucide-react";
+import {
+  ChevronDown,
+  Download,
+  FileSpreadsheet,
+  Mail,
+  MessageSquare,
+} from "lucide-react";
+import { toast } from "sonner";
 
 import { Badge } from "@/components/design";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import type { SeverityLevel } from "@/lib/workflows/analytics";
 
 export function SeverityBadge({ severity }: { severity: SeverityLevel }) {
@@ -13,6 +26,13 @@ export function SeverityBadge({ severity }: { severity: SeverityLevel }) {
         ? "yellow"
         : "success";
   return <Badge tone={tone}>{severity}</Badge>;
+}
+
+/** Left-border accent class for pending queue / approver / department rows. */
+export function severityBorderClass(severity: SeverityLevel): string {
+  if (severity === "Critical") return "border-l-[3px] border-l-rose-500";
+  if (severity === "Warning") return "border-l-[3px] border-l-amber-500";
+  return "border-l-[3px] border-l-emerald-500";
 }
 
 /** Quick Teams chat & mailto follow-up links for an approver or manager. */
@@ -69,11 +89,71 @@ export function ExportLinkButton({
     <a
       href={href}
       download
+      onClick={() => toast.info(`Preparing ${label}...`)}
       className={`inline-flex h-8 items-center gap-1.5 rounded-md border px-3 text-xs font-medium transition-colors ${styles}`}
     >
       <Download className="h-3.5 w-3.5" />
       {label}
     </a>
+  );
+}
+
+export interface ExportMenuOption {
+  label: string;
+  href: string;
+  description?: string;
+}
+
+/** Unified Export dropdown menu with Sonner toast feedback. */
+export function ExportMenu({
+  label = "Export",
+  variant = "outline",
+  options,
+}: {
+  label?: string;
+  variant?: "primary" | "outline";
+  options: ExportMenuOption[];
+}) {
+  const styles =
+    variant === "primary"
+      ? "bg-foreground text-background hover:opacity-90 border-foreground"
+      : "bg-card text-foreground hover:bg-muted border-border";
+
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button
+          type="button"
+          className={`inline-flex h-8 items-center gap-1.5 rounded-md border px-3 text-xs font-medium transition-colors ${styles}`}
+        >
+          <Download className="h-3.5 w-3.5" />
+          {label}
+          <ChevronDown className="h-3 w-3 opacity-70" />
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-60">
+        {options.map((opt) => (
+          <DropdownMenuItem key={opt.href} asChild>
+            <a
+              href={opt.href}
+              download
+              onClick={() => toast.info(`Preparing ${opt.label}...`)}
+              className="flex cursor-pointer items-start gap-2"
+            >
+              <FileSpreadsheet className="text-muted-foreground mt-0.5 h-3.5 w-3.5 shrink-0" />
+              <div className="min-w-0">
+                <div className="text-xs font-medium">{opt.label}</div>
+                {opt.description ? (
+                  <div className="text-muted-foreground text-[11px]">
+                    {opt.description}
+                  </div>
+                ) : null}
+              </div>
+            </a>
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 

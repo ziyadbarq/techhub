@@ -13,7 +13,15 @@ import {
   formatSmartBusinessDays,
   type DepartmentMetric,
 } from "@/lib/workflows/analytics";
-import { ContactActions, ExportLinkButton, SeverityBadge } from "./shared";
+import {
+  ContactActions,
+  ExportMenu,
+  SeverityBadge,
+  severityBorderClass,
+} from "./shared";
+import { RequestPreviewDrawer } from "./request-preview-drawer";
+
+const DEPT_STEP_PREVIEW_LIMIT = 5;
 
 export function DepartmentsTab({
   departments,
@@ -28,6 +36,10 @@ export function DepartmentsTab({
 }) {
   const [selectedId, setSelectedId] = useState<string>(
     initialOrgUnitId ?? departments[0]?.orgUnitId ?? "",
+  );
+  const [previewRequestId, setPreviewRequestId] = useState<string | null>(null);
+  const [expandedSteps, setExpandedSteps] = useState<Record<string, boolean>>(
+    {},
   );
 
   const selectedDept =
@@ -161,84 +173,121 @@ export function DepartmentsTab({
               ) : null}
             </div>
 
-            <div className="flex items-center gap-2">
-              <ExportLinkButton
-                href={buildExportHref(selectedDept.orgUnitId, "xlsx")}
-                label="Export XLSX"
-              />
-              <ExportLinkButton
-                href={buildExportHref(selectedDept.orgUnitId, "csv")}
-                label="Export CSV"
-              />
-            </div>
+            <ExportMenu
+              label="Export"
+              options={[
+                {
+                  label: "Department Queue (XLSX)",
+                  href: buildExportHref(selectedDept.orgUnitId, "xlsx"),
+                },
+                {
+                  label: "Department Queue (CSV)",
+                  href: buildExportHref(selectedDept.orgUnitId, "csv"),
+                },
+              ]}
+            />
           </Card>
 
-          {stepGroups.map((group) => (
-            <Card key={group.stepName} className="overflow-hidden p-0">
-              <div className="bg-muted/30 flex items-center justify-between border-b px-5 py-3">
-                <div>
-                  <h4 className="text-sm font-semibold">{group.stepName}</h4>
-                  <p className="text-muted-foreground text-xs">
-                    {group.items.length} pending · Avg{" "}
-                    {formatBusinessDaysCompact(group.avgDays)}
-                  </p>
+          {stepGroups.map((group) => {
+            const isExpanded = Boolean(expandedSteps[group.stepName]);
+            const visibleItems = isExpanded
+              ? group.items
+              : group.items.slice(0, DEPT_STEP_PREVIEW_LIMIT);
+            const hiddenCount = group.items.length - visibleItems.length;
+            return (
+              <Card key={group.stepName} className="overflow-hidden p-0">
+                <div className="bg-muted/30 flex items-center justify-between border-b px-5 py-3">
+                  <div>
+                    <h4 className="text-sm font-semibold">{group.stepName}</h4>
+                    <p className="text-muted-foreground text-xs">
+                      {group.items.length} pending · Avg{" "}
+                      {formatBusinessDaysCompact(group.avgDays)}
+                    </p>
+                  </div>
                 </div>
-              </div>
-              <div className="divide-y">
-                {group.items.map((item) => (
-                  <div
-                    key={item.stepInstanceId}
-                    className="hover:bg-muted/30 flex flex-wrap items-center justify-between gap-4 px-5 py-3.5 text-sm transition-colors"
-                  >
-                    <div className="min-w-[200px] flex-1">
-                      <div className="flex items-center gap-2">
+                <div className="divide-y">
+                  {visibleItems.map((item) => {
+                    const sev = classifyEntrySeverity(item.businessDays);
+                    return (
+                      <div
+                        key={item.stepInstanceId}
+                        className={`hover:bg-muted/30 flex flex-wrap items-center justify-between gap-4 px-5 py-3.5 text-sm transition-colors ${severityBorderClass(sev)}`}
+                      >
+                        <div className="min-w-[200px] flex-1">
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setPreviewRequestId(item.requestId)
+                              }
+                              className="font-mono font-semibold hover:underline"
+                            >
+                              {item.referenceNumber}
+                            </button>
+                            <SeverityBadge severity={sev} />
+                          </div>
+                          <div className="text-muted-foreground text-xs">
+                            {item.formName} · Requested by {item.requesterName}
+                          </div>
+                        </div>
+
+                        <div className="min-w-[140px] text-xs">
+                          <div className="font-semibold">
+                            {formatSmartBusinessDays(item.businessDays)}
+                          </div>
+                          <div className="text-muted-foreground">
+                            since {formatRiyadhDateTime(item.activatedAt)}
+                          </div>
+                        </div>
+
+                        <div className="min-w-[160px] text-xs">
+                          <UserQuickList
+                            users={item.assignees.map((a) => ({
+                              id: a.userId,
+                              name: a.name,
+                            }))}
+                            max={2}
+                          />
+                        </div>
+
                         <Link
                           href={`/workflows/requests/${item.requestId}`}
-                          className="font-mono font-semibold hover:underline"
+                          className="text-muted-foreground hover:text-foreground inline-flex h-8 items-center gap-1 rounded-md border px-2.5 text-xs"
                         >
-                          {item.referenceNumber}
+                          Open <ExternalLink className="h-3 w-3" />
                         </Link>
-                        <SeverityBadge
-                          severity={classifyEntrySeverity(item.businessDays)}
-                        />
                       </div>
-                      <div className="text-muted-foreground text-xs">
-                        {item.formName} · Requested by {item.requesterName}
-                      </div>
-                    </div>
-
-                    <div className="min-w-[140px] text-xs">
-                      <div className="font-semibold">
-                        {formatSmartBusinessDays(item.businessDays)}
-                      </div>
-                      <div className="text-muted-foreground">
-                        since {formatRiyadhDateTime(item.activatedAt)}
-                      </div>
-                    </div>
-
-                    <div className="min-w-[160px] text-xs">
-                      <UserQuickList
-                        users={item.assignees.map((a) => ({
-                          id: a.userId,
-                          name: a.name,
-                        }))}
-                        max={2}
-                      />
-                    </div>
-
-                    <Link
-                      href={`/workflows/requests/${item.requestId}`}
-                      className="text-muted-foreground hover:text-foreground inline-flex h-8 items-center gap-1 rounded-md border px-2.5 text-xs"
+                    );
+                  })}
+                </div>
+                {hiddenCount > 0 || isExpanded ? (
+                  <div className="bg-muted/20 border-t px-5 py-2 text-center">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setExpandedSteps((prev) => ({
+                          ...prev,
+                          [group.stepName]: !isExpanded,
+                        }))
+                      }
+                      className="text-muted-foreground hover:text-foreground text-xs font-medium"
                     >
-                      Open <ExternalLink className="h-3 w-3" />
-                    </Link>
+                      {isExpanded
+                        ? "Show fewer"
+                        : `Show all ${group.items.length} pending (+${hiddenCount} more)`}
+                    </button>
                   </div>
-                ))}
-              </div>
-            </Card>
-          ))}
+                ) : null}
+              </Card>
+            );
+          })}
         </div>
       ) : null}
+
+      <RequestPreviewDrawer
+        requestId={previewRequestId}
+        onClose={() => setPreviewRequestId(null)}
+      />
     </div>
   );
 }

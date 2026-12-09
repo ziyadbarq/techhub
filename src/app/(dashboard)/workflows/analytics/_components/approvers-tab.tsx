@@ -25,7 +25,13 @@ import {
   type ApproverMetric,
   type SlaBucket,
 } from "@/lib/workflows/analytics";
-import { ContactActions, ExportLinkButton, SeverityBadge } from "./shared";
+import {
+  ContactActions,
+  ExportMenu,
+  SeverityBadge,
+  severityBorderClass,
+} from "./shared";
+import { RequestPreviewDrawer } from "./request-preview-drawer";
 
 export function ApproversTab({
   approvers,
@@ -46,6 +52,7 @@ export function ApproversTab({
   );
   const [bucketFilter, setBucketFilter] = useState<SlaBucket | "all">("all");
   const [search, setSearch] = useState("");
+  const [previewRequestId, setPreviewRequestId] = useState<string | null>(null);
 
   const topByLoad = useMemo(
     () =>
@@ -74,6 +81,7 @@ export function ApproversTab({
   const chartData = useMemo(
     () =>
       topByDelay.slice(0, 8).map((a) => ({
+        userId: a.userId,
         name: a.name.split(" ").slice(0, 2).join(" "),
         fullName: a.name,
         pending: a.pendingCount,
@@ -192,12 +200,22 @@ export function ApproversTab({
                 dataKey="pending"
                 fill={pendingColor}
                 radius={[6, 6, 0, 0]}
+                className="cursor-pointer"
+                onClick={(entry) => {
+                  const id = (entry as { userId?: string })?.userId;
+                  if (id) setSelectedUserId(id);
+                }}
               />
               <Bar
                 yAxisId="right"
                 dataKey="avgDays"
                 fill={delayColor}
                 radius={[6, 6, 0, 0]}
+                className="cursor-pointer"
+                onClick={(entry) => {
+                  const id = (entry as { userId?: string })?.userId;
+                  if (id) setSelectedUserId(id);
+                }}
               />
             </BarChart>
           </ResponsiveContainer>
@@ -290,16 +308,19 @@ export function ApproversTab({
               <option value="7+">{SLA_BUCKET_LABELS["7+"]}</option>
             </select>
             {selectedApprover ? (
-              <>
-                <ExportLinkButton
-                  href={buildUserExportHref(selectedApprover.userId, "xlsx")}
-                  label="XLSX"
-                />
-                <ExportLinkButton
-                  href={buildUserExportHref(selectedApprover.userId, "csv")}
-                  label="CSV"
-                />
-              </>
+              <ExportMenu
+                label="Export"
+                options={[
+                  {
+                    label: "Approver Queue (XLSX)",
+                    href: buildUserExportHref(selectedApprover.userId, "xlsx"),
+                  },
+                  {
+                    label: "Approver Queue (CSV)",
+                    href: buildUserExportHref(selectedApprover.userId, "csv"),
+                  },
+                ]}
+              />
             ) : null}
           </div>
         </div>
@@ -349,48 +370,55 @@ export function ApproversTab({
               </p>
             ) : (
               <div className="divide-y rounded-lg border">
-                {selectedEntries.map((item) => (
-                  <div
-                    key={item.stepInstanceId}
-                    className="hover:bg-muted/30 flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm transition-colors"
-                  >
-                    <div className="min-w-[200px] flex-1">
-                      <div className="flex items-center gap-2">
-                        <Link
-                          href={`/workflows/requests/${item.requestId}`}
-                          className="font-mono font-semibold hover:underline"
-                        >
-                          {item.referenceNumber}
-                        </Link>
-                        <SeverityBadge
-                          severity={classifyEntrySeverity(item.businessDays)}
-                        />
-                      </div>
-                      <div className="text-muted-foreground text-xs">
-                        {item.formName} · {item.stepName}
-                      </div>
-                    </div>
-                    <div className="text-right text-xs">
-                      <div className="font-semibold">
-                        {formatSmartBusinessDays(item.businessDays)}
-                      </div>
-                      <div className="text-muted-foreground">
-                        since {formatRiyadhDateTime(item.activatedAt)}
-                      </div>
-                    </div>
-                    <Link
-                      href={`/workflows/requests/${item.requestId}`}
-                      className="text-muted-foreground hover:text-foreground inline-flex h-7 items-center gap-1 rounded-md border px-2 text-xs"
+                {selectedEntries.map((item) => {
+                  const sev = classifyEntrySeverity(item.businessDays);
+                  return (
+                    <div
+                      key={item.stepInstanceId}
+                      className={`hover:bg-muted/30 flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm transition-colors ${severityBorderClass(sev)}`}
                     >
-                      Open <ExternalLink className="h-3 w-3" />
-                    </Link>
-                  </div>
-                ))}
+                      <div className="min-w-[200px] flex-1">
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setPreviewRequestId(item.requestId)}
+                            className="font-mono font-semibold hover:underline"
+                          >
+                            {item.referenceNumber}
+                          </button>
+                          <SeverityBadge severity={sev} />
+                        </div>
+                        <div className="text-muted-foreground text-xs">
+                          {item.formName} · {item.stepName}
+                        </div>
+                      </div>
+                      <div className="text-right text-xs">
+                        <div className="font-semibold">
+                          {formatSmartBusinessDays(item.businessDays)}
+                        </div>
+                        <div className="text-muted-foreground">
+                          since {formatRiyadhDateTime(item.activatedAt)}
+                        </div>
+                      </div>
+                      <Link
+                        href={`/workflows/requests/${item.requestId}`}
+                        className="text-muted-foreground hover:text-foreground inline-flex h-7 items-center gap-1 rounded-md border px-2 text-xs"
+                      >
+                        Open <ExternalLink className="h-3 w-3" />
+                      </Link>
+                    </div>
+                  );
+                })}
               </div>
             )}
           </div>
         ) : null}
       </Card>
+
+      <RequestPreviewDrawer
+        requestId={previewRequestId}
+        onClose={() => setPreviewRequestId(null)}
+      />
     </div>
   );
 }

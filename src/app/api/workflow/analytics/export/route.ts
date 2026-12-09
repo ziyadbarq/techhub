@@ -41,6 +41,7 @@ const exportQuerySchema = z.object({
   q: z.string().optional(),
   scope: z.string().optional(),
   quickFilter: z.string().optional(),
+  fields: z.string().optional(),
 });
 
 const XLSX_CONTENT_TYPE =
@@ -65,6 +66,7 @@ export async function GET(request: NextRequest) {
     q: url.searchParams.get("q") ?? undefined,
     scope: url.searchParams.get("scope") ?? undefined,
     quickFilter: url.searchParams.get("quickFilter") ?? undefined,
+    fields: url.searchParams.get("fields") ?? undefined,
   });
 
   if (!parsed.success) {
@@ -142,7 +144,25 @@ export async function GET(request: NextRequest) {
       currentUserId,
     });
 
-    const sheet = buildSubmissionsSheet(result);
+    const filteredResult =
+      params.fields && params.fields.trim()
+        ? (() => {
+            const allowed = new Set(
+              params.fields
+                .split(",")
+                .map((k) => k.trim())
+                .filter(Boolean),
+            );
+            return {
+              ...result,
+              dynamicColumns: result.dynamicColumns.filter((c) =>
+                allowed.has(c.key),
+              ),
+            };
+          })()
+        : result;
+
+    const sheet = buildSubmissionsSheet(filteredResult);
     const slug = result.selectedFormName
       ? `workflow-submissions-${sanitizeFilenamePart(result.selectedFormName)}-${dateStamp}`
       : `workflow-submissions-${dateStamp}`;

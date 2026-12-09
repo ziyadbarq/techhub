@@ -1,6 +1,7 @@
 "use no memo";
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useTheme } from "next-themes";
 import {
   Area,
@@ -22,6 +23,7 @@ import {
 import { Card } from "@/components/design";
 import type {
   WorkflowBucketCount,
+  WorkflowFormOption,
   WorkflowTrendPoint,
 } from "@/interface-adapters/queries/workflow-analytics.query";
 import type { BucketDistributionItem } from "@/lib/workflows/analytics";
@@ -92,6 +94,9 @@ export function OverviewChartsGrid({
   statusData,
   outcomeData,
   topFormsData,
+  forms,
+  range,
+  formId,
 }: {
   trendData: WorkflowTrendPoint[];
   bucketDistribution: BucketDistributionItem[];
@@ -99,8 +104,30 @@ export function OverviewChartsGrid({
   statusData: WorkflowBucketCount[];
   outcomeData: WorkflowBucketCount[];
   topFormsData: WorkflowBucketCount[];
+  forms: WorkflowFormOption[];
+  range: string;
+  formId: string | null;
 }) {
+  const router = useRouter();
   const palette = useChartPalette();
+  const formIdByName = new Map(forms.map((f) => [f.name, f.id]));
+
+  const openPendingBucket = (bucket: string) => {
+    const params = new URLSearchParams({ tab: "pending", range, bucket });
+    if (formId) params.set("formId", formId);
+    router.push(`/workflows/analytics?${params.toString()}`);
+  };
+
+  const openFormFilter = (name: string) => {
+    const targetId = formIdByName.get(name);
+    if (!targetId) return;
+    const params = new URLSearchParams({
+      tab: "overview",
+      range,
+      formId: targetId,
+    });
+    router.push(`/workflows/analytics?${params.toString()}`);
+  };
   const tickStyle = { fill: palette.axisTick, fontSize: 11 };
   const tooltipStyle = {
     backgroundColor: palette.tooltipBg,
@@ -210,11 +237,17 @@ export function OverviewChartsGrid({
                   paddingAngle={3}
                   stroke={palette.pieStroke}
                   strokeWidth={2}
+                  className="cursor-pointer"
+                  onClick={(_data, index) => {
+                    const entry = bucketDistribution[index];
+                    if (entry?.bucket) openPendingBucket(entry.bucket);
+                  }}
                 >
                   {bucketDistribution.map((entry) => (
                     <Cell
                       key={entry.bucket}
                       fill={BUCKET_COLORS[entry.bucket] ?? "#94a3b8"}
+                      className="cursor-pointer"
                     />
                   ))}
                 </Pie>
@@ -239,9 +272,14 @@ export function OverviewChartsGrid({
               </PieChart>
             </ResponsiveContainer>
           </div>
-          <div className="mt-2 space-y-1.5 text-xs">
+          <div className="mt-2 space-y-1 text-xs">
             {bucketDistribution.map((b) => (
-              <div key={b.bucket} className="flex items-center justify-between">
+              <button
+                key={b.bucket}
+                type="button"
+                onClick={() => openPendingBucket(b.bucket)}
+                className="hover:bg-muted/60 flex w-full items-center justify-between rounded px-1.5 py-1 transition-colors"
+              >
                 <span className="inline-flex items-center gap-2 font-medium">
                   <span
                     className="h-2.5 w-2.5 rounded-full"
@@ -252,7 +290,7 @@ export function OverviewChartsGrid({
                 <span className="text-muted-foreground tabular-nums">
                   {b.count} · {Math.round(b.percent)}%
                 </span>
-              </div>
+              </button>
             ))}
           </div>
         </Card>
@@ -396,6 +434,11 @@ export function OverviewChartsGrid({
                     name="Submissions"
                     fill="#fbbf24"
                     radius={[0, 6, 6, 0]}
+                    className="cursor-pointer"
+                    onClick={(entry) => {
+                      const name = (entry as { name?: string })?.name;
+                      if (name) openFormFilter(name);
+                    }}
                   />
                 </BarChart>
               </ResponsiveContainer>

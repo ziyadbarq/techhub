@@ -210,14 +210,40 @@ export default async function AnalyticsPage({
         <div className="space-y-6">
           {/* Executive Operational Signals */}
           <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-            {analytics.signals.map((signal) => (
-              <div
-                key={signal}
-                className="bg-card rounded-xl border px-4 py-3 text-sm shadow-sm"
-              >
-                {signal}
-              </div>
-            ))}
+            {analytics.signals.map((signal, idx) => {
+              const isBottleneck = idx === 0;
+              const isCritical = idx === 1;
+              const accent =
+                isCritical && summary.criticalPendingSteps > 0
+                  ? "border-l-rose-500"
+                  : isBottleneck && analytics.stepBottlenecks[0]
+                    ? "border-l-amber-500"
+                    : "border-l-emerald-500";
+              const actionHref = isBottleneck
+                ? tabHref("bottlenecks")
+                : isCritical
+                  ? `/workflows/analytics?tab=pending&range=${encodeURIComponent(range)}&bucket=7%2B${formId ? `&formId=${encodeURIComponent(formId)}` : ""}`
+                  : tabHref("pending");
+              const actionLabel = isBottleneck
+                ? "Inspect bottlenecks →"
+                : isCritical
+                  ? "View 7+d queue →"
+                  : "Open pending queue →";
+              return (
+                <div
+                  key={signal}
+                  className={`bg-card flex flex-col justify-between gap-2 rounded-xl border border-l-[3px] px-4 py-3 text-sm shadow-sm ${accent}`}
+                >
+                  <p>{signal}</p>
+                  <Link
+                    href={actionHref}
+                    className="text-muted-foreground hover:text-foreground text-xs font-medium"
+                  >
+                    {actionLabel}
+                  </Link>
+                </div>
+              );
+            })}
           </div>
 
           {/* KPI Strip */}
@@ -335,6 +361,9 @@ export default async function AnalyticsPage({
             statusData={analytics.statusData}
             outcomeData={analytics.outcomeData}
             topFormsData={analytics.topFormsData}
+            forms={analytics.forms}
+            range={range}
+            formId={formId}
           />
 
           {/* Per-Form SLA Exposure */}

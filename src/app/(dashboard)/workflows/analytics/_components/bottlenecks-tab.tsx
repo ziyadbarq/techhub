@@ -2,6 +2,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useTheme } from "next-themes";
 import {
   Bar,
@@ -36,6 +37,7 @@ export function BottlenecksTab({
   range: string;
   formId: string | null;
 }) {
+  const router = useRouter();
   const { resolvedTheme } = useTheme();
   const isDark = resolvedTheme === "dark";
 
@@ -136,11 +138,20 @@ export function BottlenecksTab({
                     );
                   }}
                 />
-                <Bar dataKey="pendingCount" radius={[0, 6, 6, 0]}>
+                <Bar
+                  dataKey="pendingCount"
+                  radius={[0, 6, 6, 0]}
+                  className="cursor-pointer"
+                  onClick={(entry) => {
+                    const name = (entry as { stepName?: string })?.stepName;
+                    if (name) router.push(buildPendingStepLink(name));
+                  }}
+                >
                   {bottlenecks.map((row) => (
                     <Cell
                       key={row.stepName}
                       fill={heatColor(row.severityScore, isDark)}
+                      className="cursor-pointer"
                     />
                   ))}
                 </Bar>

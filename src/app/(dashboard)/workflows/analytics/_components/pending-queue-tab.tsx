@@ -16,7 +16,16 @@ import {
   type ActiveStepItem,
   type SlaBucket,
 } from "@/lib/workflows/analytics";
-import { ContactActions, ExportLinkButton, SeverityBadge } from "./shared";
+import {
+  ContactActions,
+  ExportLinkButton,
+  ExportMenu,
+  SeverityBadge,
+  severityBorderClass,
+} from "./shared";
+import { RequestPreviewDrawer } from "./request-preview-drawer";
+
+const STEP_GROUP_PREVIEW_LIMIT = 5;
 
 export function PendingQueueTab({
   activeSteps,
@@ -41,6 +50,12 @@ export function PendingQueueTab({
   );
   const [viewMode, setViewMode] = useState<"steps" | "list">("steps");
   const [search, setSearch] = useState("");
+  const [previewRequestId, setPreviewRequestId] = useState<string | null>(null);
+  const [expandedSteps, setExpandedSteps] = useState<Record<string, boolean>>(
+    {},
+  );
+  const hasActiveFilters =
+    selectedStep !== "all" || selectedBucket !== "all" || search.trim() !== "";
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -187,6 +202,19 @@ export function PendingQueueTab({
             <option value="4-7">{SLA_BUCKET_LABELS["4-7"]}</option>
             <option value="7+">{SLA_BUCKET_LABELS["7+"]} (Critical)</option>
           </select>
+          {hasActiveFilters ? (
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedStep("all");
+                setSelectedBucket("all");
+                setSearch("");
+              }}
+              className="text-muted-foreground hover:text-foreground text-xs underline underline-offset-2"
+            >
+              Reset filters
+            </button>
+          ) : null}
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -216,8 +244,19 @@ export function PendingQueueTab({
               Flat list
             </button>
           </div>
-          <ExportLinkButton href={buildExportHref("xlsx")} label="XLSX" />
-          <ExportLinkButton href={buildExportHref("csv")} label="CSV" />
+          <ExportMenu
+            label="Export"
+            options={[
+              {
+                label: "Pending Queue (XLSX)",
+                href: buildExportHref("xlsx"),
+              },
+              {
+                label: "Pending Queue (CSV)",
+                href: buildExportHref("csv"),
+              },
+            ]}
+          />
         </div>
       </Card>
 
@@ -230,33 +269,59 @@ export function PendingQueueTab({
         </Card>
       ) : viewMode === "steps" ? (
         <div className="space-y-4">
-          {groupedByStep.map((group) => (
-            <Card key={group.stepName} className="overflow-hidden p-0">
-              <div className="bg-muted/30 flex flex-wrap items-center justify-between gap-3 border-b px-5 py-3.5">
-                <div>
-                  <h3 className="text-sm font-semibold">{group.stepName}</h3>
-                  <p className="text-muted-foreground text-xs">
-                    {group.items.length} pending · Avg{" "}
-                    {formatBusinessDaysCompact(group.avgDays)} · Max{" "}
-                    {formatBusinessDaysCompact(group.maxDays)}
-                  </p>
-                </div>
-                <ExportLinkButton
-                  href={buildExportHref("xlsx", group.stepName)}
-                  label="Export step"
-                />
-              </div>
-              <div className="divide-y">
-                {group.items.map((item, idx) => (
-                  <PendingItemRow
-                    key={item.stepInstanceId}
-                    item={item}
-                    rank={idx + 1}
+          {groupedByStep.map((group) => {
+            const isExpanded = Boolean(expandedSteps[group.stepName]);
+            const visibleItems = isExpanded
+              ? group.items
+              : group.items.slice(0, STEP_GROUP_PREVIEW_LIMIT);
+            const hiddenCount = group.items.length - visibleItems.length;
+            return (
+              <Card key={group.stepName} className="overflow-hidden p-0">
+                <div className="bg-muted/30 flex flex-wrap items-center justify-between gap-3 border-b px-5 py-3.5">
+                  <div>
+                    <h3 className="text-sm font-semibold">{group.stepName}</h3>
+                    <p className="text-muted-foreground text-xs">
+                      {group.items.length} pending · Avg{" "}
+                      {formatBusinessDaysCompact(group.avgDays)} · Max{" "}
+                      {formatBusinessDaysCompact(group.maxDays)}
+                    </p>
+                  </div>
+                  <ExportLinkButton
+                    href={buildExportHref("xlsx", group.stepName)}
+                    label="Export step"
                   />
-                ))}
-              </div>
-            </Card>
-          ))}
+                </div>
+                <div className="divide-y">
+                  {visibleItems.map((item, idx) => (
+                    <PendingItemRow
+                      key={item.stepInstanceId}
+                      item={item}
+                      rank={idx + 1}
+                      onPreview={setPreviewRequestId}
+                    />
+                  ))}
+                </div>
+                {hiddenCount > 0 || isExpanded ? (
+                  <div className="bg-muted/20 border-t px-5 py-2 text-center">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setExpandedSteps((prev) => ({
+                          ...prev,
+                          [group.stepName]: !isExpanded,
+                        }))
+                      }
+                      className="text-muted-foreground hover:text-foreground text-xs font-medium"
+                    >
+                      {isExpanded
+                        ? "Show fewer"
+                        : `Show all ${group.items.length} pending (+${hiddenCount} more)`}
+                    </button>
+                  </div>
+                ) : null}
+              </Card>
+            );
+          })}
         </div>
       ) : (
         <Card className="overflow-hidden p-0">
@@ -272,11 +337,17 @@ export function PendingQueueTab({
                 key={item.stepInstanceId}
                 item={item}
                 rank={idx + 1}
+                onPreview={setPreviewRequestId}
               />
             ))}
           </div>
         </Card>
       )}
+
+      <RequestPreviewDrawer
+        requestId={previewRequestId}
+        onClose={() => setPreviewRequestId(null)}
+      />
     </div>
   );
 }
@@ -284,26 +355,31 @@ export function PendingQueueTab({
 function PendingItemRow({
   item,
   rank,
+  onPreview,
 }: {
   item: ActiveStepItem;
   rank: number;
+  onPreview: (requestId: string) => void;
 }) {
   const severity = classifyEntrySeverity(item.businessDays);
   const singleAssignee = item.assignees.length === 1 ? item.assignees[0] : null;
 
   return (
-    <div className="hover:bg-muted/30 flex flex-wrap items-center justify-between gap-4 px-5 py-3.5 transition-colors">
+    <div
+      className={`hover:bg-muted/30 flex flex-wrap items-center justify-between gap-4 px-5 py-3.5 transition-colors ${severityBorderClass(severity)}`}
+    >
       <div className="min-w-[220px] flex-1 space-y-0.5">
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-muted-foreground bg-muted rounded px-1.5 py-0.5 font-mono text-[11px]">
             {String(rank).padStart(2, "0")}
           </span>
-          <Link
-            href={`/workflows/requests/${item.requestId}`}
+          <button
+            type="button"
+            onClick={() => onPreview(item.requestId)}
             className="font-mono text-sm font-semibold hover:underline"
           >
             {item.referenceNumber}
-          </Link>
+          </button>
           <SeverityBadge severity={severity} />
           {item.hasBreach ? (
             <span className="rounded bg-rose-100 px-1.5 py-0.5 text-[10px] font-semibold text-rose-700 dark:bg-rose-950 dark:text-rose-300">
