@@ -1,4 +1,3 @@
-import { LinkButton } from "@/components/design";
 import { listDelegationsWithUsers } from "@/interface-adapters/queries/workflow-admin.query";
 import { PERMISSIONS } from "@/core/domain/value-objects/permission-key";
 import { requireWorkflowPage } from "@/lib/workflows/page-guard";
@@ -14,9 +13,6 @@ export default async function DelegationsPage() {
 
   return (
     <div className="space-y-6">
-      <LinkButton href="/workflows/admin" variant="ghost" size="sm">
-        ← Admin
-      </LinkButton>
       <header className="space-y-1">
         <h1 className="text-h2">Delegations</h1>
         <p className="text-subtitle text-slate max-w-2xl">

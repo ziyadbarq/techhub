@@ -21,7 +21,7 @@
  *
  * Refactored Architecture:
  * - Main component: Pure composition (~150 lines)
- * - Extracted hooks: use-sidebar-state, use-sidebar-keyboard, use-nav-item-state
+ * - Extracted hooks: use-sidebar-state, use-sidebar-keyboard, use-sidebar-navigation
  * - Extracted components: SidebarHeader, SidebarFooter, MobileControls, NavigationContent, SidebarSpacer
  * - Sub-components: NavigationGroup, CollapsibleGroupHeader, NestedNavItem, BadgePill (kept inline)
  *
@@ -48,14 +48,7 @@ import { usePathname } from "next/navigation";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { cn } from "@/lib/utils";
-import {
-  isItemActive,
-  isNavItemActive,
-  isNavItemSection,
-  hasChildren,
-  type NavItem,
-  type NavGroup,
-} from "@/config/navigation";
+import { hasChildren, type NavItem, type NavGroup } from "@/config/navigation";
 import { useFocusTrap } from "@/hooks/use-focus-trap";
 import { usePlatform, getModifierKey } from "@/hooks/use-platform";
 import { useSidebarNavigation } from "@/hooks/use-sidebar-navigation";
@@ -66,6 +59,11 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import { SidebarHeader } from "./sidebar/SidebarHeader";
 import { SidebarFooter } from "./sidebar/SidebarFooter";
 import { MobileControls } from "./sidebar/MobileControls";
@@ -93,6 +91,7 @@ function SidebarComponent({ className }: SidebarProps) {
 
   const {
     navGroups,
+    activeNavHref,
     permissionsLoading,
     permissionsError,
     hasNoPermissions,
@@ -161,6 +160,7 @@ function SidebarComponent({ className }: SidebarProps) {
           collapsedGroups={collapsedGroups}
           expandedItems={expandedItems}
           pathname={pathname ?? "/"}
+          activeNavHref={activeNavHref}
           onToggleGroup={toggleGroup}
           onToggleItem={toggleItem}
           getBadgeValue={getBadgeValue}
@@ -199,6 +199,7 @@ interface NavigationGroupProps {
   isGroupCollapsed: boolean;
   expandedItems: Record<string, boolean>;
   pathname: string;
+  activeNavHref: string | null;
   onToggleGroup: (groupId: string) => void;
   onToggleItem: (itemHref: string) => void;
   getBadgeValue: (item: NavItem) => string | undefined;
@@ -211,6 +212,7 @@ const NavigationGroup = React.memo(function NavigationGroup({
   isGroupCollapsed,
   expandedItems,
   pathname,
+  activeNavHref,
   onToggleGroup,
   onToggleItem,
   getBadgeValue,
@@ -246,6 +248,7 @@ const NavigationGroup = React.memo(function NavigationGroup({
                 isCollapsed={isCollapsed}
                 isExpanded={expandedItems[item.href] ?? false}
                 pathname={pathname}
+                activeNavHref={activeNavHref}
                 depth={0}
                 onToggleItem={onToggleItem}
                 getBadgeValue={getBadgeValue}
@@ -307,6 +310,7 @@ interface NestedNavItemProps {
   isCollapsed: boolean;
   isExpanded: boolean;
   pathname: string;
+  activeNavHref: string | null;
   depth: number;
   onToggleItem: (itemHref: string) => void;
   getBadgeValue: (item: NavItem) => string | undefined;
@@ -318,6 +322,7 @@ const NestedNavItem = React.memo(function NestedNavItem({
   isCollapsed,
   isExpanded,
   pathname,
+  activeNavHref,
   depth,
   onToggleItem,
   getBadgeValue,
@@ -326,23 +331,21 @@ const NestedNavItem = React.memo(function NestedNavItem({
   const itemHasChildren = hasChildren(item);
   const childIsActive =
     itemHasChildren &&
-    item.children?.some((child) => isNavItemActive(child.href, pathname));
-  const isActive = itemHasChildren
-    ? pathname === item.href || !!childIsActive
-    : isItemActive(item, pathname);
-  const isSection = itemHasChildren
-    ? !!childIsActive && pathname !== item.href
-    : isNavItemSection(item.href, pathname);
+    item.children?.some((child) => activeNavHref === child.href);
+  const isDirectlyActive = activeNavHref === item.href;
+  const isActive = isDirectlyActive || !!childIsActive;
+  const isSection = !!childIsActive && !isDirectlyActive;
   const badgeValue = getBadgeValue(item);
   const Icon = item.icon;
   const linkRef = React.useRef<HTMLAnchorElement>(null);
   const scrollArea = useScrollArea();
   const hasScrolledForPathnameRef = React.useRef<string | null>(null);
+  const [flyoutOpen, setFlyoutOpen] = React.useState(false);
 
   const paddingLeft = depth > 0 ? `${depth * 1}rem` : undefined;
 
-  // Check if this is an exact match or the most specific match
-  const isExactOrBestMatch = isActive && !isSection;
+  // Scroll to the resolved active item (works for exact routes, child pages, and rewrites)
+  const isExactOrBestMatch = isDirectlyActive;
 
   // Auto-scroll active link into view on pathname change (only if not manually toggling)
   React.useEffect(() => {
@@ -385,6 +388,22 @@ const NestedNavItem = React.memo(function NestedNavItem({
     }
   };
 
+  const navLinkClassName = cn(
+    // The left border is always present (transparent until active) so the
+    // icon and label never shift sideways when an item becomes active.
+    "relative flex min-w-0 items-center gap-3 rounded-lg border-l-3 border-transparent px-3 py-2.5 text-sm font-medium transition-colors duration-200",
+    // Default state
+    "text-sidebar-foreground/85 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
+    // Active state - accent background with yellow border
+    isActive &&
+      !isSection &&
+      "bg-sidebar-accent text-sidebar-accent-foreground border-brand-accent font-semibold",
+    // Section state - subtle highlight (parent of active child item)
+    isSection && "bg-sidebar-accent/50",
+    // Collapsed state centering
+    isCollapsed && "w-full justify-center px-2",
+  );
+
   const navLink = (
     <Link
       ref={linkRef}
@@ -392,21 +411,7 @@ const NestedNavItem = React.memo(function NestedNavItem({
       onClick={handleClick}
       aria-current={isActive ? "page" : undefined}
       aria-expanded={itemHasChildren ? isExpanded : undefined}
-      className={cn(
-        // The left border is always present (transparent until active) so the
-        // icon and label never shift sideways when an item becomes active.
-        "relative flex min-w-0 items-center gap-3 rounded-lg border-l-3 border-transparent px-3 py-2.5 text-sm font-medium transition-colors duration-200",
-        // Default state
-        "text-sidebar-foreground/85 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
-        // Active state - accent background with yellow border (exact match only)
-        isActive &&
-          !isSection &&
-          "bg-sidebar-accent text-sidebar-accent-foreground border-brand-accent font-semibold",
-        // Section state - subtle highlight (parent of active route, or prefix match)
-        isSection && "bg-sidebar-accent/50",
-        // Collapsed state centering
-        isCollapsed && "justify-center px-2",
-      )}
+      className={navLinkClassName}
       style={{
         paddingLeft: !isCollapsed && paddingLeft ? paddingLeft : undefined,
       }}
@@ -449,22 +454,83 @@ const NestedNavItem = React.memo(function NestedNavItem({
     </Link>
   );
 
-  const navItemWithTooltip = isCollapsed ? (
-    <Tooltip>
-      <TooltipTrigger asChild>{navLink}</TooltipTrigger>
-      <TooltipContent side="right" className="flex flex-col gap-1">
-        <p className="font-medium">{item.title}</p>
-        {item.description && (
-          <p className="text-muted-foreground text-xs">{item.description}</p>
-        )}
-        {badgeValue && (
-          <p className="text-destructive text-xs font-semibold">{badgeValue}</p>
-        )}
-      </TooltipContent>
-    </Tooltip>
-  ) : (
-    navLink
-  );
+  const navItemWithTooltip =
+    isCollapsed && itemHasChildren ? (
+      <Popover open={flyoutOpen} onOpenChange={setFlyoutOpen}>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <PopoverTrigger asChild>
+              <button
+                type="button"
+                aria-label={item.title}
+                aria-expanded={flyoutOpen}
+                className={navLinkClassName}
+              >
+                <Icon
+                  className="h-5 w-5 flex-shrink-0 transition-colors"
+                  aria-hidden="true"
+                />
+              </button>
+            </PopoverTrigger>
+          </TooltipTrigger>
+          <TooltipContent side="right" className="flex flex-col gap-1">
+            <p className="font-medium">{item.title}</p>
+            {item.description && (
+              <p className="text-muted-foreground text-xs">
+                {item.description}
+              </p>
+            )}
+          </TooltipContent>
+        </Tooltip>
+        <PopoverContent side="right" align="start" className="w-60 p-2">
+          <div className="text-muted-foreground px-2 py-1 text-xs font-semibold tracking-wider uppercase">
+            {item.title}
+          </div>
+          <div className="mt-1 space-y-0.5">
+            {item.children?.map((child) => {
+              const ChildIcon = child.icon;
+              const isChildCurrent = activeNavHref === child.href;
+              return (
+                <Link
+                  key={child.href}
+                  href={child.href}
+                  onClick={() => {
+                    setFlyoutOpen(false);
+                    onItemClick();
+                  }}
+                  aria-current={isChildCurrent ? "page" : undefined}
+                  className={cn(
+                    "hover:bg-accent hover:text-accent-foreground flex items-center gap-2 rounded-md px-2 py-1.5 text-sm transition-colors",
+                    isChildCurrent &&
+                      "bg-accent text-accent-foreground font-medium",
+                  )}
+                >
+                  <ChildIcon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span className="truncate">{child.title}</span>
+                </Link>
+              );
+            })}
+          </div>
+        </PopoverContent>
+      </Popover>
+    ) : isCollapsed ? (
+      <Tooltip>
+        <TooltipTrigger asChild>{navLink}</TooltipTrigger>
+        <TooltipContent side="right" className="flex flex-col gap-1">
+          <p className="font-medium">{item.title}</p>
+          {item.description && (
+            <p className="text-muted-foreground text-xs">{item.description}</p>
+          )}
+          {badgeValue && (
+            <p className="text-destructive text-xs font-semibold">
+              {badgeValue}
+            </p>
+          )}
+        </TooltipContent>
+      </Tooltip>
+    ) : (
+      navLink
+    );
 
   return (
     <div>
@@ -490,6 +556,7 @@ const NestedNavItem = React.memo(function NestedNavItem({
                     isCollapsed={isCollapsed}
                     isExpanded={false}
                     pathname={pathname}
+                    activeNavHref={activeNavHref}
                     depth={depth + 1}
                     onToggleItem={onToggleItem}
                     getBadgeValue={getBadgeValue}

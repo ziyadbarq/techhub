@@ -7,6 +7,7 @@ import { requireFeature } from "@/lib/features/server";
 import { PERMISSIONS } from "@/core/domain/value-objects/permission-key";
 import { requirePermission } from "@/lib/permissions/server";
 
+import { PageBreadcrumbLabel } from "@/contexts/breadcrumb-context";
 import { FormBuilderClient } from "./form-builder-client";
 
 export const dynamic = "force-dynamic";
@@ -29,15 +30,18 @@ export default async function EditFormPage({
   const { form, siblingForms, accessServices, workflows } = context;
 
   return (
-    <FormBuilderClient
-      form={form as never}
-      siblingForms={siblingForms}
-      accessServiceNames={accessServices.map((s) => s.name)}
-      workflows={workflows.map((w) => ({
-        id: w.id,
-        name: w.name,
-        publishedVersionNumber: w.publishedVersion?.versionNumber ?? null,
-      }))}
-    />
+    <>
+      <PageBreadcrumbLabel label={form.name} />
+      <FormBuilderClient
+        form={form as never}
+        siblingForms={siblingForms}
+        accessServiceNames={accessServices.map((s) => s.name)}
+        workflows={workflows.map((w) => ({
+          id: w.id,
+          name: w.name,
+          publishedVersionNumber: w.publishedVersion?.versionNumber ?? null,
+        }))}
+      />
+    </>
   );
 }

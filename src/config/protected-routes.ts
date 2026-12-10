@@ -568,7 +568,7 @@ export const PROTECTED_ROUTES: Record<string, RouteProtection> = {
   },
   "/workflows/requests": {
     requiredPermissions: [PERMISSIONS.WORKFLOWS_REQUESTS_VIEW_OWN],
-    description: "Requests submitted by the current user",
+    description: "Requests you submitted, are assigned to, or follow",
   },
   "/workflows/requests/[id]": {
     requiredPermissions: [PERMISSIONS.WORKFLOWS_REQUESTS_VIEW_OWN],
@@ -584,7 +584,7 @@ export const PROTECTED_ROUTES: Record<string, RouteProtection> = {
   },
   "/workflows/forms": {
     requiredPermissions: [PERMISSIONS.WORKFLOWS_REQUESTS_SUBMIT],
-    description: "Available request forms",
+    description: "Open a published request form directly",
   },
   "/request": {
     requiredPermissions: [PERMISSIONS.WORKFLOWS_REQUESTS_SUBMIT],
@@ -614,11 +614,26 @@ export const PROTECTED_ROUTES: Record<string, RouteProtection> = {
   "/workflows/admin/forms": {
     requiredPermissions: [PERMISSIONS.WORKFLOWS_FORMS_VIEW],
   },
+  "/workflows/admin/forms/new": {
+    requiredPermissions: [PERMISSIONS.WORKFLOWS_FORMS_CREATE],
+  },
   "/workflows/admin/forms/[formId]": {
     requiredPermissions: [PERMISSIONS.WORKFLOWS_FORMS_UPDATE],
   },
+  "/workflows/admin/forms/[formId]/notifications": {
+    requiredPermissions: [PERMISSIONS.WORKFLOWS_FORMS_MANAGE_NOTIFICATIONS],
+  },
+  "/workflows/admin/forms/[formId]/people": {
+    requiredPermissions: [PERMISSIONS.WORKFLOWS_FORMS_UPDATE],
+  },
+  "/workflows/admin/users": {
+    requiredPermissions: [PERMISSIONS.WORKFLOWS_FORMS_VIEW],
+  },
   "/workflows/admin/workflows": {
     requiredPermissions: [PERMISSIONS.WORKFLOWS_DEFINITIONS_VIEW],
+  },
+  "/workflows/admin/workflows/new": {
+    requiredPermissions: [PERMISSIONS.WORKFLOWS_DEFINITIONS_CREATE],
   },
   "/workflows/admin/workflows/[workflowId]": {
     requiredPermissions: [PERMISSIONS.WORKFLOWS_DEFINITIONS_UPDATE],

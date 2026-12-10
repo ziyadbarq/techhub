@@ -9,6 +9,7 @@ import { PERMISSIONS } from "@/core/domain/value-objects/permission-key";
 import { requirePermission } from "@/lib/permissions/server";
 import type { FormMemberRole } from "@/core/domain/workflow";
 
+import { PageBreadcrumbLabel } from "@/contexts/breadcrumb-context";
 import { FormPeopleClient } from "./form-people-client";
 
 export const dynamic = "force-dynamic";
@@ -58,6 +59,10 @@ export default async function FormPeoplePage({
 
   return (
     <div className="space-y-6">
+      <PageBreadcrumbLabel
+        label={form.name}
+        path={`/workflows/admin/forms/${form.id}`}
+      />
       <LinkButton
         href={`/workflows/admin/forms/${form.id}`}
         variant="ghost"

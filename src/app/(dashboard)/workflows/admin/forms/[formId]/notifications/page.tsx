@@ -8,6 +8,7 @@ import { requireFeature } from "@/lib/features/server";
 import { PERMISSIONS } from "@/core/domain/value-objects/permission-key";
 import { requirePermission } from "@/lib/permissions/server";
 
+import { PageBreadcrumbLabel } from "@/contexts/breadcrumb-context";
 import { NotificationBindingsClient } from "./bindings-client";
 
 export const dynamic = "force-dynamic";
@@ -28,6 +29,10 @@ export default async function FormNotificationsPage({
 
   return (
     <div className="space-y-6">
+      <PageBreadcrumbLabel
+        label={form.name}
+        path={`/workflows/admin/forms/${form.id}`}
+      />
       <LinkButton
         href={`/workflows/admin/forms/${form.id}`}
         variant="ghost"

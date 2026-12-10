@@ -1,4 +1,3 @@
-import { LinkButton } from "@/components/design";
 import { listMaintenanceWindows } from "@/interface-adapters/queries/workflow-admin.query";
 import { FEATURE_FLAGS } from "@/lib/features/feature-flag-keys";
 import { requireFeature } from "@/lib/features/server";
@@ -17,9 +16,6 @@ export default async function MaintenanceWindowsPage() {
 
   return (
     <div className="space-y-6">
-      <LinkButton href="/workflows/admin" variant="ghost" size="sm">
-        ← Admin
-      </LinkButton>
       <header className="space-y-1">
         <h1 className="text-h2">Maintenance windows</h1>
         <p className="text-subtitle text-slate max-w-2xl">

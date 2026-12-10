@@ -84,10 +84,6 @@ export default async function WorkflowEmailsPage(props: PageProps) {
 
   return (
     <div className="space-y-6">
-      <LinkButton href="/workflows/admin" variant="ghost" size="sm">
-        ← Admin
-      </LinkButton>
-
       <header className="space-y-1">
         <h1 className="text-h2">Workflow emails</h1>
         <p className="text-subtitle text-slate max-w-2xl">

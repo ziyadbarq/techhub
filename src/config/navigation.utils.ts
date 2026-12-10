@@ -246,8 +246,8 @@ export function isNavItemSection(
     return false;
   }
 
-  // Check if in same section but not exact match
-  return currentPath.startsWith(navItemHref) && currentPath !== navItemHref;
+  // Check if in same section (strict path boundary to avoid /admin matching /admin-tools)
+  return currentPath.startsWith(navItemHref + "/");
 }
 
 /**

@@ -54,6 +54,7 @@ import {
   Bell,
   CalendarDays,
   Mail,
+  FilePlus2,
 } from "lucide-react";
 import type { PermissionKey } from "@/core/domain/value-objects/permission-key";
 import { PERMISSIONS } from "@/core/domain/value-objects/permission-key";
@@ -102,7 +103,10 @@ export const ICON_NAME_MAP = new Map<LucideIcon, string>([
   [Cloud, "Cloud"],
   [Inbox, "Inbox"],
   [Bell, "Bell"],
+  [BellRing, "BellRing"],
   [CalendarDays, "CalendarDays"],
+  [Mail, "Mail"],
+  [FilePlus2, "FilePlus2"],
 ]);
 
 /**
@@ -159,6 +163,12 @@ export interface RouteDefinition {
 
   /** Sort order within navigation group (lower = higher) */
   navOrder?: number;
+
+  /**
+   * Sub-routes that must NOT mark this nav item active, though they start with
+   * its path (e.g. "/workflows/requests/new" under "/workflows/requests").
+   */
+  activeExcludes?: readonly string[];
 }
 
 /**
@@ -230,7 +240,6 @@ export const NAV_GROUPS: Record<NavGroupId, NavGroupMetadata> = {
     title: "Workflows",
     collapsible: true,
     defaultCollapsed: false,
-    permission: PERMISSIONS.WORKFLOWS_REQUESTS_VIEW_OWN,
     order: 5.5,
   },
   compliance: {
@@ -323,7 +332,7 @@ export const ROUTES_MANIFEST: RouteDefinition[] = [
     featureFlag: "DATA_IMPORT",
     visibleInNav: true,
     navGroup: "main",
-    navOrder: 3,
+    navOrder: 4,
   },
   {
     path: "/analytics",
@@ -333,7 +342,7 @@ export const ROUTES_MANIFEST: RouteDefinition[] = [
     requiredPermissions: ["ASSETS_VIEW"],
     visibleInNav: false, // Hidden until implemented
     navGroup: "main",
-    navOrder: 4,
+    navOrder: 5,
   },
   {
     path: "/reports",
@@ -344,7 +353,7 @@ export const ROUTES_MANIFEST: RouteDefinition[] = [
     featureFlag: "REPORTS",
     visibleInNav: true,
     navGroup: "main",
-    navOrder: 5,
+    navOrder: 6,
   },
   {
     path: "/reports/[reportId]",
@@ -1266,7 +1275,7 @@ export const ROUTES_MANIFEST: RouteDefinition[] = [
     featureFlag: "RBAC",
     visibleInNav: true,
     navGroup: "rbac",
-    navOrder: 6,
+    navOrder: 7,
   },
   {
     path: "/settings",
@@ -1399,14 +1408,15 @@ export const ROUTES_MANIFEST: RouteDefinition[] = [
   },
   {
     path: "/workflows/requests",
-    label: "My Requests",
+    label: "Requests",
     icon: ClipboardList,
-    description: "Requests submitted by the current user",
+    description: "Requests you submitted, are assigned to, or follow",
     requiredPermissions: ["WORKFLOWS_REQUESTS_VIEW_OWN"],
     featureFlag: "WORKFLOW_ENGINE",
     visibleInNav: true,
     navGroup: "workflows",
     navOrder: 2,
+    activeExcludes: ["/workflows/requests/new"],
   },
   {
     path: "/workflows/requests/[id]",
@@ -1428,7 +1438,7 @@ export const ROUTES_MANIFEST: RouteDefinition[] = [
     featureFlag: "WORKFLOW_ENGINE",
     visibleInNav: false,
     isChildRoute: true,
-    parentRoute: "/workflows/requests",
+    parentRoute: "/workflows/requests/[id]",
   },
   {
     path: "/workflows/requests/new/[formId]",
@@ -1439,13 +1449,13 @@ export const ROUTES_MANIFEST: RouteDefinition[] = [
     featureFlag: "WORKFLOW_ENGINE",
     visibleInNav: false,
     isChildRoute: true,
-    parentRoute: "/workflows/requests",
+    parentRoute: "/workflows/forms",
   },
   {
     path: "/workflows/forms",
-    label: "Browse Forms",
-    icon: FileText,
-    description: "Available request forms",
+    label: "New request",
+    icon: FilePlus2,
+    description: "Open a published request form directly",
     requiredPermissions: ["WORKFLOWS_REQUESTS_SUBMIT"],
     featureFlag: "WORKFLOW_ENGINE",
     visibleInNav: true,
@@ -1533,6 +1543,16 @@ export const ROUTES_MANIFEST: RouteDefinition[] = [
     parentRoute: "/workflows/admin",
   },
   {
+    path: "/workflows/admin/forms/new",
+    label: "New Form",
+    icon: FileText,
+    requiredPermissions: ["WORKFLOWS_FORMS_CREATE"],
+    featureFlag: "WORKFLOW_ENGINE",
+    visibleInNav: false,
+    isChildRoute: true,
+    parentRoute: "/workflows/admin/forms",
+  },
+  {
     path: "/workflows/admin/forms/[formId]",
     label: "Form Builder",
     icon: FileText,
@@ -1543,6 +1563,36 @@ export const ROUTES_MANIFEST: RouteDefinition[] = [
     parentRoute: "/workflows/admin/forms",
   },
   {
+    path: "/workflows/admin/forms/[formId]/notifications",
+    label: "Notifications",
+    icon: Bell,
+    requiredPermissions: ["WORKFLOWS_FORMS_MANAGE_NOTIFICATIONS"],
+    featureFlag: "WORKFLOW_ENGINE",
+    visibleInNav: false,
+    isChildRoute: true,
+    parentRoute: "/workflows/admin/forms/[formId]",
+  },
+  {
+    path: "/workflows/admin/forms/[formId]/people",
+    label: "People",
+    icon: Users,
+    requiredPermissions: ["WORKFLOWS_FORMS_UPDATE"],
+    featureFlag: "WORKFLOW_ENGINE",
+    visibleInNav: false,
+    isChildRoute: true,
+    parentRoute: "/workflows/admin/forms/[formId]",
+  },
+  {
+    path: "/workflows/admin/users",
+    label: "Workflow Users",
+    icon: Users,
+    requiredPermissions: ["WORKFLOWS_FORMS_VIEW"],
+    featureFlag: "WORKFLOW_ENGINE",
+    visibleInNav: false,
+    isChildRoute: true,
+    parentRoute: "/workflows/admin",
+  },
+  {
     path: "/workflows/admin/workflows",
     label: "Workflow Definitions",
     icon: Workflow,
@@ -1551,6 +1601,16 @@ export const ROUTES_MANIFEST: RouteDefinition[] = [
     visibleInNav: false,
     isChildRoute: true,
     parentRoute: "/workflows/admin",
+  },
+  {
+    path: "/workflows/admin/workflows/new",
+    label: "New Workflow",
+    icon: Workflow,
+    requiredPermissions: ["WORKFLOWS_DEFINITIONS_CREATE"],
+    featureFlag: "WORKFLOW_ENGINE",
+    visibleInNav: false,
+    isChildRoute: true,
+    parentRoute: "/workflows/admin/workflows",
   },
   {
     path: "/workflows/admin/workflows/[workflowId]",

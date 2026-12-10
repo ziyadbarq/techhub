@@ -26,10 +26,6 @@ export default async function AdminWorkflowsListPage() {
 
   return (
     <div className="space-y-6">
-      <LinkButton href="/workflows/admin" variant="ghost" size="sm">
-        ← Admin
-      </LinkButton>
-
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-h2 mt-1">Workflows</h1>

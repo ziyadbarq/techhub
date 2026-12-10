@@ -7,6 +7,7 @@ import { Header } from "@/components/layout/Header";
 import { ErrorBoundary } from "@/components/error-boundary";
 import { GlobalLoading } from "@/components/global-loading";
 import { CommandPaletteProvider } from "@/components/search/command-palette-provider";
+import { BreadcrumbProvider } from "@/contexts/breadcrumb-context";
 import { FeatureFlagsProvider } from "@/contexts/feature-flags-context";
 import { PermissionsProvider } from "@/contexts/permissions-context";
 import { RolePreviewProvider } from "@/contexts/role-preview-context";
@@ -52,33 +53,35 @@ export function DashboardLayoutClient({
               <FeatureFlagsProvider
                 initialEnabledFeatures={initialEnabledFeatures}
               >
-                <CommandPaletteProvider>
-                  <div className="bg-background relative flex min-h-screen">
-                    {/* Sidebar with Suspense for non-blocking load */}
-                    {!hideSidebar && !isPrintPage ? (
-                      <Suspense fallback={<SidebarSkeleton />}>
-                        <Sidebar />
-                      </Suspense>
-                    ) : null}
-
-                    {/* Main Content Area */}
-                    <div className="flex min-h-screen flex-1 flex-col">
-                      {/* Header with Suspense for non-blocking load */}
-                      {!isPrintPage && (
-                        <Suspense fallback={<HeaderSkeleton />}>
-                          <Header />
+                <BreadcrumbProvider>
+                  <CommandPaletteProvider>
+                    <div className="bg-background relative flex min-h-screen">
+                      {/* Sidebar with Suspense for non-blocking load */}
+                      {!hideSidebar && !isPrintPage ? (
+                        <Suspense fallback={<SidebarSkeleton />}>
+                          <Sidebar />
                         </Suspense>
-                      )}
+                      ) : null}
 
-                      {/* Page Content */}
-                      <main className={mainClasses}>
-                        <Suspense fallback={<GlobalLoading />}>
-                          {children}
-                        </Suspense>
-                      </main>
+                      {/* Main Content Area */}
+                      <div className="flex min-h-screen flex-1 flex-col">
+                        {/* Header with Suspense for non-blocking load */}
+                        {!isPrintPage && (
+                          <Suspense fallback={<HeaderSkeleton />}>
+                            <Header />
+                          </Suspense>
+                        )}
+
+                        {/* Page Content */}
+                        <main className={mainClasses}>
+                          <Suspense fallback={<GlobalLoading />}>
+                            {children}
+                          </Suspense>
+                        </main>
+                      </div>
                     </div>
-                  </div>
-                </CommandPaletteProvider>
+                  </CommandPaletteProvider>
+                </BreadcrumbProvider>
               </FeatureFlagsProvider>
             </PermissionsProvider>
           </RolePreviewProvider>

@@ -48,6 +48,8 @@ interface NavigationContentProps {
   expandedItems: Record<string, boolean>;
   /** Current pathname */
   pathname: string;
+  /** Resolved most-specific active navigation item href */
+  activeNavHref: string | null;
   /** Callback to toggle group collapse */
   onToggleGroup: (groupId: string) => void;
   /** Callback to toggle item expand */
@@ -63,6 +65,7 @@ interface NavigationContentProps {
     isGroupCollapsed: boolean;
     expandedItems: Record<string, boolean>;
     pathname: string;
+    activeNavHref: string | null;
     onToggleGroup: (groupId: string) => void;
     onToggleItem: (itemHref: string) => void;
     getBadgeValue: (item: NavItem) => string | undefined;
@@ -83,6 +86,7 @@ export const NavigationContent = React.memo(function NavigationContent({
   collapsedGroups,
   expandedItems,
   pathname,
+  activeNavHref,
   onToggleGroup,
   onToggleItem,
   getBadgeValue,
@@ -184,6 +188,7 @@ export const NavigationContent = React.memo(function NavigationContent({
                   isGroupCollapsed={collapsedGroups[group.id] ?? false}
                   expandedItems={expandedItems}
                   pathname={pathname}
+                  activeNavHref={activeNavHref}
                   onToggleGroup={onToggleGroup}
                   onToggleItem={onToggleItem}
                   getBadgeValue={getBadgeValue}

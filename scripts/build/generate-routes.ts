@@ -196,6 +196,11 @@ function generateNavGroupFile(groupId: NavGroupId): string {
         parts.push(`      visible: false,`);
       }
 
+      if (route.activeExcludes && route.activeExcludes.length > 0) {
+        const excludes = route.activeExcludes.map((e) => `"${e}"`).join(", ");
+        parts.push(`      activeExcludes: [${excludes}],`);
+      }
+
       parts.push(`    }`);
 
       return parts.join("\n");

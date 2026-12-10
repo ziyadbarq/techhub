@@ -1,4 +1,3 @@
-import { LinkButton } from "@/components/design";
 import { listAdminUserRows } from "@/interface-adapters/queries/workflow-admin.query";
 import { FEATURE_FLAGS } from "@/lib/features/feature-flag-keys";
 import { requireFeature } from "@/lib/features/server";
@@ -17,10 +16,6 @@ export default async function AdminUsersPage() {
 
   return (
     <div className="space-y-6">
-      <LinkButton href="/workflows/admin" variant="ghost" size="sm">
-        ← Admin
-      </LinkButton>
-
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-h2 mt-1">Workflow users</h1>

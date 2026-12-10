@@ -9,11 +9,10 @@ import {
   buildRequestMenuChildren,
   NEW_REQUEST_MENU_HREF,
   hasChildren,
-  isItemActive,
-  isNavItemActive,
   type NavGroup,
   type NavItem,
 } from "@/config/navigation";
+import { resolveActiveNavHref } from "@/config/route-resolver";
 import { useBadgeUpdates } from "./use-badge-updates";
 import { useRequestFormNav } from "./use-request-form-nav";
 import { PERMISSIONS } from "@/core/domain/value-objects/permission-key";
@@ -78,22 +77,23 @@ function buildItemStates(
 }
 
 /**
- * Helper to find which group contains an active item
+ * Helper to find which group contains the resolved active item href
  */
-function findGroupWithActiveItem(
+function findGroupWithActiveHref(
   groups: NavGroup[],
-  pathname: string,
+  activeHref: string | null,
 ): string | null {
-  for (const group of groups) {
-    const hasActiveItem = (items: NavItem[]): boolean => {
-      return items.some((item) => {
-        if (isItemActive(item, pathname)) return true;
-        if (item.children) return hasActiveItem(item.children);
-        return false;
-      });
-    };
+  if (!activeHref) return null;
 
-    if (hasActiveItem(group.items)) {
+  for (const group of groups) {
+    const containsHref = (items: NavItem[]): boolean =>
+      items.some(
+        (item) =>
+          item.href === activeHref ||
+          (item.children ? containsHref(item.children) : false),
+      );
+
+    if (containsHref(group.items)) {
       return group.id;
     }
   }
@@ -199,34 +199,38 @@ export function useSidebarNavigation() {
     }
   }, [navGroups, collapsedGroups, setCollapsedGroups]);
 
-  // Keep the Requests dropdown expanded when navigating to an active child.
+  // Resolve the single most-specific active nav item (handles child routes and URL rewrites)
+  const activeNavHref = React.useMemo(
+    () => resolveActiveNavHref(pathname, navGroups),
+    [pathname, navGroups],
+  );
+
+  // Keep parent items expanded when navigating to an active child.
   React.useEffect(() => {
-    if (!pathname || navGroups.length === 0) return;
+    if (!activeNavHref || navGroups.length === 0) return;
     for (const group of navGroups) {
       for (const item of group.items) {
-        if (
-          !item.children?.some((child) => isNavItemActive(child.href, pathname))
-        )
+        if (!item.children?.some((child) => child.href === activeNavHref))
           continue;
         setExpandedItems((previous) =>
           previous[item.href] ? previous : { ...previous, [item.href]: true },
         );
       }
     }
-  }, [pathname, navGroups]);
+  }, [activeNavHref, navGroups]);
 
   // Auto-expand group containing active page
   React.useEffect(() => {
-    if (!pathname || navGroups.length === 0) return;
+    if (!activeNavHref || navGroups.length === 0) return;
 
-    const activeGroupId = findGroupWithActiveItem(navGroups, pathname);
+    const activeGroupId = findGroupWithActiveHref(navGroups, activeNavHref);
     if (activeGroupId && collapsedGroups[activeGroupId]) {
       setCollapsedGroups((prev) => ({
         ...prev,
         [activeGroupId]: false,
       }));
     }
-  }, [pathname, navGroups, collapsedGroups, setCollapsedGroups]);
+  }, [activeNavHref, navGroups, collapsedGroups, setCollapsedGroups]);
 
   const toggleGroup = React.useCallback(
     (groupId: string) => {
@@ -267,6 +271,7 @@ export function useSidebarNavigation() {
 
   return {
     navGroups,
+    activeNavHref,
     permissionsLoading,
     permissionsError,
     hasNoPermissions,
