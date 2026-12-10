@@ -166,12 +166,6 @@ export const DI_TOKENS = {
   ISSEService: Symbol.for("ISSEService"),
 
   /**
-   * Token for IRealtimeService
-   * Provides WebSocket-based real-time communication (Partykit)
-   */
-  IRealtimeService: Symbol.for("IRealtimeService"),
-
-  /**
    * Token for IJobQueueService
    * Provides background job processing with BullMQ and Redis
    */

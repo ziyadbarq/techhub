@@ -25,9 +25,9 @@ import type {
 } from "@/core/repositories/workflow/access-service.repository.interface";
 export type { AccessServiceData } from "@/core/repositories/workflow/access-service.repository.interface";
 import type { AccessServiceRole } from "@/generated/prisma";
+import type { PrismaClient } from "@/generated/prisma/server";
 import type { EnsureUserAccountsForPeopleUseCase } from "@/core/use-cases/user-provisioning";
 import { getSession } from "@/lib/auth/session";
-import { prisma } from "@/infrastructure/database/prisma/client";
 
 /**
  * Assignee by userId, by personId (a Person synced from Active Directory;
@@ -315,6 +315,7 @@ export async function listActiveUsersForAssigneeAction(): Promise<
     await requireFeatureAndPermission(
       PERMISSIONS.WORKFLOWS_ACCESS_SERVICES_VIEW,
     );
+    const prisma = getContainer().get<PrismaClient>(DI_TOKENS.PrismaClient);
     const rows = await prisma.person.findMany({
       where: { isActive: true, isExcluded: false },
       select: {

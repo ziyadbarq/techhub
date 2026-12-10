@@ -36,15 +36,6 @@ export type {
   SSEEvent,
   SSEStreamOptions,
 } from "./sse.service.interface";
-export type {
-  IRealtimeService,
-  IRealtimePresenceService,
-  RealtimeMessage,
-  RoomParticipant,
-  RoomInfo,
-  PresenceInfo,
-  ConnectionState,
-} from "./realtime.service.interface";
 
 // RBAC Policy & Permission Cache
 export type {

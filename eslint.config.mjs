@@ -226,7 +226,7 @@ export default [
     files: ["src/interface-adapters/**/*.{ts,tsx}"],
     rules: {
       "@typescript-eslint/no-restricted-imports": [
-        "warn",
+        "error",
         {
           patterns: [
             {

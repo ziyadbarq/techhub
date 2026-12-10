@@ -231,7 +231,7 @@ export const REALTIME_MODULE: DIModule = {
   name: "realtime",
   displayName: "Real-time Services",
   tier: ModuleTier.CORE,
-  description: "SSE and Partykit real-time features",
+  description: "SSE real-time features",
   dependencies: ["logger"],
   isLoaded: false,
   bindFunction: (container: Container) => {

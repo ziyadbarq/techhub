@@ -12,7 +12,7 @@ import { requirePermission } from "@/lib/permissions/server";
 import type { PrismaClient } from "@/generated/prisma/server";
 import type { IIdGenerator } from "@/core/services/id-generator.service.interface";
 import type { IPermissionCacheService } from "@/core/services/permission-cache.service.interface";
-import { repairActiveSsoUsers } from "@/infrastructure/services/auth/sso-user-defaults";
+import { repairActiveSsoUsers } from "@/interface-adapters/auth/better-auth";
 import { headers } from "next/headers";
 import { getContainer } from "@/di/container";
 import { DI_TOKENS } from "@/di/types";

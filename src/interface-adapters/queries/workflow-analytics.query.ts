@@ -8,7 +8,13 @@
  */
 
 import type { Prisma, RequestOutcome, RequestStatus } from "@/generated/prisma";
-import { prisma } from "@/infrastructure/database/prisma/client";
+import type { PrismaClient } from "@/generated/prisma/server";
+import { getContainer } from "@/di/container";
+import { DI_TOKENS } from "@/di/types";
+
+function getPrisma(): PrismaClient {
+  return getContainer().get<PrismaClient>(DI_TOKENS.PrismaClient);
+}
 import {
   buildExecutiveSignals,
   classifyEntrySeverity,
@@ -253,42 +259,42 @@ export async function getWorkflowAnalyticsData(
     completedStepInstances,
     slaBreachesInRange,
   ] = await Promise.all([
-    prisma.form.findMany({
+    getPrisma().form.findMany({
       select: { id: true, name: true },
       orderBy: { name: "asc" },
     }),
-    prisma.request.groupBy({
+    getPrisma().request.groupBy({
       by: ["formId"],
       _count: { _all: true },
     }),
-    prisma.request.groupBy({
+    getPrisma().request.groupBy({
       by: ["status"],
       where: formWhere,
       _count: { _all: true },
     }),
-    prisma.request.groupBy({
+    getPrisma().request.groupBy({
       by: ["outcome"],
       where: { ...formWhere, outcome: { not: null } },
       _count: { _all: true },
     }),
-    prisma.request.groupBy({
+    getPrisma().request.groupBy({
       by: ["formId"],
       where: rangeRequestWhere,
       _count: { _all: true },
     }),
-    prisma.request.findMany({
+    getPrisma().request.findMany({
       where: { ...formWhere, createdAt: { gte: trendSince } },
       select: { createdAt: true },
       orderBy: { createdAt: "asc" },
     }),
-    prisma.request.findMany({
+    getPrisma().request.findMany({
       where: {
         ...formWhere,
         closedAt: { not: null, ...(since ? { gte: since } : {}) },
       },
       select: { submittedAt: true, closedAt: true, outcome: true },
     }),
-    prisma.stepInstance.findMany({
+    getPrisma().stepInstance.findMany({
       where: {
         status: "ACTIVE",
         request: {
@@ -347,7 +353,7 @@ export async function getWorkflowAnalyticsData(
       orderBy: { activatedAt: "asc" },
       take: 1000,
     }),
-    prisma.stepInstance.findMany({
+    getPrisma().stepInstance.findMany({
       where: {
         status: "COMPLETED",
         activatedAt: { not: null },
@@ -362,7 +368,7 @@ export async function getWorkflowAnalyticsData(
       },
       take: 2500,
     }),
-    prisma.sLAEscalationLog.findMany({
+    getPrisma().sLAEscalationLog.findMany({
       where: {
         ...(since ? { firedAt: { gte: since } } : {}),
         stepInstance: { request: formWhere },
@@ -376,7 +382,7 @@ export async function getWorkflowAnalyticsData(
   // Also get per-form pending counts across all forms when a specific form filter is active
   const allPendingByFormMap = new Map<string, number>();
   if (selectedFormId) {
-    const grouped = await prisma.stepInstance.findMany({
+    const grouped = await getPrisma().stepInstance.findMany({
       where: {
         status: "ACTIVE",
         request: { status: { notIn: ["CLOSED", "CANCELLED", "DRAFT"] } },
@@ -710,8 +716,8 @@ export async function getWorkflowSubmissionsForExport(
     andClauses.length > 0 ? { AND: andClauses } : {};
 
   const [totalMatched, requests, selectedForm] = await Promise.all([
-    prisma.request.count({ where }),
-    prisma.request.findMany({
+    getPrisma().request.count({ where }),
+    getPrisma().request.findMany({
       where,
       include: {
         form: { select: { id: true, name: true } },
@@ -759,7 +765,7 @@ export async function getWorkflowSubmissionsForExport(
       take,
     }),
     selectedFormId
-      ? prisma.form.findUnique({
+      ? getPrisma().form.findUnique({
           where: { id: selectedFormId },
           select: {
             name: true,
@@ -819,7 +825,7 @@ export async function getWorkflowSubmissionsForExport(
 
   const userNameById = new Map<string, string>();
   if (referencedUserIds.size > 0) {
-    const users = await prisma.user.findMany({
+    const users = await getPrisma().user.findMany({
       where: { id: { in: Array.from(referencedUserIds) } },
       select: { id: true, name: true, email: true },
     });

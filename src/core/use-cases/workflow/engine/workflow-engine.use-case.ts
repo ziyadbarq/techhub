@@ -20,28 +20,37 @@ import {
   decideConditionalSkip,
   serviceFieldGatingStep,
 } from "./conditional-skip";
+import { resolveRequesterSystemFields } from "./requester-system-fields";
 import {
-  resolveRequesterSystemContext,
-  resolveRequesterSystemFields,
-} from "./requester-system-fields";
+  ACTION_TO_AUDIT,
+  HUMAN_STEP_TYPES,
+  actionLinksFor,
+  findStep,
+  stepDisplayName,
+} from "./workflow-engine-helpers";
 import {
-  isAccessServiceField,
-  serviceSlugKey,
-} from "@/core/domain/workflow/service-condition";
+  assertLineManagerAvailable as assertLineManagerAvailableHelper,
+  createAccessServiceSnapshots as createAccessServiceSnapshotsHelper,
+  createRequesterIdentitySnapshot as createRequesterIdentitySnapshotHelper,
+} from "./workflow-engine-snapshots";
+import {
+  bindFileFields as bindFileFieldsHelper,
+  checkFieldUpdates as checkFieldUpdatesHelper,
+  filterSubmissionEditableFields,
+  loadFormFields,
+  withServiceSlugs as withServiceSlugsHelper,
+} from "./workflow-engine-fields";
 
 import { DI_TOKENS } from "@/di/types";
 import type { PrismaClient } from "@/generated/prisma/server";
 import {
   checkFieldCorrections,
-  checkStepFieldUpdates,
   ConfigurationError,
   fieldStateAt,
   formAccessFor,
   InvalidStateError,
-  lineManagerPersonId,
   NotFoundError,
   SUBMIT_STEP_KEY,
-  workflowLineManagerRequirement,
 } from "@/core/domain/workflow";
 import type {
   ActorContext,
@@ -72,10 +81,6 @@ import type {
 } from "@/core/repositories/workflow";
 import type { ILoggerService } from "@/core/services/logger.service.interface";
 import { LogExecution } from "@/lib/decorators/log-execution.decorator";
-import {
-  fileFieldIds,
-  MAX_FILES_PER_FIELD,
-} from "@/core/domain/workflow/file-field";
 import type { IDelegationResolver } from "@/infrastructure/services/workflow/delegation-resolver.service";
 import type { IExpressionEvaluator } from "@/infrastructure/services/workflow/expression-evaluator.service";
 import type { INotificationService } from "@/infrastructure/services/workflow/notification.service";
@@ -85,25 +90,6 @@ import type {
   IAccessServiceSnapshotRepository,
   IRequesterIdentitySnapshotRepository,
 } from "@/core/repositories/workflow/access-service.repository.interface";
-
-const ACTION_TO_AUDIT: Record<TakeActionInput["action"], string> = {
-  APPROVE: "step.approve",
-  REJECT: "step.reject",
-  COMPLETE: "step.complete",
-  ACKNOWLEDGE: "step.acknowledge",
-  REQUEST_INFO: "step.request_info",
-  PROVIDE_INFO: "step.provide_info",
-};
-
-/** A step's name as the workflow builder shows it. */
-function stepDisplayName(def: StepDefinition): string {
-  if (def.name?.trim()) return def.name.trim();
-  const words = def.key.replace(/[_-]+/g, " ").trim();
-  return words ? words[0].toUpperCase() + words.slice(1) : def.key;
-}
-
-/** Steps that wait for a person to act. */
-const HUMAN_STEP_TYPES = new Set(["APPROVAL", "EXECUTION", "INFO_ACK"]);
 
 @injectable()
 export class WorkflowEngine implements IWorkflowEngine {
@@ -1352,154 +1338,48 @@ export class WorkflowEngine implements IWorkflowEngine {
     return [...ids];
   }
 
-  /** Field values plus `<key>#slug` for every chosen access service. */
-  private async formFields(
-    tx: Tx,
-    formVersionId: string,
-  ): Promise<Array<{ key: string; type: string }>> {
-    const version = await tx.formVersion.findUnique({
-      where: { id: formVersionId },
-      select: { schemaJson: true },
-    });
-    return (
-      (version?.schemaJson as { fields?: Array<{ key: string; type: string }> })
-        ?.fields ?? []
-    );
+  private formFields(tx: Tx, formVersionId: string) {
+    return loadFormFields(tx, formVersionId);
   }
 
-  /**
-   * FILE fields hold attachment references. Each one must be a file this
-   * actor uploaded for this field and that isn't on a request yet, or one
-   * already on this request. New uploads are linked to the request, and the
-   * stored value is rebuilt from the attachment rows ({ id, name, size }),
-   * never taken from the client. Mutates `values`.
-   */
-  private async bindFileFields(
+  private bindFileFields(
     tx: Tx,
     requestId: string,
     fields: ReadonlyArray<{ key: string; type: string }>,
     values: Record<string, unknown>,
     actorId: string,
-  ): Promise<void> {
-    for (const field of fields) {
-      if (field.type !== "FILE" || !(field.key in values)) continue;
-      const ids = [...new Set(fileFieldIds(values[field.key]))];
-      if (ids.length > MAX_FILES_PER_FIELD) {
-        throw new InvalidStateError(
-          `Too many files in "${field.key}" (at most ${MAX_FILES_PER_FIELD}).`,
-        );
-      }
-      if (ids.length === 0) {
-        values[field.key] = [];
-        continue;
-      }
-      const rows = await tx.requestAttachment.findMany({
-        where: {
-          id: { in: ids },
-          fieldKey: field.key,
-          OR: [{ requestId: null, uploadedById: actorId }, { requestId }],
-        },
-        select: {
-          id: true,
-          requestId: true,
-          filename: true,
-          byteSize: true,
-        },
-      });
-      if (rows.length !== ids.length) {
-        throw new InvalidStateError(
-          "An attached file is missing or can't be used here. Upload it again.",
-        );
-      }
-      const staged = rows.filter((row) => row.requestId === null);
-      if (staged.length > 0) {
-        await tx.requestAttachment.updateMany({
-          where: { id: { in: staged.map((row) => row.id) }, requestId: null },
-          data: { requestId },
-        });
-      }
-      const byId = new Map(rows.map((row) => [row.id, row]));
-      values[field.key] = ids.map((id) => {
-        const row = byId.get(id)!;
-        return { id: row.id, name: row.filename, size: row.byteSize };
-      });
-    }
+  ) {
+    return bindFileFieldsHelper(tx, requestId, fields, values, actorId);
   }
 
-  /** Keeps the values of fields the submission may edit; drops the rest. */
-  private async submissionEditable(
+  private submissionEditable(
     tx: Tx,
     formVersionId: string,
     values: Record<string, unknown>,
-  ): Promise<Record<string, unknown>> {
-    const version = await tx.formVersion.findUnique({
-      where: { id: formVersionId },
-      select: { schemaJson: true },
-    });
-    const schema = version?.schemaJson as unknown as FormSchema | undefined;
-    const byKey = new Map((schema?.fields ?? []).map((f) => [f.key, f]));
-    const kept: Record<string, unknown> = {};
-    for (const [key, value] of Object.entries(values)) {
-      const field = byKey.get(key);
-      if (
-        field &&
-        fieldStateAt(schema!, SUBMIT_STEP_KEY, field) === "EDITABLE"
-      ) {
-        kept[key] = value;
-      }
-    }
-    return kept;
+  ) {
+    return filterSubmissionEditableFields(tx, formVersionId, values);
   }
 
-  /**
-   * The field changes sent with an action: only fields editable at this
-   * step may change, and approving or completing needs the step's required
-   * fields filled. Throws before anything is applied.
-   */
-  private async checkFieldUpdates(
+  private checkFieldUpdates(
     tx: Tx,
     formVersionId: string,
     stepKey: string,
     action: string,
     updates: Record<string, unknown>,
     current: Record<string, unknown>,
-  ): Promise<void> {
-    const version = await tx.formVersion.findUnique({
-      where: { id: formVersionId },
-      select: { schemaJson: true },
-    });
-    const schema = version?.schemaJson as unknown as FormSchema | undefined;
-    if (!schema?.fields) return;
-    const merged = { ...current, ...updates };
-    const conditionFields = await this.withServiceSlugs(
+  ) {
+    return checkFieldUpdatesHelper(
       tx,
-      schema.fields,
-      merged,
-    );
-    const problems = checkStepFieldUpdates({
-      schema,
+      this.expressionEvaluator,
+      formVersionId,
       stepKey,
-      updates,
-      merged,
       action,
-      isShown: (field) => {
-        if (!field.visibilityRules) return true;
-        try {
-          return this.expressionEvaluator.evaluateBoolean(
-            field.visibilityRules,
-            { fields: conditionFields },
-          );
-        } catch {
-          return true; // as the form: a rule that can't be evaluated shows it
-        }
-      },
-    });
-    if (problems.length > 0) {
-      throw new InvalidStateError(problems.join(" "));
-    }
+      updates,
+      current,
+    );
   }
 
-  private async withServiceSlugs(
+  private withServiceSlugs(
     tx: Tx,
     fields: ReadonlyArray<{
       key: string;
@@ -1507,25 +1387,8 @@ export class WorkflowEngine implements IWorkflowEngine {
       config?: Record<string, unknown>;
     }>,
     values: Record<string, unknown>,
-  ): Promise<Record<string, unknown>> {
-    const serviceFields = fields.filter(
-      (f) =>
-        isAccessServiceField(f) &&
-        typeof values[f.key] === "string" &&
-        values[f.key],
-    );
-    if (serviceFields.length === 0) return values;
-    const services = await tx.accessService.findMany({
-      where: { id: { in: serviceFields.map((f) => values[f.key] as string) } },
-      select: { id: true, slug: true },
-    });
-    const slugById = new Map(services.map((s) => [s.id, s.slug]));
-    const out: Record<string, unknown> = { ...values };
-    for (const f of serviceFields) {
-      const slug = slugById.get(values[f.key] as string);
-      if (slug) out[serviceSlugKey(f.key)] = slug;
-    }
-    return out;
+  ) {
+    return withServiceSlugsHelper(tx, fields, values);
   }
 
   private async activateStep(
@@ -2085,186 +1948,47 @@ export class WorkflowEngine implements IWorkflowEngine {
    * Ensure the requester has an assignable line manager whenever the workflow
    * has a `REQUESTER_MANAGER` step that will actually run for this submission.
    */
-  private async assertLineManagerAvailable(
+  private assertLineManagerAvailable(
     tx: Tx,
     requesterId: string,
     graph: WorkflowGraph,
     fieldValues: Record<string, unknown>,
-  ): Promise<void> {
-    const requirement = workflowLineManagerRequirement(graph);
-    if (requirement.kind === "never") return;
-
-    let required = requirement.kind === "always";
-    if (requirement.kind === "when_service_requires") {
-      for (const fieldKey of requirement.serviceFieldKeys) {
-        const serviceId = fieldValues[fieldKey];
-        if (typeof serviceId !== "string" || !serviceId) {
-          required = true;
-          break;
-        }
-        const service = await this.accessServices.findById(serviceId, tx);
-        if (!service || service.requireManagerApproval) {
-          required = true;
-          break;
-        }
-      }
-    }
-    if (!required) return;
-
-    const systemCtx = requesterId
-      ? await resolveRequesterSystemContext(tx, requesterId)
-      : null;
-    if (!systemCtx?.hasAssignableManager) {
-      throw new InvalidStateError(
-        "You cannot submit this request because you do not have an active line manager assigned in your profile. Contact your administrator.",
-      );
-    }
-  }
-
-  private async createRequesterIdentitySnapshot(
-    tx: Tx,
-    requestId: string,
-    requesterId: string,
-  ): Promise<void> {
-    const person = await tx.person.findFirst({
-      where: { userId: requesterId },
-      select: {
-        id: true,
-        firstName: true,
-        lastName: true,
-        email: true,
-        managerId: true,
-        orgUnit: { select: { managerId: true } },
-      },
-    });
-
-    let managerUserId: string | null = null;
-    let managerName: string | null = null;
-    let managerEmail: string | null = null;
-
-    const managerPersonId = person
-      ? lineManagerPersonId({
-          id: person.id,
-          managerId: person.managerId,
-          orgUnitManagerId: person.orgUnit.managerId,
-        })
-      : null;
-    if (managerPersonId) {
-      const mgr = await tx.person.findUnique({
-        where: { id: managerPersonId },
-        select: {
-          firstName: true,
-          lastName: true,
-          email: true,
-          userId: true,
-          isActive: true,
-          isExcluded: true,
-        },
-      });
-      if (mgr?.userId && mgr.isActive && !mgr.isExcluded) {
-        managerUserId = mgr.userId;
-        managerName = `${mgr.firstName} ${mgr.lastName}`.trim();
-        managerEmail = mgr.email;
-      }
-    }
-
-    const requesterName = person
-      ? `${person.firstName} ${person.lastName}`.trim()
-      : "";
-
-    await this.requesterIdentitySnapshots.create(
-      {
-        requestId,
-        requesterUserId: requesterId,
-        requesterName,
-        requesterEmail: person?.email ?? "",
-        managerUserId,
-        managerName,
-        managerEmail,
-      },
+  ) {
+    return assertLineManagerAvailableHelper(
       tx,
+      this.accessServices,
+      requesterId,
+      graph,
+      fieldValues,
     );
   }
 
-  private async createAccessServiceSnapshots(
+  private createRequesterIdentitySnapshot(
+    tx: Tx,
+    requestId: string,
+    requesterId: string,
+  ) {
+    return createRequesterIdentitySnapshotHelper(
+      tx,
+      this.requesterIdentitySnapshots,
+      requestId,
+      requesterId,
+    );
+  }
+
+  private createAccessServiceSnapshots(
     tx: Tx,
     requestId: string,
     schemaFields: Array<{ key: string; type: string; config?: unknown }>,
     fieldValues: Record<string, unknown>,
-  ): Promise<void> {
-    const serviceFields = schemaFields.filter(
-      (f) =>
-        f.type === "LOOKUP" &&
-        (f.config as { dataSource?: string } | undefined)?.dataSource ===
-          "ACCESS_SERVICES",
+  ) {
+    return createAccessServiceSnapshotsHelper(
+      tx,
+      this.accessServices,
+      this.accessServiceSnapshots,
+      requestId,
+      schemaFields,
+      fieldValues,
     );
-
-    for (const field of serviceFields) {
-      const serviceId = fieldValues[field.key];
-      if (typeof serviceId !== "string" || !serviceId) continue;
-
-      // Re-read service and active assignees inside the transaction (A6: revalidate mutable state).
-      // Using the repository abstraction to keep engine decoupled from Prisma model names.
-      const svcData = await this.accessServices.findById(serviceId, tx);
-      if (!svcData || !svcData.isActive) {
-        throw new ConfigurationError(
-          `Access service "${serviceId}" is inactive or does not exist. ` +
-            `Cannot create request snapshot.`,
-        );
-      }
-
-      // Load active assignees for all three roles via the repository (respects Person.isActive filter).
-      const [owners, cyber, impl] = await Promise.all([
-        this.accessServices.findActiveAssigneesByRole(serviceId, "OWNER", tx),
-        this.accessServices.findActiveAssigneesByRole(
-          serviceId,
-          "CYBERSECURITY",
-          tx,
-        ),
-        this.accessServices.findActiveAssigneesByRole(
-          serviceId,
-          "IMPLEMENTER",
-          tx,
-        ),
-      ]);
-      const activeAssignees = [...owners, ...cyber, ...impl].map((a) => ({
-        userId: a.userId,
-        userName: a.userName,
-        userEmail: a.userEmail,
-        role: a.role,
-      }));
-
-      await this.accessServiceSnapshots.createSnapshot(
-        {
-          requestId,
-          sourceFieldKey: field.key,
-          accessServiceId: svcData.id,
-          serviceName: svcData.name,
-          serviceSlug: svcData.slug,
-          requireManagerApproval: svcData.requireManagerApproval,
-          instructions: svcData.instructions,
-          assignees: activeAssignees,
-        },
-        tx,
-      );
-    }
   }
-}
-
-/** The emailed one-click actions for a step a person must act on. */
-function actionLinksFor(def: StepDefinition) {
-  return def.config.type === "APPROVAL"
-    ? (["APPROVE", "REJECT"] as const)
-    : def.config.type === "EXECUTION"
-      ? (["COMPLETE"] as const)
-      : def.config.type === "INFO_ACK"
-        ? (["ACKNOWLEDGE"] as const)
-        : undefined;
-}
-
-function findStep(graph: WorkflowGraph, key: string): StepDefinition {
-  const def = graph.steps.find((s) => s.key === key);
-  if (!def)
-    throw new ConfigurationError(`Step not found in workflow graph: ${key}`);
-  return def;
 }
