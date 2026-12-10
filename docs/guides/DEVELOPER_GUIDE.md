@@ -175,6 +175,7 @@ If validation fails, the user is redirected to `/auth/blocked` with an appropria
 **Implementation**: See `src/infrastructure/services/auth/better-auth.ts` - `validatePersonForSSO()` function and `after` hook.
 
 **Workflow for new employees:**
+
 1. Run MS Graph user sync to populate Person records
 2. Employees can then sign in via Microsoft OAuth
 3. Person record is automatically linked to User on first login
@@ -207,6 +208,7 @@ Microsoft OAuth **requires** the `ENCRYPTION_KEY` environment variable for secur
 **Implementation**: See [src/lib/auth/encryption.ts](src/lib/auth/encryption.ts) for encryption/decryption functions used by Better Auth.
 
 **Key Management Best Practices:**
+
 - Generate different keys for each environment
 - Store in secure secrets manager (AWS Secrets Manager, Vercel env vars, etc.)
 - Back up keys securely - losing the key means losing access to encrypted tokens
@@ -234,6 +236,7 @@ function MyComponent() {
 ```
 
 **Provider Hierarchy** (in `dashboard-layout-client.tsx`):
+
 ```
 SessionProvider → PermissionsProvider → FeatureFlagsProvider → CommandPaletteProvider
 ```
@@ -288,13 +291,13 @@ console.log("Operation started");
 
 ### 6. Before Sending Changes
 
-Run the validation suite:
+Run the full validation suite before committing (type-check, lint, controller guards, tests):
 
 ```bash
-npm run lint        # ESLint + React Compiler rules
-npm run type-check  # TypeScript validation
-npm run test        # Unit + integration tests
+npm run validate
 ```
+
+While iterating, run the parts separately: `npm run type-check`, `npm run lint`, `npm run test`.
 
 **Note**: The test suite includes RBAC integration tests; expect console output from repository logging.
 
@@ -517,13 +520,26 @@ The application follows **Clean Architecture** (Robert C. Martin) with 5 distinc
 
 ### Dependency Rule
 
-**Dependencies point inward** - outer layers can depend on inner layers, but inner layers NEVER depend on outer layers.
+**Dependencies point inward.** Outer layers may depend on inner layers; inner layers never depend on outer ones.
 
-- ✅ Controllers can import Use Cases
-- ✅ Use Cases can import Entities
-- ✅ Infrastructure implements Domain interfaces
-- ❌ Entities CANNOT import Use Cases
-- ❌ Domain CANNOT import Infrastructure
+The boundaries are enforced by `no-restricted-imports` in `eslint.config.mjs`. `error` fails `npm run lint`; `warn` marks violations still being migrated.
+
+| Files                       | May import                                                                             | Must not import                                                                                                                                                    | Severity                           |
+| --------------------------- | -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------- |
+| `src/core/domain/**`        | Domain, `*.interface` service contracts                                                | `@/app`, `@/components`, `@/contexts`, `@/hooks`, `@/interface-adapters`, `@/infrastructure`, `@/lib`, `@/config`, `@/core/use-cases`, `@/generated/prisma/server` | error                              |
+| `src/core/use-cases/**`     | Domain, services and repository interfaces                                             | `@/interface-adapters`, `@/infrastructure`, `@/lib` (except the logging decorator), `PrismaClient`; throw domain errors, not plain `Error`                         | error (throw rule), warn (imports) |
+| `src/interface-adapters/**` | Use cases, domain, `@/lib`, `@/di`                                                     | `@/infrastructure`, `@/app`                                                                                                                                        | error                              |
+| `src/infrastructure/**`     | Domain, use-case contracts                                                             | `@/interface-adapters`, `@/app`                                                                                                                                    | error                              |
+| `src/lib/**`                | Shared helpers, domain value objects                                                   | `@/interface-adapters`, `@/infrastructure`, `@/app`                                                                                                                | warn                               |
+| `src/app/**`                | Controllers, queries, `@/lib`, domain value objects and enums, `*.interface` contracts | `@/core/use-cases`, `@/core/repositories`, `@/core/services` (except `*.interface`), entities and events, `@/infrastructure`                                       | warn                               |
+
+Rules of thumb:
+
+- Pages and components reach data through controllers (writes) or query modules (reads), never Prisma or infrastructure directly.
+- Types that cross the presentation boundary are re-exported from the controller (for example `AccessServiceData` from `access-service.controller.ts`).
+- A service contract used by pages or routes lives at `src/core/services/<name>.interface.ts` (top level, so the `*.interface` exception applies).
+- Pure catalogs and enums the UI displays belong in `src/core/domain/**` (for example `workflow-email-catalog.ts`), not in infrastructure.
+- Never import from `@prisma/client`. Use `@/generated/prisma` for browser-safe enums and types, and `@/generated/prisma/server` for `PrismaClient` and the `Prisma` namespace.
 
 ### Data Flow
 
@@ -799,8 +815,7 @@ import { presentTask, type TaskDTO } from "../presenters/task.presenter";
 import { handleControllerError } from "./error-handler";
 
 export type ActionResponse<T> =
-  | { success: true; data: T }
-  | { success: false; error: string };
+  { success: true; data: T } | { success: false; error: string };
 
 export async function createTaskAction(
   data: CreateTaskDTO,
@@ -839,7 +854,7 @@ export async function createTaskAction(
 ```typescript
 // src/interface-adapters/controllers/error-handler.ts
 import { ZodError } from "zod";
-import { Prisma } from "@prisma/client";
+import type { Prisma } from "@/generated/prisma/server";
 import { ValidationError } from "@/core/domain/errors/validation.error";
 import { NotFoundError } from "@/core/domain/errors/not-found.error";
 import { controllerLogger } from "@/lib/logger";
@@ -887,6 +902,21 @@ export function handleControllerError(
   return { success: false, error: fallbackMessage };
 }
 ```
+
+### Queries (Read Models for Pages)
+
+**Location**: `src/interface-adapters/queries/`
+
+Pages that only read data call a query module instead of Prisma. Each module:
+
+- Resolves Prisma from the container through a local helper: `getContainer().get<PrismaClient>(DI_TOKENS.PrismaClient)`.
+- Exposes named functions (for example `getRequestsListPage`, `getInboxPage`, `getFormBuilderContext`) that return exactly the shape the page renders. Batch independent reads with `Promise.all`.
+- Receives already-authorized ids. Authorization stays in the page (`requireFeature`, then `requirePermission`) or in the shared access helpers (`canSeeRequest`, `getFormAccess`).
+- Keeps ordering when a page redirects unauthorized viewers: load sensitive detail only after the access check passes.
+
+Shared `src/lib/` helpers that need Prisma use `getPrisma()` from `@/lib/di/get-prisma`. Pages never call that helper; they call a query.
+
+Current modules: `workflow-admin`, `workflow-requests`, `workflow-notifications`, `workflow-email-action`, `dashboard-workflow`, `knowledge-article`, plus the table and analytics queries.
 
 ### DTOs (Data Transfer Objects)
 
@@ -1015,19 +1045,27 @@ async function enrichAssetAssignments(
 
   // Collect unique IDs
   const assetIds = [...new Set(assignments.map((a) => a.assetId))];
-  const personIds = [...new Set(
-    assignments.filter((a) => a.assigneeType === "PERSON").map((a) => a.assigneeId)
-  )];
+  const personIds = [
+    ...new Set(
+      assignments
+        .filter((a) => a.assigneeType === "PERSON")
+        .map((a) => a.assigneeId),
+    ),
+  ];
 
   // Batch fetch related entities in parallel
   const [assetsMap, personsMap] = await Promise.all([
     (async () => {
-      const useCase = container.get<ListAssetsUseCase>(DI_TOKENS.ListAssetsUseCase);
+      const useCase = container.get<ListAssetsUseCase>(
+        DI_TOKENS.ListAssetsUseCase,
+      );
       const assets = await useCase.execute({ ids: assetIds });
       return new Map(assets.items.map((a) => [a.id, a.assetTag]));
     })(),
     (async () => {
-      const useCase = container.get<ListPeopleUseCase>(DI_TOKENS.ListPeopleUseCase);
+      const useCase = container.get<ListPeopleUseCase>(
+        DI_TOKENS.ListPeopleUseCase,
+      );
       const persons = await useCase.execute({ ids: personIds });
       return new Map(persons.map((p) => [p.id, p.displayName]));
     })(),
@@ -1037,9 +1075,10 @@ async function enrichAssetAssignments(
   for (const assignment of assignments) {
     enrichmentMap.set(assignment.id, {
       assetTag: assetsMap.get(assignment.assetId),
-      assigneeName: assignment.assigneeType === "PERSON"
-        ? personsMap.get(assignment.assigneeId)
-        : undefined,
+      assigneeName:
+        assignment.assigneeType === "PERSON"
+          ? personsMap.get(assignment.assigneeId)
+          : undefined,
     });
   }
 
@@ -1050,7 +1089,10 @@ async function enrichAssetAssignments(
 export async function listAssetAssignmentsAction() {
   const assignments = await listUseCase.execute({});
   const enrichmentMap = await enrichAssetAssignments(assignments);
-  return { success: true, data: presentAssetAssignments(assignments, enrichmentMap) };
+  return {
+    success: true,
+    data: presentAssetAssignments(assignments, enrichmentMap),
+  };
 }
 ```
 
@@ -1188,7 +1230,7 @@ export class PrismaTaskRepository implements ITaskRepository {
 Type-safe utilities for handling Prisma JSON fields.
 
 ```typescript
-import { Prisma } from "@prisma/client";
+import type { Prisma } from "@/generated/prisma/server";
 
 export function toJsonValue<T>(
   value: T | null | undefined,
@@ -1248,6 +1290,17 @@ export async function logRepositoryOperation<T>(
 **Location**: `src/components/`
 
 Client and server components following React 19 patterns.
+
+### Presentation Boundaries
+
+Pages (`src/app/**`) and components compose these inputs only:
+
+- **Writes**: controller server actions (`@/interface-adapters/controllers/*`).
+- **Reads**: query modules (`@/interface-adapters/queries/*`).
+- **Authorization and features**: `@/lib/permissions/server`, `@/lib/features/server`, `@/lib/workflows/page-guard`.
+- **Types and enums**: `@/core/domain/**` value objects, `@/generated/prisma` enums, and `*.interface` contracts.
+
+Never import `@/infrastructure/**`, `@/core/use-cases/**`, `@/core/repositories/**`, or `prisma` from a page. A server page that needs a Prisma-backed helper calls a query that wraps it.
 
 ### shadcn/ui Components
 
@@ -1536,11 +1589,13 @@ declare module "react" {
 The PermissionsManager component refactoring demonstrates the recommended pattern:
 
 **Before**: Monolithic component (698 lines)
+
 - All state management inline
 - All UI rendering in one file
 - Difficult to test individual concerns
 
 **After**: Composed architecture (243 lines)
+
 - 3 custom hooks (state management)
 - 5 focused components (UI rendering)
 - Easy to test and maintain
@@ -1599,6 +1654,7 @@ export function usePermissionSelection({
 ```
 
 **Benefits**:
+
 - Isolated state logic (easy to test)
 - Reusable across components
 - Clear interface (inputs/outputs)
@@ -1669,7 +1725,7 @@ export function usePermissionGroups({
         permissions: group.permissions.filter(
           (perm) =>
             perm.name.toLowerCase().includes(query) ||
-            perm.displayName.toLowerCase().includes(query)
+            perm.displayName.toLowerCase().includes(query),
         ),
       }))
       .filter((group) => group.permissions.length > 0);
@@ -1678,10 +1734,15 @@ export function usePermissionGroups({
   const getGroupStats = useCallback(
     (groupId: string) => {
       const group = filteredGroups.find((g) => g.id === groupId);
-      if (!group) return { selectedCount: 0, isFullySelected: false, isPartiallySelected: false };
+      if (!group)
+        return {
+          selectedCount: 0,
+          isFullySelected: false,
+          isPartiallySelected: false,
+        };
 
       const selectedCount = group.permissions.filter((p) =>
-        selectedPermissions.has(p.name)
+        selectedPermissions.has(p.name),
       ).length;
       const totalCount = group.permissions.length;
 
@@ -1691,7 +1752,7 @@ export function usePermissionGroups({
         isPartiallySelected: selectedCount > 0 && selectedCount < totalCount,
       };
     },
-    [filteredGroups, selectedPermissions]
+    [filteredGroups, selectedPermissions],
   );
 
   return {
@@ -1942,12 +2003,14 @@ The routes manifest system provides a **single source of truth** for all applica
 ### Why Routes Manifest?
 
 **Problems it solves**:
+
 - ❌ Navigation and protected routes defined separately → inconsistencies
 - ❌ Adding new routes requires updates in multiple files
 - ❌ Permission mismatches between UI visibility and route access
 - ❌ No single place to see all application routes
 
 **Benefits**:
+
 - ✅ Single source of truth - define route once, generate all configs
 - ✅ Type-safe route definitions with TypeScript
 - ✅ Automatic navigation group generation
@@ -1975,24 +2038,24 @@ navigation-groups/   protected-routes.ts
 ```typescript
 export const ROUTES_MANIFEST: RouteDefinition[] = [
   {
-    path: "/dashboard",                    // Route path (Next.js pattern)
-    label: "Dashboard",                    // Display label
-    icon: Home,                            // Lucide icon component
+    path: "/dashboard", // Route path (Next.js pattern)
+    label: "Dashboard", // Display label
+    icon: Home, // Lucide icon component
     description: "Overview and statistics", // Tooltip/docs
     requiredPermissions: ["DASHBOARD_VIEW"], // Permission constant NAMES
-    visibleInNav: true,                    // Show in navigation
-    navGroup: "main",                      // Navigation group ID
-    navOrder: 1,                           // Sort order
+    visibleInNav: true, // Show in navigation
+    navGroup: "main", // Navigation group ID
+    navOrder: 1, // Sort order
   },
   {
-    path: "/admin/users/[id]",             // Dynamic route
+    path: "/admin/users/[id]", // Dynamic route
     label: "User Details",
     icon: Users,
     description: "View specific user details",
     requiredPermissions: ["USERS_VIEW"],
-    visibleInNav: false,                   // Hidden from nav (detail page)
-    isChildRoute: true,                    // Mark as child route
-    parentRoute: "/admin/users",           // Parent route
+    visibleInNav: false, // Hidden from nav (detail page)
+    isChildRoute: true, // Mark as child route
+    parentRoute: "/admin/users", // Parent route
   },
 ];
 ```
@@ -2038,6 +2101,7 @@ export const ICON_NAME_MAP = new Map<LucideIcon, string>([
 **Command**: `npm run generate:routes`
 
 **Generates**:
+
 1. **Navigation Groups** (7 files in `navigation-groups/`)
    - Type-safe NavGroup objects
    - Filtered by `visibleInNav`
@@ -2054,6 +2118,7 @@ export const ICON_NAME_MAP = new Map<LucideIcon, string>([
      - `isPublicRoute(pathname)`
 
 **Generated file headers**:
+
 ```typescript
 /**
  * AUTO-GENERATED FILE - DO NOT EDIT MANUALLY
@@ -2110,6 +2175,7 @@ npm run validate  # Type-check + lint
 ```
 
 That's it! The route is now:
+
 - ✅ Visible in navigation (if `visibleInNav: true`)
 - ✅ Protected by permissions on server
 - ✅ Integrated with permission checks
@@ -2121,11 +2187,11 @@ That's it! The route is now:
 
 ```typescript
 // ✅ CORRECT
-requiredPermissions: ["DASHBOARD_VIEW"]
+requiredPermissions: ["DASHBOARD_VIEW"];
 
 // ❌ WRONG - these are values, not constant names
-requiredPermissions: [PERMISSIONS.DASHBOARD_VIEW]
-requiredPermissions: ["dashboard:view"]
+requiredPermissions: [PERMISSIONS.DASHBOARD_VIEW];
+requiredPermissions: ["dashboard:view"];
 ```
 
 **Why?**: The generator uses template literals like `PERMISSIONS.${name}` to output TypeScript code.
@@ -2146,8 +2212,9 @@ Routes with `[id]` segments are supported:
 ```
 
 The `getRouteProtection()` helper converts `[id]` patterns to regex for matching:
+
 ```typescript
-getRouteProtection("/assets/LAP-123")
+getRouteProtection("/assets/LAP-123");
 // → Matches pattern "/assets/[assetTag]"
 // → Returns { requiredPermissions: [PERMISSIONS.ASSETS_VIEW] }
 ```
@@ -2186,6 +2253,7 @@ export const PUBLIC_ROUTES = [
 ### Validation Tests
 
 **TODO**: Add integration tests to verify:
+
 - All routes in manifest have corresponding page files
 - All permission constants exist in `PERMISSIONS`
 - Generated files match manifest structure
@@ -2206,6 +2274,7 @@ export const PUBLIC_ROUTES = [
 **Cause**: Icon not in `ICON_NAME_MAP`
 
 **Fix**: Add icon to map:
+
 ```typescript
 export const ICON_NAME_MAP = new Map<LucideIcon, string>([
   // ...
@@ -2235,6 +2304,7 @@ export const ICON_NAME_MAP = new Map<LucideIcon, string>([
 ### Migration from Old System
 
 The routes manifest replaces the old system where:
+
 - Navigation was defined in `navigation-groups/*.ts` (manually maintained)
 - Protected routes in `protected-routes.ts` (manually maintained)
 - Risk of drift between navigation and protection
@@ -2293,14 +2363,19 @@ The DI container uses a **three-tier modular system** with lazy loading support:
 - **HEAVY Tier** (4 modules): Lazy loaded on demand (~50-100ms each)
 
 ```typescript
-import { initContainer, getContainer, loadHeavyModule, ModuleTier } from "@/di/container";
+import {
+  initContainer,
+  getContainer,
+  loadHeavyModule,
+  ModuleTier,
+} from "@/di/container";
 
 // Async initialization (recommended for optimal performance)
-await initContainer(ModuleTier.DASHBOARD);  // Load CORE + DASHBOARD
+await initContainer(ModuleTier.DASHBOARD); // Load CORE + DASHBOARD
 
 // Lazy load heavy modules when user accesses feature
-if (!isModuleLoaded('intune')) {
-  await loadHeavyModule('intune');  // Load Intune + dependencies
+if (!isModuleLoaded("intune")) {
+  await loadHeavyModule("intune"); // Load Intune + dependencies
 }
 
 // Backward compatible (synchronous, loads CORE + DASHBOARD)
@@ -2309,6 +2384,7 @@ const useCase = container.get(DI_TOKENS.CreateAssetUseCase);
 ```
 
 **Module Registry**: All 29 modules are defined in `src/di/module-definitions.ts` with:
+
 - Module tier (CORE, DASHBOARD, or HEAVY)
 - Dependencies (automatic resolution via topological sort)
 - Feature flags (gate heavy modules)
@@ -2347,13 +2423,13 @@ export function bindMyFeatureDependencies(container: Container): void {
 export const MY_FEATURE_MODULE: DIModule = {
   name: "my-feature",
   displayName: "My Feature",
-  tier: ModuleTier.DASHBOARD,  // or CORE or HEAVY
+  tier: ModuleTier.DASHBOARD, // or CORE or HEAVY
   description: "My feature description",
-  featureFlag: "MY_FEATURE",   // optional
+  featureFlag: "MY_FEATURE", // optional
   dependencies: ["logger", "database", "foundation"],
   isLoaded: false,
   bindFunction: bindMyFeatureDependencies,
-  healthCheck: createMyFeatureHealthCheck(),  // optional for HEAVY modules
+  healthCheck: createMyFeatureHealthCheck(), // optional for HEAVY modules
 };
 
 // Add to ALL_MODULES array
@@ -2364,6 +2440,7 @@ export const ALL_MODULES: DIModule[] = [
 ```
 
 **3. Choosing the right tier**:
+
 - **CORE**: Essential services needed by all features (auth, logging, database)
 - **DASHBOARD**: Common features used by most users (assets, inventory)
 - **HEAVY**: Specialized features with external APIs or heavy dependencies (Intune, Services)
@@ -2969,19 +3046,19 @@ import { formatDate, formatDateTimeWithTz } from "@/lib/utils/date-format";
 
 **Available Functions** (`src/lib/utils/date-format.ts`):
 
-| Function | Example Output (`Asia/Riyadh`) | Use Case |
-|----------|--------------------------------|----------|
-| `formatDate(d, opts)` | `"Dec 9, 2026"` or `"09/12/2026"` | Tables, details, forms |
-| `formatDateShort(d, opts)` | `"Dec 9"` | Compact displays |
-| `formatDateFull(d, opts)` | `"December 9, 2026"` | Documents, certificates |
-| `formatDateTime(d, opts)` | `"Dec 9, 2026 at 5:37 PM"` | Timestamps, logs |
-| `formatDateTimeWithTz(d, opts)` | `"Dec 9, 2026 at 5:37 PM GMT+3"` | Tooltips, audit details, emails |
-| `formatTime(d, opts)` | `"5:37 PM"` | Time-only context |
-| `formatTime24(d, opts)` | `"17:37"` | 24-hour schedules, timelines |
-| `formatRelativeTime(d, opts)` | `"2 hours ago"` / `"2h ago"` | Activity, notifications, workers |
-| `formatDateInputValue(d, tz)` | `"2026-12-09"` | `<input type="date">`, filenames |
-| `formatTimestampExport(d, opts)` | `"2026-12-09 17:37:00 GMT+3"` | CSV, XLSX, PDF exports |
-| `toZonedDayStart` / `toZonedDayEnd` | `Date` (UTC instant) | Inclusive date-range filters |
+| Function                            | Example Output (`Asia/Riyadh`)    | Use Case                         |
+| ----------------------------------- | --------------------------------- | -------------------------------- |
+| `formatDate(d, opts)`               | `"Dec 9, 2026"` or `"09/12/2026"` | Tables, details, forms           |
+| `formatDateShort(d, opts)`          | `"Dec 9"`                         | Compact displays                 |
+| `formatDateFull(d, opts)`           | `"December 9, 2026"`              | Documents, certificates          |
+| `formatDateTime(d, opts)`           | `"Dec 9, 2026 at 5:37 PM"`        | Timestamps, logs                 |
+| `formatDateTimeWithTz(d, opts)`     | `"Dec 9, 2026 at 5:37 PM GMT+3"`  | Tooltips, audit details, emails  |
+| `formatTime(d, opts)`               | `"5:37 PM"`                       | Time-only context                |
+| `formatTime24(d, opts)`             | `"17:37"`                         | 24-hour schedules, timelines     |
+| `formatRelativeTime(d, opts)`       | `"2 hours ago"` / `"2h ago"`      | Activity, notifications, workers |
+| `formatDateInputValue(d, tz)`       | `"2026-12-09"`                    | `<input type="date">`, filenames |
+| `formatTimestampExport(d, opts)`    | `"2026-12-09 17:37:00 GMT+3"`     | CSV, XLSX, PDF exports           |
+| `toZonedDayStart` / `toZonedDayEnd` | `Date` (UTC instant)              | Inclusive date-range filters     |
 
 All display functions safely handle `null`, `undefined`, and invalid dates (returning `"—"` for display or `""` for inputs).
 
@@ -3007,17 +3084,18 @@ import { getStatusBadgeClasses, getStatusColor } from "@/lib/utils/status-colors
 
 **Available Functions** (`src/lib/utils/status-colors.ts`):
 
-| Function | Returns | Use Case |
-|----------|---------|----------|
-| `getStatusColor()` | Color name ("green", "blue", etc.) | Custom styling |
-| `getStatusBadgeClasses()` | Tailwind classes with opacity | Standard badges |
-| `getStatusBadgeSolidClasses()` | Solid background classes | Prominent badges |
-| `getStatusDotClasses()` | Dot indicator classes | Status dots |
-| `getStatusTextClasses()` | Text color classes | Status text |
+| Function                       | Returns                            | Use Case         |
+| ------------------------------ | ---------------------------------- | ---------------- |
+| `getStatusColor()`             | Color name ("green", "blue", etc.) | Custom styling   |
+| `getStatusBadgeClasses()`      | Tailwind classes with opacity      | Standard badges  |
+| `getStatusBadgeSolidClasses()` | Solid background classes           | Prominent badges |
+| `getStatusDotClasses()`        | Dot indicator classes              | Status dots      |
+| `getStatusTextClasses()`       | Text color classes                 | Status text      |
 
 **Pre-defined Mappings**: `reservationStatusColors`, `disposalStatusColors`, `complianceStatusColors`
 
 **Color Semantics**:
+
 - **Green**: Active, Success, Approved, Completed, Available
 - **Blue**: Confirmed, In Progress, Info, Synced
 - **Amber**: Pending, Warning, Waiting, Partial
@@ -3231,6 +3309,7 @@ export const PERMISSIONS = {
 11. **Add Route Protection** (`app/notes/page.tsx`):
 
 **CRITICAL SECURITY PATTERN**:
+
 ```typescript
 import { requirePermission } from "@/lib/permissions/server";
 import { PERMISSIONS } from "@/core/domain/value-objects/permission-key";
@@ -3291,6 +3370,7 @@ export function NotesPageClient() {
 ```
 
 **Security Checklist**:
+
 - [x] Add `await requirePermission()` in all server actions
 - [x] Add `await requirePermission()` in page.tsx (server component)
 - [x] Add `export const dynamic = "force-dynamic"` to page.tsx
@@ -3299,6 +3379,7 @@ export function NotesPageClient() {
 - [x] Test with viewer account to verify access denial
 
 **Common Security Mistakes to Avoid**:
+
 - ❌ Relying only on `usePermissions()` hook (can be bypassed)
 - ❌ Relying only on `PermissionGuard` component (can be bypassed)
 - ❌ Forgetting `export const dynamic = "force-dynamic"`
@@ -3332,6 +3413,7 @@ A: Yes, but you'll need to refactor `src/di/` and update all `@injectable()` dec
 A: Better Auth is already integrated (`src/lib/auth/better-auth.ts`). Extend that configuration (providers, hooks, session fields) and reuse the helpers in `src/lib/auth/session.ts`. When adding new auth flows, keep the layering pattern: Better Auth → interface adapters (API routes) → DI-powered use cases.
 
 **Important Best Practices:**
+
 - Use repository layer for user creation in use cases (NOT Better Auth API directly)
 - Better Auth API calls require Next.js request context - only use in API routes
 - Let Better Auth hooks handle cross-cutting concerns (e.g., Person entity creation)
