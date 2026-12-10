@@ -10,7 +10,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { User, LogOut, Search } from "lucide-react";
+import { User, LogOut, Search, Command } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import { authClient } from "@/lib/auth/client";
 import { useCommandPalette } from "@/components/search/command-palette-context";
@@ -49,9 +49,10 @@ export function Header() {
           <span className="hidden text-sm md:inline">Search</span>
           <kbd
             aria-hidden="true"
-            className="bg-header-accent/60 text-header-muted hidden rounded border border-current/20 px-1.5 py-0.5 font-mono text-[10px] font-medium md:inline-block"
+            className="bg-header-accent/60 text-header-muted hidden items-center gap-0.5 rounded border border-current/20 px-1.5 py-0.5 font-mono text-[10px] leading-none font-medium md:inline-flex"
           >
-            ⌘K
+            <Command className="h-2.5 w-2.5" />
+            <span>K</span>
           </kbd>
         </Button>
 
