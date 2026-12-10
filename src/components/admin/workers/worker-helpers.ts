@@ -22,7 +22,8 @@ export const QUEUE_COPY: Record<
 > = {
   email: {
     label: "Email",
-    description: "Notifications and outbound transactional delivery.",
+    description:
+      "Workflow notification emails and outbound transactional delivery.",
     accent:
       "from-sky-500/15 via-background to-transparent dark:from-sky-500/10",
   },
@@ -34,9 +35,22 @@ export const QUEUE_COPY: Record<
   },
   maintenance: {
     label: "Maintenance",
-    description: "Sync, housekeeping, backup, and platform jobs.",
+    description:
+      "Periodic housekeeping, reservations, reports, and health checks.",
     accent:
       "from-emerald-500/15 via-background to-transparent dark:from-emerald-500/10",
+  },
+  backups: {
+    label: "Backups",
+    description: "Exclusive PostgreSQL database dump and restore operations.",
+    accent:
+      "from-rose-500/15 via-background to-transparent dark:from-rose-500/10",
+  },
+  "cloud-sync": {
+    label: "Cloud Sync",
+    description: "Microsoft Intune device sync and OCI infrastructure sync.",
+    accent:
+      "from-cyan-500/15 via-background to-transparent dark:from-cyan-500/10",
   },
   "user-sync": {
     label: "User Sync",
@@ -48,7 +62,7 @@ export const QUEUE_COPY: Record<
   workflow: {
     label: "Workflow",
     description:
-      "SLA escalations, scheduled steps, and entry automation ticks.",
+      "SLA escalations, scheduled steps, and entry automation cron ticks.",
     accent:
       "from-amber-500/15 via-background to-transparent dark:from-amber-500/10",
   },
@@ -57,6 +71,8 @@ export const QUEUE_COPY: Record<
 export const JOB_COPY: Record<string, string> = {
   [TASK_JOBS.CLEANUP_OLD_TASKS]:
     "Daily retention cleanup for completed task history.",
+  [MAINTENANCE_JOBS.WARRANTY_EXPIRATION_CHECK]:
+    "Daily scan for warranties expiring within 90 days.",
   [MAINTENANCE_JOBS.DETECT_STALE_CIS]:
     "Flags configuration items that have not been refreshed on time.",
   [MAINTENANCE_JOBS.OCI_RESOURCE_SYNC]:

@@ -10,6 +10,7 @@ export interface IReportScheduleRepository {
   findAll(): Promise<ReportScheduleProps[]>;
   findByCreatedBy(userId: string): Promise<ReportScheduleProps[]>;
   findDueSchedules(now: Date): Promise<ReportScheduleProps[]>;
+  claimDueSchedule(id: string, expectedNextSendAt: Date): Promise<boolean>;
   update(
     id: string,
     data: Partial<ReportScheduleProps>,

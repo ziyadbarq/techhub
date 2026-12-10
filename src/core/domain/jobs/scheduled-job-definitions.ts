@@ -32,14 +32,22 @@ export const SCHEDULED_JOB_DEFINITIONS: readonly ScheduledJobDefinition[] = [
     getData: () => ({
       olderThanDays: 30,
       batchSize: 100,
-      createdAt: Date.now(),
     }),
+  },
+  {
+    queueName: QUEUE_NAMES.MAINTENANCE,
+    jobName: MAINTENANCE_JOBS.WARRANTY_EXPIRATION_CHECK,
+    pattern: "0 9 * * *",
+    timezone: "UTC",
+    featureFlag: "WARRANTIES",
+    getData: () => ({}),
   },
   {
     queueName: QUEUE_NAMES.MAINTENANCE,
     jobName: RESERVATION_JOBS.ACTIVATE_READY,
     pattern: "*/15 * * * *",
     timezone: "UTC",
+    featureFlag: "ASSET_RESERVATIONS",
     getData: () => ({}),
   },
   {
@@ -47,6 +55,7 @@ export const SCHEDULED_JOB_DEFINITIONS: readonly ScheduledJobDefinition[] = [
     jobName: RESERVATION_JOBS.COMPLETE_EXPIRED,
     pattern: "0 * * * *",
     timezone: "UTC",
+    featureFlag: "ASSET_RESERVATIONS",
     getData: () => ({}),
   },
   {
@@ -54,6 +63,7 @@ export const SCHEDULED_JOB_DEFINITIONS: readonly ScheduledJobDefinition[] = [
     jobName: RESERVATION_JOBS.SEND_REMINDERS,
     pattern: "*/30 * * * *",
     timezone: "UTC",
+    featureFlag: "ASSET_RESERVATIONS",
     getData: () => ({}),
   },
   {
@@ -65,42 +75,41 @@ export const SCHEDULED_JOB_DEFINITIONS: readonly ScheduledJobDefinition[] = [
       includeDisabled: false,
       includeGuests: false,
       deactivateMissing: true,
-      createdAt: Date.now(),
     }),
   },
   {
-    queueName: QUEUE_NAMES.MAINTENANCE,
+    queueName: QUEUE_NAMES.CLOUD_SYNC,
     jobName: MAINTENANCE_JOBS.INTUNE_DEVICE_SYNC,
     pattern: "0 3 * * *",
     timezone: "UTC",
+    featureFlag: "INTUNE",
     getData: () => ({
       autoLinkToAssets: true,
       autoLinkToPersons: true,
       trackComplianceHistory: true,
       deactivateMissing: true,
       dryRun: false,
-      createdAt: Date.now(),
     }),
   },
   {
-    queueName: QUEUE_NAMES.MAINTENANCE,
+    queueName: QUEUE_NAMES.CLOUD_SYNC,
     jobName: MAINTENANCE_JOBS.OCI_CRITICAL_SYNC,
     pattern: "*/30 * * * *",
     timezone: "UTC",
+    featureFlag: "OCI_SYNC",
     getData: () => ({
       serviceKeys: ["compute", "lb", "nlb", "dbsystems"],
       dryRun: false,
-      createdAt: Date.now(),
     }),
   },
   {
-    queueName: QUEUE_NAMES.MAINTENANCE,
+    queueName: QUEUE_NAMES.CLOUD_SYNC,
     jobName: MAINTENANCE_JOBS.OCI_RESOURCE_SYNC,
     pattern: "0 4 * * *",
     timezone: "UTC",
+    featureFlag: "OCI_SYNC",
     getData: () => ({
       dryRun: false,
-      createdAt: Date.now(),
     }),
   },
   {
@@ -108,16 +117,17 @@ export const SCHEDULED_JOB_DEFINITIONS: readonly ScheduledJobDefinition[] = [
     jobName: REPORT_JOBS.CHECK_DUE_SCHEDULES,
     pattern: "*/15 * * * *",
     timezone: "UTC",
-    getData: () => ({ createdAt: Date.now() }),
+    featureFlag: "REPORTS",
+    getData: () => ({}),
   },
   {
     queueName: QUEUE_NAMES.MAINTENANCE,
     jobName: MAINTENANCE_JOBS.DETECT_STALE_CIS,
     pattern: "0 5 * * *",
     timezone: "UTC",
+    featureFlag: "CMDB",
     getData: () => ({
       thresholdDays: 90,
-      createdAt: Date.now(),
     }),
   },
   {
@@ -128,7 +138,6 @@ export const SCHEDULED_JOB_DEFINITIONS: readonly ScheduledJobDefinition[] = [
     getData: () => ({
       checks: ["database", "redis", "storage"],
       notifyOnFailure: true,
-      createdAt: Date.now(),
     }),
   },
   {
@@ -137,7 +146,7 @@ export const SCHEDULED_JOB_DEFINITIONS: readonly ScheduledJobDefinition[] = [
     pattern: "*/2 * * * *",
     timezone: "UTC",
     featureFlag: "WORKFLOW_ENGINE",
-    getData: () => ({ origin: "cron", createdAt: Date.now() }),
+    getData: () => ({ origin: "cron" }),
   },
   {
     queueName: QUEUE_NAMES.WORKFLOW,
@@ -145,7 +154,7 @@ export const SCHEDULED_JOB_DEFINITIONS: readonly ScheduledJobDefinition[] = [
     pattern: "* * * * *",
     timezone: "UTC",
     featureFlag: "WORKFLOW_ENGINE",
-    getData: () => ({ origin: "cron", createdAt: Date.now() }),
+    getData: () => ({ origin: "cron" }),
   },
   {
     queueName: QUEUE_NAMES.WORKFLOW,
@@ -153,7 +162,7 @@ export const SCHEDULED_JOB_DEFINITIONS: readonly ScheduledJobDefinition[] = [
     pattern: "*/5 * * * *",
     timezone: "UTC",
     featureFlag: "WORKFLOW_ENGINE",
-    getData: () => ({ origin: "cron", createdAt: Date.now() }),
+    getData: () => ({ origin: "cron" }),
   },
 ] as const;
 

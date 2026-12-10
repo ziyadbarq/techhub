@@ -15,19 +15,19 @@ import { handleControllerError } from "./error-handler";
 import type { ActionResponse } from "./types";
 import type { IJobQueueService } from "@/core/services/job-queue.service.interface";
 import type { IConfigService } from "@/core/services/config.service.interface";
-import type { UpdateSettingUseCase } from "@/core/use-cases/settings/update-setting.use-case";
 import { SETTING_KEYS } from "@/core/domain/value-objects/setting-keys";
 import {
   QUEUE_NAMES,
-  TASK_JOBS,
-  MAINTENANCE_JOBS,
-  RESERVATION_JOBS,
+  isValidJobForQueue,
+  isValidQueueName,
 } from "@/core/domain/jobs/job-names";
 import {
   SCHEDULED_JOB_DEFINITIONS,
-  findScheduledJobDefinition,
   parseDisabledScheduledJobs,
 } from "@/core/domain/jobs/scheduled-job-definitions";
+import { setScheduledJobsEnabled } from "./scheduled-jobs.helper";
+import { isFeatureEnabled } from "@/lib/features/server";
+import type { FeatureFlagKey } from "@/lib/features/feature-flag-keys";
 
 // ========================================
 // Types
@@ -56,6 +56,8 @@ export type ScheduledJobDto = {
   nextRun: number;
   enabled: boolean;
   registered: boolean;
+  featureDisabled?: boolean;
+  featureFlag?: string;
   lastRunStatus?: "completed" | "warning" | "failed" | null;
   lastRunAt?: number | null;
   lastRunSummary?: string | null;
@@ -116,38 +118,14 @@ export type WorkerDashboardDto = {
 // Helpers
 // ========================================
 
-function getDefaultJobData(jobName: string): Record<string, unknown> {
-  const def = SCHEDULED_JOB_DEFINITIONS.find((d) => d.jobName === jobName);
-  if (def) {
-    return def.getData();
-  }
-
-  switch (jobName) {
-    case TASK_JOBS.CLEANUP_OLD_TASKS:
-      return { olderThanDays: 30, batchSize: 100 };
-    case MAINTENANCE_JOBS.INTUNE_DEVICE_SYNC:
-      return {
-        autoLinkToAssets: true,
-        autoLinkToPersons: true,
-        trackComplianceHistory: true,
-        deactivateMissing: true,
-        dryRun: false,
-      };
-    case MAINTENANCE_JOBS.OCI_CRITICAL_SYNC:
-      return {
-        serviceKeys: ["compute", "lb", "nlb", "dbsystems"],
-        dryRun: false,
-      };
-    case MAINTENANCE_JOBS.OCI_RESOURCE_SYNC:
-      return { dryRun: false };
-    case MAINTENANCE_JOBS.DETECT_STALE_CIS:
-      return { thresholdDays: 90 };
-    case RESERVATION_JOBS.ACTIVATE_READY:
-    case RESERVATION_JOBS.COMPLETE_EXPIRED:
-    case RESERVATION_JOBS.SEND_REMINDERS:
-    default:
-      return {};
-  }
+function getDefaultJobData(
+  queueName: string,
+  jobName: string,
+): Record<string, unknown> {
+  const def = SCHEDULED_JOB_DEFINITIONS.find(
+    (d) => d.queueName === queueName && d.jobName === jobName,
+  );
+  return def ? def.getData() : {};
 }
 
 function summarizeCompletedReturnValue(returnValue: unknown): {
@@ -187,7 +165,12 @@ function extractCompletedWarning(
         rec.azureAdId ?? rec.resourceId ?? rec.stepInstanceId ?? rec.id ?? "-",
       );
       const label = String(
-        rec.email ?? rec.resourceName ?? rec.ruleKey ?? rec.serviceKey ?? "-",
+        rec.label ??
+          rec.email ??
+          rec.resourceName ??
+          rec.ruleKey ??
+          rec.serviceKey ??
+          "-",
       );
       const error = String(rec.error ?? rec.message ?? JSON.stringify(rec));
       return { identifier, label, error };
@@ -338,21 +321,42 @@ export async function getWorkerDashboardAction(): Promise<
       }
     }
 
-    // Include disabled or unregistered jobs from SCHEDULED_JOB_DEFINITIONS so admins can inspect or manage them even while workers are offline
+    // Resolve feature flags for definitions so we distinguish feature-disabled from worker-offline
+    const uniqueFlags = [
+      ...new Set(
+        SCHEDULED_JOB_DEFINITIONS.map((d) => d.featureFlag).filter(
+          (flag): flag is string => Boolean(flag),
+        ),
+      ),
+    ];
+    const flagEntries = await Promise.all(
+      uniqueFlags.map(
+        async (flag) =>
+          [flag, await isFeatureEnabled(flag as FeatureFlagKey)] as const,
+      ),
+    );
+    const featureFlagEnabledMap = new Map<string, boolean>(flagEntries);
+
+    // Include disabled, feature-disabled, or unregistered jobs from SCHEDULED_JOB_DEFINITIONS
     for (const def of SCHEDULED_JOB_DEFINITIONS) {
       const mapKey = `${def.queueName}:${def.jobName}`;
       if (!activeRepeatableMap.has(mapKey)) {
         const isDisabled = disabledJobs.has(def.jobName);
+        const isFeatureDisabled = def.featureFlag
+          ? !featureFlagEnabledMap.get(def.featureFlag)
+          : false;
         const lastRun = lastRunByJob.get(def.jobName);
         activeRepeatableMap.set(mapKey, {
           queueName: def.queueName,
-          key: `${isDisabled ? "disabled" : "unregistered"}:${def.jobName}`,
+          key: `${isFeatureDisabled ? "feature-disabled" : isDisabled ? "disabled" : "unregistered"}:${def.jobName}`,
           name: def.jobName,
           pattern: def.pattern,
           timezone: def.timezone,
           nextRun: 0,
           enabled: !isDisabled,
           registered: false,
+          featureDisabled: isFeatureDisabled,
+          featureFlag: def.featureFlag,
           lastRunStatus: lastRun?.status ?? null,
           lastRunAt: lastRun?.at ?? null,
           lastRunSummary: lastRun?.summary ?? null,
@@ -418,9 +422,15 @@ export async function triggerJobAction(
   try {
     await requirePermission(PERMISSIONS.SETTINGS_MANAGE);
 
-    const validQueues = Object.values(QUEUE_NAMES) as string[];
-    if (!validQueues.includes(queueName)) {
+    if (!isValidQueueName(queueName)) {
       return { success: false, error: `Invalid queue name: ${queueName}` };
+    }
+
+    if (!isValidJobForQueue(queueName, jobName)) {
+      return {
+        success: false,
+        error: `Job "${jobName}" is not registered on queue "${queueName}"`,
+      };
     }
 
     const container = getContainer();
@@ -429,7 +439,7 @@ export async function triggerJobAction(
     );
 
     const jobData = {
-      ...getDefaultJobData(jobName),
+      ...getDefaultJobData(queueName, jobName),
       triggeredManually: true,
       triggeredAt: new Date().toISOString(),
       createdAt: Date.now(),
@@ -488,57 +498,18 @@ export async function toggleScheduledJobAction(
   try {
     await requirePermission(PERMISSIONS.SETTINGS_MANAGE);
 
-    const validQueues = Object.values(QUEUE_NAMES) as string[];
-    if (!validQueues.includes(queueName)) {
+    if (!isValidQueueName(queueName)) {
       return { success: false, error: `Invalid queue name: ${queueName}` };
     }
 
-    const container = getContainer();
-    const jobQueue = container.get<IJobQueueService>(
-      DI_TOKENS.IJobQueueService,
-    );
-    const configService = container.get<IConfigService>(
-      DI_TOKENS.IConfigService,
-    );
-    const updateSettingUseCase = container.get<UpdateSettingUseCase>(
-      DI_TOKENS.UpdateSettingUseCase,
-    );
-
-    const rawDisabled = await configService.get(
-      SETTING_KEYS.DISABLED_SCHEDULED_JOBS,
-    );
-    const disabledJobs = parseDisabledScheduledJobs(rawDisabled);
-
-    if (enabled) {
-      disabledJobs.delete(jobName);
-    } else {
-      disabledJobs.add(jobName);
-    }
-
     const { user } = await getSession();
-    await updateSettingUseCase.execute({
-      key: SETTING_KEYS.DISABLED_SCHEDULED_JOBS,
-      value: JSON.stringify(Array.from(disabledJobs).sort()),
-      userId: user?.id ?? "system",
-      userEmail: user?.email ?? "system",
+    await setScheduledJobsEnabled({
+      queueName,
+      jobNames: [jobName],
+      enabled,
+      userId: user?.id,
+      userEmail: user?.email,
     });
-
-    if (!enabled) {
-      const repeatables = await jobQueue.getRepeatableJobs(queueName);
-      for (const item of repeatables) {
-        if (item.name === jobName) {
-          await jobQueue.removeRepeatableJob(queueName, item.key);
-        }
-      }
-    } else {
-      const def = findScheduledJobDefinition(queueName, jobName);
-      if (def) {
-        await jobQueue.scheduleJob(def.queueName, def.jobName, def.getData(), {
-          pattern: def.pattern,
-          tz: def.timezone,
-        });
-      }
-    }
 
     return { success: true, data: { jobName, enabled } };
   } catch (error) {

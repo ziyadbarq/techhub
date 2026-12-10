@@ -44,9 +44,21 @@ export async function handleCheckDueReportSchedules(
 
   for (const schedule of dueSchedules) {
     const savedNextSendAt = schedule.nextSendAt;
+    if (!savedNextSendAt) {
+      continue;
+    }
 
-    // Claim: clear nextSendAt so the next checker run won't pick this up again
-    await repository.update(schedule.id, { nextSendAt: null });
+    // Atomic claim: clear nextSendAt only if it still matches expected value
+    const claimed = await repository.claimDueSchedule(
+      schedule.id,
+      savedNextSendAt,
+    );
+    if (!claimed) {
+      logger.debug("Report schedule already claimed by another worker", {
+        scheduleId: schedule.id,
+      });
+      continue;
+    }
 
     try {
       await jobQueueService.addJob(
@@ -54,7 +66,7 @@ export async function handleCheckDueReportSchedules(
         REPORT_JOBS.GENERATE_AND_SEND,
         {
           scheduleId: schedule.id,
-          claimedNextSendAt: savedNextSendAt?.toISOString() ?? null,
+          claimedNextSendAt: savedNextSendAt.toISOString(),
           createdAt: Date.now(),
         },
       );

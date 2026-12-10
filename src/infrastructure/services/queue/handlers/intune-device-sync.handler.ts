@@ -26,9 +26,24 @@ import type { IntuneSyncJobData } from "@/core/domain/jobs/job-data.types";
  *
  * @param job - BullMQ job instance
  */
+export interface IntuneSyncJobResult {
+  created: number;
+  updated: number;
+  deactivated: number;
+  linkedToAssets: number;
+  linkedToPersons: number;
+  complianceChanges: number;
+  durationMs: number;
+  errors: Array<{
+    id: string;
+    label: string;
+    error: string;
+  }>;
+}
+
 export async function handleIntuneDeviceSync(
   job: Job<IntuneSyncJobData>,
-): Promise<void> {
+): Promise<IntuneSyncJobResult> {
   // Get services from DI container
   const container = getContainer();
   const syncDevicesUseCase = container.get<SyncDevicesFromIntuneUseCase>(
@@ -106,6 +121,21 @@ export async function handleIntuneDeviceSync(
       linkedToAssets: result.linkedToAssets,
       linkedToPersons: result.linkedToPersons,
     });
+
+    return {
+      created: result.created,
+      updated: result.updated,
+      deactivated: result.deactivated,
+      linkedToAssets: result.linkedToAssets,
+      linkedToPersons: result.linkedToPersons,
+      complianceChanges: result.complianceChanges,
+      durationMs: result.durationMs,
+      errors: result.errors.slice(0, 100).map((e) => ({
+        id: e.intuneDeviceId,
+        label: e.deviceName ?? e.intuneDeviceId,
+        error: e.error,
+      })),
+    };
   } catch (error) {
     logger.error(
       "Microsoft Intune device sync failed",

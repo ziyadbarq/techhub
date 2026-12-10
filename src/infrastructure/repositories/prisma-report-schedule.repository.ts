@@ -70,6 +70,23 @@ export class PrismaReportScheduleRepository implements IReportScheduleRepository
     return records.map((r) => this.toDomain(r));
   }
 
+  async claimDueSchedule(
+    id: string,
+    expectedNextSendAt: Date,
+  ): Promise<boolean> {
+    const result = await this.prisma.reportSchedule.updateMany({
+      where: {
+        id,
+        isActive: true,
+        nextSendAt: expectedNextSendAt,
+      },
+      data: {
+        nextSendAt: null,
+      },
+    });
+    return result.count > 0;
+  }
+
   async update(
     id: string,
     data: Partial<ReportScheduleProps>,

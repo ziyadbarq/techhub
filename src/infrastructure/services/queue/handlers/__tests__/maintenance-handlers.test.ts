@@ -9,11 +9,6 @@ import type {
   HealthCheckJobData,
 } from "@/core/domain/jobs/job-data.types";
 
-const { mockMkdir, mockWriteFile } = vi.hoisted(() => ({
-  mockMkdir: vi.fn(),
-  mockWriteFile: vi.fn(),
-}));
-
 const mockTaskRepository = {
   findAll: vi.fn(),
   deleteOldCompleted: vi.fn(),
@@ -24,6 +19,10 @@ const mockJobQueueService = {
 };
 
 const mockStorageHealth = { check: vi.fn() };
+
+const mockFileStorage = {
+  writeFile: vi.fn(),
+};
 
 const mockPrisma = {
   $queryRaw: vi.fn(),
@@ -42,17 +41,13 @@ const mockServices = new Map<symbol, unknown>([
   [DI_TOKENS.PrismaClient, mockPrisma],
   [DI_TOKENS.ILoggerService, mockLogger],
   [DI_TOKENS.IStorageHealthService, mockStorageHealth],
+  [DI_TOKENS.IFileStorageService, mockFileStorage],
 ]);
 
 vi.mock("@/di/container", () => ({
   getContainer: vi.fn(() => ({
     get: (token: symbol) => mockServices.get(token) ?? null,
   })),
-}));
-
-vi.mock("fs/promises", () => ({
-  mkdir: mockMkdir,
-  writeFile: mockWriteFile,
 }));
 
 describe("maintenance queue handlers", () => {
@@ -66,9 +61,8 @@ describe("maintenance queue handlers", () => {
       healthy: true,
       message: "OK",
     });
+    mockFileStorage.writeFile.mockResolvedValue(undefined);
     mockPrisma.$queryRaw.mockResolvedValue([{ ok: 1 }]);
-    mockMkdir.mockResolvedValue(undefined);
-    mockWriteFile.mockResolvedValue(undefined);
   });
 
   it("throws for unsupported data export types", async () => {
@@ -87,7 +81,7 @@ describe("maintenance queue handlers", () => {
       'Export type "custom" is not yet supported. Supported types: tasks',
     );
 
-    expect(mockWriteFile).not.toHaveBeenCalled();
+    expect(mockFileStorage.writeFile).not.toHaveBeenCalled();
   });
 
   it("returns health results only for requested checks", async () => {
@@ -107,11 +101,12 @@ describe("maintenance queue handlers", () => {
       database: true,
     });
     expect(result).not.toHaveProperty("redis");
+    expect(result).not.toHaveProperty("errors");
     expect(mockJobQueueService.isHealthy).not.toHaveBeenCalled();
     expect(mockStorageHealth.check).not.toHaveBeenCalled();
   });
 
-  it("reports requested storage failures in the scheduled health result", async () => {
+  it("reports requested storage failures and structured errors in the health result", async () => {
     mockStorageHealth.check.mockResolvedValue({
       backend: "gcs",
       healthy: false,
@@ -126,7 +121,17 @@ describe("maintenance queue handlers", () => {
       updateProgress: vi.fn(),
     };
     const result = await handleHealthCheck(job as never);
-    expect(result).toMatchObject({ storage: false, allHealthy: false });
+    expect(result).toMatchObject({
+      storage: false,
+      allHealthy: false,
+      errors: [
+        {
+          id: "storage:gcs",
+          label: "Storage (gcs)",
+          error: "Failed",
+        },
+      ],
+    });
     expect(result).not.toHaveProperty("database");
     expect(mockLogger.error).toHaveBeenCalled();
   });
@@ -146,24 +151,6 @@ describe("maintenance queue handlers", () => {
     );
 
     expect(job.updateProgress).not.toHaveBeenCalled();
-  });
-
-  it("adds storage for the existing default repeatable health job", async () => {
-    const job = {
-      id: "legacy-scheduled-health",
-      data: {
-        checks: ["database", "redis"],
-        notifyOnFailure: true,
-      } satisfies HealthCheckJobData,
-      opts: { repeat: { pattern: "*/5 * * * *", tz: "UTC" } },
-      updateProgress: vi.fn(),
-    };
-    const result = await handleHealthCheck(job as never);
-    expect(result).toMatchObject({
-      database: true,
-      redis: true,
-      storage: true,
-    });
   });
 
   it("throws for unsupported database cleanup tables", async () => {
@@ -204,7 +191,7 @@ describe("maintenance queue handlers", () => {
     expect(job.updateProgress).toHaveBeenLastCalledWith(100);
   });
 
-  it("caps task exports without loading the full table into the output", async () => {
+  it("caps task exports and writes output via IFileStorageService", async () => {
     const tasks = Array.from({ length: 50_001 }, (_, index) => ({
       id: `task-${index}`,
       title: `Task ${index}`,
@@ -231,6 +218,11 @@ describe("maintenance queue handlers", () => {
 
     expect(mockTaskRepository.findAll).toHaveBeenCalledWith({ limit: 50_001 });
     expect(result.rowCount).toBe(50_000);
+    expect(result.filePath).toMatch(/^exports\/export-tasks-.*\.json$/);
+    expect(mockFileStorage.writeFile).toHaveBeenCalledWith(
+      result.filePath,
+      expect.any(String),
+    );
     expect(mockLogger.warn).toHaveBeenCalledWith(
       "Export row limit reached, output was truncated",
       expect.objectContaining({

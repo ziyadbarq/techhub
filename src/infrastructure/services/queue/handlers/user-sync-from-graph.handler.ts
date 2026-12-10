@@ -145,7 +145,10 @@ export async function handleUserSyncFromGraph(
       deactivated: result.deactivated,
       errorCount: result.errors.length,
     });
-    return result;
+    return {
+      ...result,
+      errors: result.errors.slice(0, 100),
+    };
   } catch (error) {
     logger.error(
       "Microsoft Graph user sync failed",

@@ -270,14 +270,10 @@ if (process.argv.includes("--seed-config-only")) {
     throw new Error(`[seed-config-only] Job failed (exit ${result.status ?? "unknown"})`);
   }
   console.log("[seed-config-only] Job completed successfully.");
-} else {
-  await withStartupDbLock(async () => {
-    await runMigrations();
-    await runSeedIfEmpty();
-  });
-
+} else if (process.argv.includes("--worker-only")) {
+  // Dedicated Kubernetes worker Deployment: load Spring Cloud Config, then run worker only.
   const { spawn } = await import("node:child_process");
-  console.log("[TechHub] Starting background worker...");
+  console.log("[TechHub] Starting dedicated background worker...");
   const worker = spawn(
     process.execPath,
     [
@@ -289,29 +285,75 @@ if (process.argv.includes("--seed-config-only")) {
     ],
     { stdio: "inherit", env: process.env },
   );
-  let stopping = false;
   worker.on("error", (error) => {
     console.error("[TechHub] Background worker failed to start:", error);
     process.exit(1);
   });
   worker.on("exit", (code, signal) => {
-    if (!stopping) {
-      console.error(
-        `[TechHub] Background worker exited (code=${code}, signal=${signal})`,
-      );
-      process.exit(1);
+    if (signal) {
+      process.exit(0);
     }
+    process.exit(code ?? 1);
   });
   for (const signal of ["SIGTERM", "SIGINT"]) {
     process.once(signal, () => {
-      stopping = true;
-      worker.once("exit", () => process.exit(0));
       worker.kill(signal);
       setTimeout(() => {
         worker.kill("SIGKILL");
         process.exit(1);
       }, 30000).unref();
     });
+  }
+} else {
+  await withStartupDbLock(async () => {
+    await runMigrations();
+    await runSeedIfEmpty();
+  });
+
+  // Set EMBEDDED_WORKER=false when running a separate worker container/Deployment.
+  const embeddedWorkerEnabled = process.env.EMBEDDED_WORKER !== "false";
+  let worker = null;
+
+  if (embeddedWorkerEnabled) {
+    const { spawn } = await import("node:child_process");
+    console.log("[TechHub] Starting embedded background worker...");
+    worker = spawn(
+      process.execPath,
+      [
+        "--import",
+        "tsx",
+        "--import",
+        "./scripts/build/shim-server-only.js",
+        "src/infrastructure/services/queue/worker.ts",
+      ],
+      { stdio: "inherit", env: process.env },
+    );
+    let stopping = false;
+    worker.on("error", (error) => {
+      console.error("[TechHub] Background worker failed to start:", error);
+      process.exit(1);
+    });
+    worker.on("exit", (code, signal) => {
+      if (!stopping) {
+        console.error(
+          `[TechHub] Background worker exited (code=${code}, signal=${signal})`,
+        );
+        process.exit(1);
+      }
+    });
+    for (const signal of ["SIGTERM", "SIGINT"]) {
+      process.once(signal, () => {
+        stopping = true;
+        worker.kill(signal);
+        const forceExit = setTimeout(() => {
+          worker.kill("SIGKILL");
+          process.exit(1);
+        }, 30000);
+        forceExit.unref();
+      });
+    }
+  } else {
+    console.log("[TechHub] Embedded worker disabled (EMBEDDED_WORKER=false).");
   }
 
   console.log("[TechHub] Starting Next.js server...");

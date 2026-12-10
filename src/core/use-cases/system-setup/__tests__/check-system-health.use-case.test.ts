@@ -286,4 +286,26 @@ describe("CheckSystemHealthUseCase", () => {
     expect(result.email.message).toContain("AZURE_EMAIL_TENANT_ID");
     expect(result.email.message).toContain("AZURE_EMAIL_FROM");
   });
+
+  it("reports worker unhealthy when any configured queue has no active worker", async () => {
+    jobQueueService.hasActiveWorkers.mockImplementation(
+      async (queueName: string) => queueName !== "cloud-sync",
+    );
+
+    const useCase = new CheckSystemHealthUseCase(
+      systemSetupRepository as never,
+      jobQueueService as never,
+      createMockLogger(),
+      null,
+      null,
+      createMockConfigService({}),
+      storageHealth,
+    );
+
+    const result = await useCase.execute();
+
+    expect(result.worker.active).toBe(false);
+    expect(result.worker.message).toContain("cloud-sync");
+    expect(result.overall).toBe(false);
+  });
 });

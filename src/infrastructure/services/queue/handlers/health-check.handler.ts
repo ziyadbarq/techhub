@@ -20,6 +20,11 @@ interface HealthCheckResult {
   storage?: boolean;
   allHealthy: boolean;
   checkedAt: string;
+  errors?: Array<{
+    id: string;
+    label: string;
+    error: string;
+  }>;
 }
 
 const SUPPORTED_CHECKS = ["database", "redis", "storage"] as const;
@@ -38,16 +43,7 @@ type SupportedCheck = (typeof SUPPORTED_CHECKS)[number];
 export async function handleHealthCheck(
   job: Job<HealthCheckJobData>,
 ): Promise<HealthCheckResult> {
-  const { notifyOnFailure } = job.data;
-  // BullMQ may retain the payload of an already-scheduled repeatable job.
-  const checks =
-    job.opts?.repeat?.pattern === "*/5 * * * *" &&
-    job.opts.repeat.tz === "UTC" &&
-    job.data.checks.length === 2 &&
-    job.data.checks.includes("database") &&
-    job.data.checks.includes("redis")
-      ? [...job.data.checks, "storage" as const]
-      : job.data.checks;
+  const { checks, notifyOnFailure } = job.data;
 
   const container = getContainer();
   const logger = container.get<ILoggerService>(DI_TOKENS.ILoggerService);
@@ -69,6 +65,7 @@ export async function handleHealthCheck(
 
   await job.updateProgress(10);
 
+  const errors: Array<{ id: string; label: string; error: string }> = [];
   const result: HealthCheckResult = {
     allHealthy: true,
     checkedAt: new Date().toISOString(),
@@ -83,11 +80,13 @@ export async function handleHealthCheck(
         result.database = true;
         logger.debug("Database health check passed", { jobId: job.id });
       } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
         result.database = false;
         result.allHealthy = false;
+        errors.push({ id: "database", label: "PostgreSQL", error: message });
         logger.error(
           "Database health check failed",
-          error instanceof Error ? error : new Error(String(error)),
+          error instanceof Error ? error : new Error(message),
           { jobId: job.id },
         );
       }
@@ -105,6 +104,11 @@ export async function handleHealthCheck(
         if (!healthy) {
           result.redis = false;
           result.allHealthy = false;
+          errors.push({
+            id: "redis",
+            label: "Redis",
+            error: "Redis health check reported unhealthy",
+          });
           logger.error(
             "Redis health check failed",
             new Error("Redis unhealthy"),
@@ -117,11 +121,13 @@ export async function handleHealthCheck(
           logger.debug("Redis health check passed", { jobId: job.id });
         }
       } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
         result.redis = false;
         result.allHealthy = false;
+        errors.push({ id: "redis", label: "Redis", error: message });
         logger.error(
           "Redis health check failed",
-          error instanceof Error ? error : new Error(String(error)),
+          error instanceof Error ? error : new Error(message),
           { jobId: job.id },
         );
       }
@@ -138,6 +144,11 @@ export async function handleHealthCheck(
         result.storage = health.healthy;
         if (!health.healthy) {
           result.allHealthy = false;
+          errors.push({
+            id: `storage:${health.backend}`,
+            label: `Storage (${health.backend})`,
+            error: health.message,
+          });
           logger.error(
             "Storage health check failed",
             new Error(health.message),
@@ -148,14 +159,20 @@ export async function handleHealthCheck(
           );
         }
       } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
         result.storage = false;
         result.allHealthy = false;
+        errors.push({ id: "storage", label: "Storage", error: message });
         logger.error(
           "Storage health check failed",
-          error instanceof Error ? error : new Error(String(error)),
+          error instanceof Error ? error : new Error(message),
           { jobId: job.id },
         );
       }
+    }
+
+    if (errors.length > 0) {
+      result.errors = errors;
     }
 
     // Log final result

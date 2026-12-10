@@ -81,6 +81,8 @@ export const QUEUE_NAMES = {
   EMAIL: "email",
   TASKS: "tasks",
   MAINTENANCE: "maintenance",
+  BACKUPS: "backups",
+  CLOUD_SYNC: "cloud-sync",
   USER_SYNC: "user-sync",
   WORKFLOW: "workflow",
 } as const;
@@ -98,3 +100,57 @@ export type ReportJobName = (typeof REPORT_JOBS)[keyof typeof REPORT_JOBS];
 export type WorkflowJobName =
   (typeof WORKFLOW_JOBS)[keyof typeof WORKFLOW_JOBS];
 export type QueueName = (typeof QUEUE_NAMES)[keyof typeof QUEUE_NAMES];
+
+/**
+ * Canonical mapping of queues to the job names registered on each queue.
+ * Used for validating manual job triggers and routing checks.
+ */
+export const QUEUE_JOB_MAP: Record<QueueName, readonly string[]> = {
+  [QUEUE_NAMES.EMAIL]: [WORKFLOW_JOBS.SEND_EMAIL],
+  [QUEUE_NAMES.TASKS]: [
+    TASK_JOBS.TASK_COMPLETED_NOTIFICATION,
+    TASK_JOBS.CLEANUP_OLD_TASKS,
+    TASK_JOBS.TASK_REMINDER,
+  ],
+  [QUEUE_NAMES.MAINTENANCE]: [
+    MAINTENANCE_JOBS.WARRANTY_EXPIRATION_CHECK,
+    RESERVATION_JOBS.ACTIVATE_READY,
+    RESERVATION_JOBS.COMPLETE_EXPIRED,
+    RESERVATION_JOBS.SEND_REMINDERS,
+    REPORT_JOBS.CHECK_DUE_SCHEDULES,
+    REPORT_JOBS.GENERATE_AND_SEND,
+    MAINTENANCE_JOBS.DETECT_STALE_CIS,
+    MAINTENANCE_JOBS.DATABASE_CLEANUP,
+    MAINTENANCE_JOBS.DATA_EXPORT,
+    MAINTENANCE_JOBS.HEALTH_CHECK,
+  ],
+  [QUEUE_NAMES.BACKUPS]: [
+    MAINTENANCE_JOBS.DATABASE_BACKUP,
+    MAINTENANCE_JOBS.DATABASE_RESTORE,
+  ],
+  [QUEUE_NAMES.CLOUD_SYNC]: [
+    MAINTENANCE_JOBS.INTUNE_DEVICE_SYNC,
+    MAINTENANCE_JOBS.OCI_CRITICAL_SYNC,
+    MAINTENANCE_JOBS.OCI_RESOURCE_SYNC,
+  ],
+  [QUEUE_NAMES.USER_SYNC]: [MAINTENANCE_JOBS.USER_SYNC_FROM_GRAPH],
+  [QUEUE_NAMES.WORKFLOW]: [
+    WORKFLOW_JOBS.SLA_TICK,
+    WORKFLOW_JOBS.SCHEDULE_TICK,
+    WORKFLOW_JOBS.ENTRY_AUTOMATION_TICK,
+  ],
+};
+
+export function isValidQueueName(queueName: string): queueName is QueueName {
+  return (Object.values(QUEUE_NAMES) as string[]).includes(queueName);
+}
+
+export function isValidJobForQueue(
+  queueName: string,
+  jobName: string,
+): boolean {
+  if (!isValidQueueName(queueName)) {
+    return false;
+  }
+  return QUEUE_JOB_MAP[queueName].includes(jobName);
+}

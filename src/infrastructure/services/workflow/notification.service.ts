@@ -242,7 +242,7 @@ export class NotificationService implements INotificationService {
           if (this.jobQueue) {
             try {
               await this.jobQueue.addJob(
-                QUEUE_NAMES.WORKFLOW,
+                QUEUE_NAMES.EMAIL,
                 WORKFLOW_JOBS.SEND_EMAIL,
                 {
                   notificationId,

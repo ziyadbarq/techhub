@@ -105,6 +105,7 @@ describe("ExecuteScheduledReportUseCase", () => {
       findAll: vi.fn(),
       findByCreatedBy: vi.fn(),
       findDueSchedules: vi.fn(),
+      claimDueSchedule: vi.fn(),
       update: vi.fn(),
       delete: vi.fn(),
     };

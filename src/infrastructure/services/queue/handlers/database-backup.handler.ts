@@ -15,10 +15,16 @@ import type {
 } from "@/core/domain/jobs/job-data.types";
 import type { BackupProgressEvent } from "@/core/services/database-backup.service.interface";
 
-function createRedisPublisher(): Redis | null {
+function createRedisPublisher(logger: ILoggerService): Redis | null {
   const redisUrl = process.env.REDIS_URL;
   if (!redisUrl) return null;
-  return new Redis(redisUrl, { lazyConnect: true });
+  const client = new Redis(redisUrl, { lazyConnect: true });
+  client.on("error", (error) => {
+    logger.warn("Backup Redis publisher error", {
+      error: error instanceof Error ? error.message : String(error),
+    });
+  });
+  return client;
 }
 
 async function publishProgress(
@@ -72,7 +78,6 @@ export async function handleDatabaseBackup(
   );
   const logger = container.get<ILoggerService>(DI_TOKENS.ILoggerService);
 
-  const redis = createRedisPublisher();
   const backupId = job.data.backupId;
 
   const backup = await repository.findById(backupId);
@@ -80,6 +85,7 @@ export async function handleDatabaseBackup(
     throw new Error(`Backup ${backupId} not found`);
   }
 
+  const redis = createRedisPublisher(logger);
   const progressHandler = (progress: BackupProgressEvent) =>
     publishProgress(repository, logger, backupId, progress, job, redis);
 
@@ -152,13 +158,13 @@ export async function handleDatabaseRestore(
     DI_TOKENS.IDatabaseBackupService,
   );
   const logger = container.get<ILoggerService>(DI_TOKENS.ILoggerService);
-  const redis = createRedisPublisher();
 
   const backup = await repository.findById(job.data.backupId);
   if (!backup) {
     throw new Error(`Backup ${job.data.backupId} not found`);
   }
 
+  const redis = createRedisPublisher(logger);
   const progressHandler = (progress: BackupProgressEvent) =>
     publishProgress(
       repository,

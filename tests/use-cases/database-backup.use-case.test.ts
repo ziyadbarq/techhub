@@ -331,7 +331,7 @@ describe("Database Backup Use Cases", () => {
     );
     expect(jobQueue.jobs).toHaveLength(1);
     expect(jobQueue.jobs[0]).toMatchObject({
-      queue: QUEUE_NAMES.MAINTENANCE,
+      queue: QUEUE_NAMES.BACKUPS,
       name: MAINTENANCE_JOBS.DATABASE_BACKUP,
     });
   });
@@ -372,7 +372,7 @@ describe("Database Backup Use Cases", () => {
       stage: BackupStage.INITIALIZING,
     });
     expect(jobQueue.jobs.at(-1)).toMatchObject({
-      queue: QUEUE_NAMES.MAINTENANCE,
+      queue: QUEUE_NAMES.BACKUPS,
       name: MAINTENANCE_JOBS.DATABASE_RESTORE,
     });
   });

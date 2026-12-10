@@ -46,21 +46,19 @@ The background job system provides robust, scalable job processing using:
 
 ### Queues at a Glance
 
+- **email** (concurrency 10): `workflow-send-email` (outbound transactional email delivery)
 - **tasks** (concurrency 5): `task-completed-notification`, `cleanup-old-tasks`, `task-reminder`
-- **maintenance** (concurrency 1): reservations (`activate-ready`, `complete-expired`, `send-reminders`), warranty checks, MS Graph user sync, Intune device sync, DB backup/restore
-- **email** (concurrency 10): scaffolded, handlers TBD
+- **maintenance** (concurrency 3): reservations (`activate-ready`, `complete-expired`, `send-reminders`), warranty checks, report schedules, stale CI detection, database cleanup, data exports, health checks
+- **backups** (concurrency 1, global concurrency 1): `database-backup`, `database-restore`
+- **cloud-sync** (concurrency 1, global concurrency 1): `intune-device-sync`, `oci-critical-sync`, `oci-resource-sync`
+- **user-sync** (concurrency 1, global concurrency 1): `user-sync-from-graph`
+- **workflow** (concurrency 1, global concurrency 1): `workflow-sla-tick`, `workflow-schedule-tick`, `workflow-entry-automation-tick`
 
 ## Quick Start
 
 ### 1. Start Redis
 
-```bash
-# Start Redis via Docker
-npm run redis:start
-
-# Check Redis is running
-npm run redis:logs
-```
+Ensure local Redis is running (via Homebrew on macOS: `brew services start redis`).
 
 ### 2. Start the Worker
 

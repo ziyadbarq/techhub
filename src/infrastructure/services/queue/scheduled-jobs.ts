@@ -2,12 +2,14 @@
  * Scheduled Jobs Setup
  *
  * Configures recurring background jobs using cron patterns from the domain
- * registry while respecting administrator-disabled jobs in DISABLED_SCHEDULED_JOBS.
+ * registry while respecting feature flags and administrator-disabled jobs
+ * in DISABLED_SCHEDULED_JOBS.
  */
 
 import type { IJobQueueService } from "@/core/services/job-queue.service.interface";
 import type { IConfigService } from "@/core/services/config.service.interface";
 import { SETTING_KEYS } from "@/core/domain/value-objects/setting-keys";
+import { QUEUE_NAMES } from "@/core/domain/jobs/job-names";
 import {
   SCHEDULED_JOB_DEFINITIONS,
   parseDisabledScheduledJobs,
@@ -25,8 +27,33 @@ export {
   type ScheduledJobDefinition,
 } from "@/core/domain/jobs/scheduled-job-definitions";
 
+async function removeMatchingSchedulers(
+  jobQueueService: IJobQueueService,
+  queueName: string,
+  jobName: string,
+  logger: ILoggerService,
+): Promise<void> {
+  try {
+    const existing = await jobQueueService.getRepeatableJobs(queueName);
+    for (const item of existing) {
+      if (item.name === jobName || item.key === jobName) {
+        await jobQueueService.removeRepeatableJob(queueName, item.key);
+      }
+    }
+  } catch (err) {
+    logger.warn?.("Failed to remove scheduled job from BullMQ", {
+      queueName,
+      jobName,
+      error: err instanceof Error ? err.message : String(err),
+    });
+  }
+}
+
 /**
- * Sets up all recurring scheduled jobs, skipping any disabled by administrators.
+ * Sets up all recurring scheduled jobs:
+ * - Removes schedulers for feature-flag-disabled or admin-disabled jobs
+ * - Upserts active job schedulers from SCHEDULED_JOB_DEFINITIONS
+ * - Prunes orphaned schedulers that are no longer defined on a queue
  */
 export async function setupScheduledJobs(
   jobQueueService: IJobQueueService,
@@ -58,6 +85,7 @@ export async function setupScheduledJobs(
   });
 
   const featureFlagCache = new Map<string, boolean>();
+  const activeJobsByQueue = new Map<string, Set<string>>();
 
   for (const def of SCHEDULED_JOB_DEFINITIONS) {
     if (def.featureFlag) {
@@ -68,7 +96,14 @@ export async function setupScheduledJobs(
         );
       }
       if (!featureFlagCache.get(def.featureFlag)) {
+        await removeMatchingSchedulers(
+          jobQueueService,
+          def.queueName,
+          def.jobName,
+          logger,
+        );
         logger.info("Skipping scheduled job — feature flag disabled", {
+          queueName: def.queueName,
           jobName: def.jobName,
           featureFlag: def.featureFlag,
         });
@@ -77,19 +112,12 @@ export async function setupScheduledJobs(
     }
 
     if (disabledJobs.has(def.jobName)) {
-      try {
-        const existing = await jobQueueService.getRepeatableJobs(def.queueName);
-        for (const item of existing) {
-          if (item.name === def.jobName) {
-            await jobQueueService.removeRepeatableJob(def.queueName, item.key);
-          }
-        }
-      } catch (err) {
-        logger.warn?.("Failed to remove disabled repeatable job from BullMQ", {
-          jobName: def.jobName,
-          error: err instanceof Error ? err.message : String(err),
-        });
-      }
+      await removeMatchingSchedulers(
+        jobQueueService,
+        def.queueName,
+        def.jobName,
+        logger,
+      );
 
       logger.info("Skipping scheduled job — disabled by administrator", {
         queueName: def.queueName,
@@ -108,12 +136,40 @@ export async function setupScheduledJobs(
       },
     );
 
+    if (!activeJobsByQueue.has(def.queueName)) {
+      activeJobsByQueue.set(def.queueName, new Set());
+    }
+    activeJobsByQueue.get(def.queueName)!.add(def.jobName);
+
     logger.info("Scheduled recurring job", {
       queueName: def.queueName,
       jobName: def.jobName,
       pattern: def.pattern,
       timezone: def.timezone,
     });
+  }
+
+  // Prune any orphaned or legacy-keyed schedulers (e.g. moved/removed jobs or pre-JobScheduler MD5 keys)
+  for (const queueName of Object.values(QUEUE_NAMES)) {
+    try {
+      const existing = await jobQueueService.getRepeatableJobs(queueName);
+      const activeKeys = activeJobsByQueue.get(queueName) ?? new Set<string>();
+      for (const item of existing) {
+        if (!activeKeys.has(item.key)) {
+          await jobQueueService.removeRepeatableJob(queueName, item.key);
+          logger.info("Pruned orphaned scheduled job", {
+            queueName,
+            jobName: item.name,
+            key: item.key,
+          });
+        }
+      }
+    } catch (err) {
+      logger.warn?.("Failed to prune orphaned schedulers for queue", {
+        queueName,
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
   }
 
   logger.info("All scheduled jobs configured successfully");
@@ -130,10 +186,7 @@ export async function removeScheduledJobs(
 
   logger.info("Removing scheduled jobs");
 
-  const queueNames = [
-    ...new Set(SCHEDULED_JOB_DEFINITIONS.map((d) => d.queueName)),
-  ];
-  for (const queueName of queueNames) {
+  for (const queueName of Object.values(QUEUE_NAMES)) {
     const existing = await jobQueueService.getRepeatableJobs(queueName);
     for (const item of existing) {
       await jobQueueService.removeRepeatableJob(queueName, item.key);

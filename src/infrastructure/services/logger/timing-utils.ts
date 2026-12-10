@@ -38,9 +38,11 @@ export const SLOW_OPERATION_THRESHOLDS = {
   "api.call.analytics": 10000,
 
   /**
-   * OCI inventory sync fans out to multiple external webhook calls
+   * Background sync jobs run on schedule and fan out to external APIs
+   * (OCI webhooks, Microsoft Graph), so they routinely exceed request-path limits.
    */
-  "oci.resources.sync": 10000,
+  "oci.resources.sync": 60000,
+  "graph.users.sync": 60000,
 
   /**
    * Default threshold for other operations: 5000ms

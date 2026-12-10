@@ -191,13 +191,24 @@ export class CheckSystemHealthUseCase {
     const seedingInitialized =
       seedStatus.featureFlags > 0 && seedStatus.organizationUnits > 0;
 
-    // Check worker status (maintenance queue)
-    let maintenanceWorkerActive = false;
+    // Check worker status across all configured queues
+    const allQueueNames = Object.values(QUEUE_NAMES);
+    let allWorkersActive = false;
+    let activeQueueCount = 0;
+    let missingWorkerQueues: string[] = [];
     let workerError: string | undefined;
     try {
-      maintenanceWorkerActive = await this.jobQueueService.hasActiveWorkers(
-        QUEUE_NAMES.MAINTENANCE,
+      const results = await Promise.all(
+        allQueueNames.map(async (queueName) => ({
+          queueName,
+          active: await this.jobQueueService.hasActiveWorkers(queueName),
+        })),
       );
+      activeQueueCount = results.filter((r) => r.active).length;
+      missingWorkerQueues = results
+        .filter((r) => !r.active)
+        .map((r) => r.queueName);
+      allWorkersActive = missingWorkerQueues.length === 0;
     } catch (error) {
       workerError =
         error instanceof Error ? error.message : "Unknown worker error";
@@ -291,7 +302,7 @@ export class CheckSystemHealthUseCase {
     const coreServicesHealthy = core.coreServicesHealthy;
 
     // Overall health (includes worker for monitoring/alerts)
-    const overall = coreServicesHealthy && maintenanceWorkerActive;
+    const overall = coreServicesHealthy && allWorkersActive;
 
     const integrationsHealthy =
       (!msGraphSSOConfigured || msGraphSSOConnected) &&
@@ -306,7 +317,9 @@ export class CheckSystemHealthUseCase {
       pendingMigrationsCount: core.migrations.pending,
       seedingInitialized,
       seedStatus,
-      maintenanceWorkerActive,
+      allWorkersActive,
+      activeQueueCount,
+      missingWorkerQueues,
       coreServicesHealthy,
       integrationsHealthy,
       overall,
@@ -323,14 +336,14 @@ export class CheckSystemHealthUseCase {
         services: seedStatus.services,
       },
       worker: {
-        active: maintenanceWorkerActive,
-        queue: QUEUE_NAMES.MAINTENANCE,
+        active: allWorkersActive,
+        queue: `${activeQueueCount}/${allQueueNames.length} queues`,
         error: workerError,
-        message: maintenanceWorkerActive
-          ? "Maintenance worker connected"
+        message: allWorkersActive
+          ? `All ${allQueueNames.length} worker queues connected`
           : workerError
             ? `Worker check failed: ${workerError}`
-            : "No active maintenance worker detected. Start with: npm run worker:start",
+            : `Missing active workers on: ${missingWorkerQueues.join(", ")}. Start with: npm run worker:start`,
       },
       msGraphSSO: {
         configured: msGraphSSOConfigured,

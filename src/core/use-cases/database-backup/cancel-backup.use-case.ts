@@ -79,20 +79,20 @@ export class CancelDatabaseBackupUseCase {
 
       const job =
         (await this.jobQueue.findJob(
-          QUEUE_NAMES.MAINTENANCE,
+          QUEUE_NAMES.BACKUPS,
           MAINTENANCE_JOBS.DATABASE_BACKUP,
           cancellableStates,
           (data) => (data as { backupId?: string }).backupId === backupId,
         )) ??
         (await this.jobQueue.findJob(
-          QUEUE_NAMES.MAINTENANCE,
+          QUEUE_NAMES.BACKUPS,
           MAINTENANCE_JOBS.DATABASE_RESTORE,
           cancellableStates,
           (data) => (data as { backupId?: string }).backupId === backupId,
         ));
 
       if (job?.id) {
-        await this.jobQueue.removeJob(QUEUE_NAMES.MAINTENANCE, job.id);
+        await this.jobQueue.removeJob(QUEUE_NAMES.BACKUPS, job.id);
         this.logger.info("Cancelled backup job in queue", {
           backupId,
           jobId: job.id,

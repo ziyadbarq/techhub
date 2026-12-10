@@ -80,6 +80,8 @@ services:
       NODE_ENV: production
       HOST: 0.0.0.0
       HOSTNAME: 0.0.0.0
+      # Worker runs in the dedicated `worker` service below
+      EMBEDDED_WORKER: "false"
 
       # Better Auth
       BETTER_AUTH_URL: http://localhost:3000

@@ -57,7 +57,7 @@ export class RestoreDatabaseFromBackupUseCase {
     }
 
     const hasWorkers = await this.jobQueue.hasActiveWorkers(
-      QUEUE_NAMES.MAINTENANCE,
+      QUEUE_NAMES.BACKUPS,
     );
     if (hasWorkers) {
       await this.repository.updateProgress(input.backupId, {
@@ -69,7 +69,7 @@ export class RestoreDatabaseFromBackupUseCase {
 
       try {
         await this.jobQueue.addJob<DatabaseRestoreJobData>(
-          QUEUE_NAMES.MAINTENANCE,
+          QUEUE_NAMES.BACKUPS,
           MAINTENANCE_JOBS.DATABASE_RESTORE,
           {
             backupId: input.backupId,

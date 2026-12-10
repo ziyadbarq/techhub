@@ -52,12 +52,11 @@ export class CreateDatabaseBackupUseCase {
     if (!databaseUrl) {
       // Missing DATABASE_URL is a deployment misconfiguration, not a business
       // rejection — it must surface at error severity in monitoring.
-      // eslint-disable-next-line no-restricted-syntax
       throw new Error("DATABASE_URL is not configured");
     }
 
     const hasWorkers = await this.jobQueue.hasActiveWorkers(
-      QUEUE_NAMES.MAINTENANCE,
+      QUEUE_NAMES.BACKUPS,
     );
 
     const filename = this.buildFilename();
@@ -86,7 +85,7 @@ export class CreateDatabaseBackupUseCase {
     if (hasWorkers) {
       try {
         await this.jobQueue.addJob<DatabaseBackupJobData>(
-          QUEUE_NAMES.MAINTENANCE,
+          QUEUE_NAMES.BACKUPS,
           MAINTENANCE_JOBS.DATABASE_BACKUP,
           {
             backupId: backupData.id,

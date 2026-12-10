@@ -18,15 +18,11 @@ import type { SyncOciResourcesUseCase } from "@/core/use-cases/oci-sync/sync-oci
 import type { GetOciSyncLogsUseCase } from "@/core/use-cases/oci-sync/get-oci-sync-logs.use-case";
 import type { IOciSyncLogRepository } from "@/core/repositories/oci-sync-log.repository.interface";
 import type { IConfigService } from "@/core/services/config.service.interface";
-import type { IJobQueueService } from "@/core/services/job-queue.service.interface";
-import type { UpdateSettingUseCase } from "@/core/use-cases/settings/update-setting.use-case";
 import { SETTING_KEYS } from "@/core/domain/value-objects/setting-keys";
 import { parseOciSyncSourceMode } from "@/core/domain/value-objects/oci-sync-source";
 import { MAINTENANCE_JOBS, QUEUE_NAMES } from "@/core/domain/jobs/job-names";
-import {
-  findScheduledJobDefinition,
-  parseDisabledScheduledJobs,
-} from "@/core/domain/jobs/scheduled-job-definitions";
+import { parseDisabledScheduledJobs } from "@/core/domain/jobs/scheduled-job-definitions";
+import { setScheduledJobsEnabled } from "./scheduled-jobs.helper";
 import {
   TriggerOciSyncSchema,
   type TriggerOciSyncDTO,
@@ -234,70 +230,14 @@ export async function toggleOciScheduledSyncAction(
     await requireFeature("OCI_SYNC");
     await requirePermission(PERMISSIONS.SETTINGS_MANAGE);
 
-    const container = getContainer();
-    const configService = container.get<IConfigService>(
-      DI_TOKENS.IConfigService,
-    );
-    const updateSettingUseCase = container.get<UpdateSettingUseCase>(
-      DI_TOKENS.UpdateSettingUseCase,
-    );
-    const jobQueue = container.get<IJobQueueService>(
-      DI_TOKENS.IJobQueueService,
-    );
-
-    const rawDisabled = await configService.get(
-      SETTING_KEYS.DISABLED_SCHEDULED_JOBS,
-    );
-    const disabledJobs = parseDisabledScheduledJobs(rawDisabled);
-
-    for (const jobName of OCI_SCHEDULED_JOB_NAMES) {
-      if (enabled) {
-        disabledJobs.delete(jobName);
-      } else {
-        disabledJobs.add(jobName);
-      }
-    }
-
     const { user } = await getSession();
-    await updateSettingUseCase.execute({
-      key: SETTING_KEYS.DISABLED_SCHEDULED_JOBS,
-      value: JSON.stringify(Array.from(disabledJobs).sort()),
-      userId: user?.id ?? "system",
-      userEmail: user?.email ?? "system",
+    await setScheduledJobsEnabled({
+      queueName: QUEUE_NAMES.CLOUD_SYNC,
+      jobNames: OCI_SCHEDULED_JOB_NAMES,
+      enabled,
+      userId: user?.id,
+      userEmail: user?.email,
     });
-
-    if (!enabled) {
-      const repeatables = await jobQueue.getRepeatableJobs(
-        QUEUE_NAMES.MAINTENANCE,
-      );
-      for (const item of repeatables) {
-        if (
-          OCI_SCHEDULED_JOB_NAMES.includes(
-            item.name as (typeof OCI_SCHEDULED_JOB_NAMES)[number],
-          )
-        ) {
-          await jobQueue.removeRepeatableJob(QUEUE_NAMES.MAINTENANCE, item.key);
-        }
-      }
-    } else {
-      for (const jobName of OCI_SCHEDULED_JOB_NAMES) {
-        const def = findScheduledJobDefinition(
-          QUEUE_NAMES.MAINTENANCE,
-          jobName,
-        );
-        if (def) {
-          await jobQueue.scheduleJob(
-            def.queueName,
-            def.jobName,
-            def.getData(),
-            {
-              pattern: def.pattern,
-              tz: def.timezone,
-            },
-          );
-        }
-      }
-    }
 
     return { success: true, data: { scheduledSyncEnabled: enabled } };
   } catch (error) {

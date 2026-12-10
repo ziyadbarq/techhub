@@ -1,29 +1,25 @@
 /**
  * Data Export Handler
  *
- * Exports entity data to CSV or JSON files.
- * Files are written to data/exports/ for download via admin UI.
+ * Exports entity data to CSV or JSON files via IFileStorageService.
  */
 
 import type { Job } from "bullmq";
-import { writeFile, mkdir } from "fs/promises";
-import { join } from "path";
 import type { DataExportJobData } from "@/core/domain/jobs/job-data.types";
 import { getContainer } from "@/di/container";
 import { DI_TOKENS } from "@/di/types";
 import type { ITaskRepository } from "@/core/repositories/task.repository.interface";
+import type { IFileStorageService } from "@/core/services/file-storage.service.interface";
 import type { ILoggerService } from "@/core/services";
-
-const EXPORTS_DIR = join(process.cwd(), "data", "exports");
 
 /** Safety cap to prevent OOM on large tables */
 const MAX_EXPORT_ROWS = 50_000;
 
 /**
- * Handles data export by querying entities and writing to file.
+ * Handles data export by querying entities and writing to configured file storage.
  *
  * @param job - BullMQ job instance
- * @returns Export result with file path and row count
+ * @returns Export result with storage path and row count
  */
 export async function handleDataExport(
   job: Job<DataExportJobData>,
@@ -32,6 +28,9 @@ export async function handleDataExport(
 
   const container = getContainer();
   const logger = container.get<ILoggerService>(DI_TOKENS.ILoggerService);
+  const fileStorage = container.get<IFileStorageService>(
+    DI_TOKENS.IFileStorageService,
+  );
 
   logger.info("Starting data export", {
     jobId: job.id,
@@ -43,13 +42,10 @@ export async function handleDataExport(
   await job.updateProgress(10);
 
   try {
-    // Ensure exports directory exists
-    await mkdir(EXPORTS_DIR, { recursive: true });
-
     const timestamp = new Date().toISOString().replace(/[:.]/g, "-");
     const extension = format === "csv" ? "csv" : "json";
     const filename = `export-${exportType}-${timestamp}.${extension}`;
-    const filePath = join(EXPORTS_DIR, filename);
+    const storagePath = `exports/${filename}`;
 
     await job.updateProgress(20);
 
@@ -98,27 +94,23 @@ export async function handleDataExport(
 
     await job.updateProgress(70);
 
-    // Write file
-    let content: string;
-    if (format === "csv") {
-      content = toCsv(rows);
-    } else {
-      content = JSON.stringify(rows, null, 2);
-    }
+    // Write file via configured file storage (GCS or local)
+    const content =
+      format === "csv" ? toCsv(rows) : JSON.stringify(rows, null, 2);
 
-    await writeFile(filePath, content, "utf-8");
+    await fileStorage.writeFile(storagePath, content);
 
     await job.updateProgress(100);
 
     logger.info("Data export completed", {
       jobId: job.id,
-      filePath: filename,
+      filePath: storagePath,
       rowCount: rows.length,
       format,
       exportType,
     });
 
-    return { filePath: filename, rowCount: rows.length };
+    return { filePath: storagePath, rowCount: rows.length };
   } catch (error) {
     logger.error(
       "Data export failed",

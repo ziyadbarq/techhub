@@ -59,32 +59,57 @@ export async function GET(
         }
 
         const subscriber = new Redis(redisUrl);
+        let closed = false;
+        let heartbeat: ReturnType<typeof setInterval> | null = null;
+
+        const cleanup = () => {
+          if (closed) return;
+          closed = true;
+          if (heartbeat) {
+            clearInterval(heartbeat);
+            heartbeat = null;
+          }
+          void subscriber.quit().catch(() => undefined);
+          try {
+            controller.close();
+          } catch {
+            // Stream already closed
+          }
+        };
+
+        const safeEnqueue = (chunk: string) => {
+          if (closed) return;
+          try {
+            controller.enqueue(encoder.encode(chunk));
+          } catch {
+            cleanup();
+          }
+        };
+
+        subscriber.on("error", () => {
+          cleanup();
+        });
+
         await subscriber.subscribe(`backup:progress:${id}`);
 
-        const heartbeat = setInterval(() => {
-          controller.enqueue(encoder.encode(": ping\n\n"));
+        heartbeat = setInterval(() => {
+          safeEnqueue(": ping\n\n");
         }, 15000);
 
         subscriber.on("message", (_channel, message) => {
-          controller.enqueue(encoder.encode(`data: ${message}\n\n`));
+          safeEnqueue(`data: ${message}\n\n`);
           try {
             const data = JSON.parse(message) as BackupProgressDto;
             const status = String(data.status).toUpperCase();
             if (status === "COMPLETED" || status === "FAILED") {
-              clearInterval(heartbeat);
-              subscriber.quit();
-              controller.close();
+              cleanup();
             }
           } catch (_error) {
             // ignore malformed data
           }
         });
 
-        request.signal.addEventListener("abort", () => {
-          clearInterval(heartbeat);
-          subscriber.quit();
-          controller.close();
-        });
+        request.signal.addEventListener("abort", cleanup);
       },
       cancel() {
         // handled by abort

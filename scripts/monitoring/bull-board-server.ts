@@ -60,11 +60,9 @@ const connection = new IORedis(REDIS_URL, {
   lazyConnect: false,
 });
 
-const queues = [
-  new Queue(QUEUE_NAMES.TASKS, { connection }),
-  new Queue(QUEUE_NAMES.EMAIL, { connection }),
-  new Queue(QUEUE_NAMES.MAINTENANCE, { connection }),
-];
+const queues = Object.values(QUEUE_NAMES).map(
+  (queueName) => new Queue(queueName, { connection }),
+);
 
 const serverAdapter = new ExpressAdapter();
 serverAdapter.setBasePath(BASE_PATH);

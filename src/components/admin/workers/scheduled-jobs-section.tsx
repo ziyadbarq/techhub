@@ -37,9 +37,12 @@ export function ScheduledJobsSection({
   const nextScheduled = jobs.find(
     (j) => j.registered && j.enabled && j.nextRun > 0,
   );
-  const disabledCount = jobs.filter((j) => !j.enabled).length;
+  const disabledCount = jobs.filter(
+    (j) => !j.enabled && !j.featureDisabled,
+  ).length;
+  const featureDisabledCount = jobs.filter((j) => j.featureDisabled).length;
   const unregisteredCount = jobs.filter(
-    (j) => j.enabled && !j.registered,
+    (j) => j.enabled && !j.registered && !j.featureDisabled,
   ).length;
 
   return (
@@ -57,6 +60,11 @@ export function ScheduledJobsSection({
                   className="border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-400"
                 >
                   {disabledCount} disabled
+                </Badge>
+              ) : null}
+              {featureDisabledCount > 0 ? (
+                <Badge variant="outline" className="text-muted-foreground">
+                  {featureDisabledCount} feature off
                 </Badge>
               ) : null}
               {unregisteredCount > 0 ? (
@@ -100,8 +108,10 @@ export function ScheduledJobsSection({
             {jobs.map((job) => {
               const isNextUp = nextScheduled?.key === job.key;
               const isToggling = togglingJob === job.name;
-              const isDisabled = !job.enabled;
-              const isUnregistered = job.enabled && !job.registered;
+              const isFeatureDisabled = Boolean(job.featureDisabled);
+              const isDisabled = !job.enabled && !isFeatureDisabled;
+              const isUnregistered =
+                job.enabled && !job.registered && !isFeatureDisabled;
 
               return (
                 <div
@@ -136,7 +146,14 @@ export function ScheduledJobsSection({
                           <span className="font-mono text-sm font-medium">
                             {job.name}
                           </span>
-                          {isDisabled ? (
+                          {isFeatureDisabled ? (
+                            <Badge
+                              variant="outline"
+                              className="text-muted-foreground"
+                            >
+                              Feature off ({job.featureFlag})
+                            </Badge>
+                          ) : isDisabled ? (
                             <Badge
                               variant="outline"
                               className="border-amber-300 bg-amber-50 text-amber-700 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-400"
@@ -195,7 +212,9 @@ export function ScheduledJobsSection({
                           Launch window
                         </p>
                         <p className="mt-1 text-lg font-semibold">
-                          {isDisabled ? (
+                          {isFeatureDisabled ? (
+                            "Feature off"
+                          ) : isDisabled ? (
                             "Paused"
                           ) : isUnregistered ? (
                             "Worker offline"
@@ -231,11 +250,13 @@ export function ScheduledJobsSection({
                           Exact time
                         </p>
                         <p className="mt-2 text-sm font-medium tabular-nums">
-                          {isDisabled
-                            ? "Schedule disabled"
-                            : isUnregistered
-                              ? "Not registered in Redis"
-                              : formatDateTimeWithTz(job.nextRun)}
+                          {isFeatureDisabled
+                            ? "Feature flag disabled"
+                            : isDisabled
+                              ? "Schedule disabled"
+                              : isUnregistered
+                                ? "Not registered in Redis"
+                                : formatDateTimeWithTz(job.nextRun)}
                         </p>
                       </div>
                     </div>

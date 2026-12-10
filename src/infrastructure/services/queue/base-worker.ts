@@ -6,9 +6,10 @@
  */
 
 import { Worker, type Job } from "bullmq";
-import IORedis, { type Redis } from "ioredis";
+import type { Redis } from "ioredis";
 import { env } from "@/infrastructure/config/env";
 import { logger } from "@/lib/logger";
+import { createQueueRedisConnection } from "./redis-connection";
 import type { JobHandler, JobHandlerRegistry, WorkerConfig } from "./types";
 
 /**
@@ -110,6 +111,18 @@ export class BaseWorker {
         connection,
         concurrency: this.config.concurrency,
         limiter: this.config.limiter,
+        ...(this.config.settings?.lockDuration !== undefined && {
+          lockDuration: this.config.settings.lockDuration,
+        }),
+        ...(this.config.settings?.lockRenewTime !== undefined && {
+          lockRenewTime: this.config.settings.lockRenewTime,
+        }),
+        ...(this.config.settings?.stalledInterval !== undefined && {
+          stalledInterval: this.config.settings.stalledInterval,
+        }),
+        ...(this.config.settings?.maxStalledCount !== undefined && {
+          maxStalledCount: this.config.settings.maxStalledCount,
+        }),
       },
     );
 
@@ -160,19 +173,24 @@ export class BaseWorker {
       );
     }
 
-    this.log.info("processJob", `Processing job '${job.name}'`, {
+    this.log.debug("processJob", `Processing job '${job.name}'`, {
       jobId: job.id,
+      attempt: job.attemptsMade + 1,
     });
 
+    const startedAt = Date.now();
     try {
       const result = await handler(job);
-      this.log.info("processJob", `Job '${job.name}' completed successfully`, {
+      this.log.info("processJob", `Job '${job.name}' completed`, {
         jobId: job.id,
+        durationMs: Date.now() - startedAt,
       });
       return result;
     } catch (error) {
       this.log.error("processJob", `Job '${job.name}' failed`, error, {
         jobId: job.id,
+        attempt: job.attemptsMade + 1,
+        durationMs: Date.now() - startedAt,
       });
       throw error; // Re-throw to trigger BullMQ retry mechanism
     }
@@ -190,35 +208,12 @@ export class BaseWorker {
       return;
     }
 
-    this.worker.on("completed", (job: Job) => {
-      this.log.info("onCompleted", `✓ Job completed: ${job.name}`, {
-        jobId: job.id,
-      });
-    });
-
-    this.worker.on("failed", (job: Job | undefined, error: Error) => {
-      this.log.error("onFailed", `✗ Job failed: ${job?.name}`, error, {
-        jobId: job?.id,
-      });
-    });
-
     this.worker.on("error", (error: Error) => {
       this.log.error("onError", "Worker error", error);
     });
 
     this.worker.on("stalled", (jobId: string) => {
       this.log.warn("onStalled", `Job stalled: ${jobId}`);
-    });
-
-    // Handle progress updates (if jobs report progress)
-    this.worker.on("progress", (job: Job, progress: unknown) => {
-      if (typeof progress === "number") {
-        this.log.info(
-          "onProgress",
-          `Job progress: ${job.name} - ${progress}%`,
-          { jobId: job.id },
-        );
-      }
     });
   }
 
@@ -231,16 +226,15 @@ export class BaseWorker {
    */
   private getRedisConnection(): Redis {
     if (!this.redisConnection) {
-      const connection: Redis = new IORedis(this.redisUrl, {
-        maxRetriesPerRequest: null,
-        enableReadyCheck: false,
-      });
-
-      connection.on("error", (error) => {
-        this.log.error("getRedisConnection", "Redis connection error", error);
-      });
-
-      this.redisConnection = connection;
+      this.redisConnection = createQueueRedisConnection(
+        this.redisUrl,
+        {
+          info: (msg, meta) => this.log.info("redis", msg, meta),
+          warn: (msg, meta) => this.log.warn("redis", msg, meta),
+          error: (msg, err, meta) => this.log.error("redis", msg, err, meta),
+        },
+        `Worker:${this.config.queueName}`,
+      );
     }
 
     return this.redisConnection;

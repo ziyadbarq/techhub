@@ -8,11 +8,11 @@
 import { inject, injectable } from "inversify";
 import type { QueueOptions, JobsOptions, JobType } from "bullmq";
 import { Queue } from "bullmq";
-import IORedis from "ioredis";
 import type { Redis } from "ioredis";
 import { env } from "@/infrastructure/config/env";
 import { DI_TOKENS } from "@/di/types";
 import type { ILoggerService } from "@/core/services";
+import { createQueueRedisConnection } from "./redis-connection";
 import type {
   IJobQueueService,
   JobOptions,
@@ -51,7 +51,6 @@ export class BullMQService implements IJobQueueService {
     private logger: ILoggerService,
   ) {
     this.redisUrl = env.REDIS_URL;
-    this.setupShutdownHandlers();
   }
 
   // ========================================
@@ -65,37 +64,11 @@ export class BullMQService implements IJobQueueService {
   private getRedisConnection(): Redis {
     if (!this.redisConnection) {
       try {
-        const connection: Redis = new IORedis(this.redisUrl, {
-          maxRetriesPerRequest: null, // Required for BullMQ
-          enableReadyCheck: false,
-          enableOfflineQueue: true,
-          retryStrategy: (times: number) => {
-            const delay = Math.min(times * 50, 2000);
-            return delay;
-          },
-        });
-
-        connection.on("error", (error: Error) => {
-          this.logger.error("[JobQueue] Redis connection error", error);
-        });
-
-        connection.on("connect", () => {
-          this.logger.info("[JobQueue] Connected to Redis");
-        });
-
-        connection.on("ready", () => {
-          this.logger.info("[JobQueue] Redis connection ready");
-        });
-
-        connection.on("close", () => {
-          this.logger.warn("[JobQueue] Redis connection closed");
-        });
-
-        connection.on("reconnecting", () => {
-          this.logger.info("[JobQueue] Reconnecting to Redis...");
-        });
-
-        this.redisConnection = connection;
+        this.redisConnection = createQueueRedisConnection(
+          this.redisUrl,
+          this.logger,
+          "JobQueue",
+        );
       } catch (error) {
         this.logger.error(
           "[JobQueue] Failed to create Redis connection",
@@ -203,24 +176,6 @@ export class BullMQService implements IJobQueueService {
     return jobOptions;
   }
 
-  /**
-   * Sets up graceful shutdown handlers.
-   */
-  private setupShutdownHandlers(): void {
-    const shutdown = async () => {
-      if (!this.isShuttingDown) {
-        this.logger.info("[JobQueue] Shutdown signal received");
-        await this.close();
-      }
-    };
-
-    // Only set up handlers in Node.js environment
-    if (typeof process !== "undefined" && process.on) {
-      process.on("SIGTERM", shutdown);
-      process.on("SIGINT", shutdown);
-    }
-  }
-
   // ========================================
   // Job Management
   // ========================================
@@ -269,14 +224,19 @@ export class BullMQService implements IJobQueueService {
     try {
       const queue = await this.getQueue(queueName);
 
-      await queue.add(jobName, data, {
-        repeat: {
+      await queue.upsertJobScheduler(
+        jobName,
+        {
           pattern: repeatOptions.pattern,
           tz: repeatOptions.tz,
           limit: repeatOptions.limit,
           endDate: repeatOptions.endDate,
         },
-      });
+        {
+          name: jobName,
+          data,
+        },
+      );
 
       this.logger.info(
         `[JobQueue] Scheduled job '${jobName}' in queue '${queueName}'`,
@@ -366,22 +326,22 @@ export class BullMQService implements IJobQueueService {
   ): Promise<void> {
     try {
       const queue = await this.getQueue(queueName);
-      const removed = await queue.removeRepeatableByKey(repeatJobKey);
+      const removed = await queue.removeJobScheduler(repeatJobKey);
 
       if (removed) {
         this.logger.info(
-          `[JobQueue] Repeatable job removed from queue '${queueName}'`,
+          `[JobQueue] Scheduled job removed from queue '${queueName}'`,
           { repeatJobKey },
         );
       } else {
         this.logger.warn(
-          `[JobQueue] Repeatable job not found in queue '${queueName}'`,
+          `[JobQueue] Scheduled job not found in queue '${queueName}'`,
           { repeatJobKey },
         );
       }
     } catch (error) {
       this.logger.error(
-        `[JobQueue] Failed to remove repeatable job from queue '${queueName}'`,
+        `[JobQueue] Failed to remove scheduled job from queue '${queueName}'`,
         error as Error,
         { repeatJobKey },
       );
@@ -532,17 +492,17 @@ export class BullMQService implements IJobQueueService {
   async getRepeatableJobs(queueName: string): Promise<RepeatableJobInfo[]> {
     try {
       const queue = await this.getQueue(queueName);
-      const jobs = await queue.getRepeatableJobs();
-      return jobs.map((job) => ({
-        key: job.key,
-        name: job.name,
-        pattern: job.pattern ?? null,
-        tz: job.tz ?? null,
-        next: job.next ?? 0,
+      const schedulers = await queue.getJobSchedulers();
+      return schedulers.map((scheduler) => ({
+        key: scheduler.key,
+        name: scheduler.name,
+        pattern: scheduler.pattern ?? null,
+        tz: scheduler.tz ?? null,
+        next: scheduler.next ?? 0,
       }));
     } catch (error) {
       this.logger.error(
-        `[JobQueue] Failed to get repeatable jobs for '${queueName}'`,
+        `[JobQueue] Failed to get scheduled jobs for '${queueName}'`,
         error as Error,
       );
       throw error;

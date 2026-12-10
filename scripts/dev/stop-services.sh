@@ -102,8 +102,8 @@ is_safe_to_kill() {
     [[ "$pid" != "$SELF_PID" ]] && [[ "$pid" != "$PARENT_PID" ]] && [[ "$pid" != "$GRANDPARENT_PID" ]]
 }
 
-# Kill next-server processes
-for pattern in "next-server" "next dev" "next start"; do
+# Kill next-server and standalone worker processes
+for pattern in "next-server" "next dev" "next start" "src/infrastructure/services/queue/worker.ts"; do
     PIDS=$(pgrep -f "$pattern" 2>/dev/null || true)
     if [ -n "$PIDS" ]; then
         for PID in $PIDS; do

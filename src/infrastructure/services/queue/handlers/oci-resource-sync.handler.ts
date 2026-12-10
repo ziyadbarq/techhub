@@ -20,9 +20,26 @@ import type { OciServiceKey } from "@/core/domain/value-objects/oci-resource.typ
  *
  * @param job - BullMQ job instance
  */
+export interface OciSyncJobResult {
+  skipped?: boolean;
+  created: number;
+  updated: number;
+  deactivated: number;
+  resourcesProcessed: number;
+  resourcesUnchanged: number;
+  compartmentsCreated: number;
+  relationshipsCreated: number;
+  durationMs: number;
+  errors: Array<{
+    resourceId: string;
+    serviceKey: string;
+    error: string;
+  }>;
+}
+
 export async function handleOciResourceSync(
   job: Job<OciSyncJobData>,
-): Promise<void> {
+): Promise<OciSyncJobResult> {
   const container = getContainer();
   const logger = container.get<ILoggerService>(DI_TOKENS.ILoggerService);
   const featureFlagRepository = container.get<IFeatureFlagRepository>(
@@ -38,7 +55,18 @@ export async function handleOciResourceSync(
       },
     );
     await job.updateProgress(100);
-    return;
+    return {
+      skipped: true,
+      created: 0,
+      updated: 0,
+      deactivated: 0,
+      resourcesProcessed: 0,
+      resourcesUnchanged: 0,
+      compartmentsCreated: 0,
+      relationshipsCreated: 0,
+      durationMs: 0,
+      errors: [],
+    };
   }
 
   const syncUseCase = container.get<SyncOciResourcesUseCase>(
@@ -93,6 +121,22 @@ export async function handleOciResourceSync(
     }
 
     await job.updateProgress(100);
+
+    return {
+      created: result.resourcesCreated,
+      updated: result.resourcesUpdated,
+      deactivated: result.resourcesRetired,
+      resourcesProcessed: result.resourcesProcessed,
+      resourcesUnchanged: result.resourcesUnchanged,
+      compartmentsCreated: result.compartmentsCreated,
+      relationshipsCreated: result.relationshipsCreated,
+      durationMs: result.durationMs,
+      errors: result.errors.slice(0, 100).map((e) => ({
+        resourceId: e.resourceId,
+        serviceKey: e.serviceKey,
+        error: e.error,
+      })),
+    };
   } catch (error) {
     if (error instanceof OciWebhookError && error.kind === "config") {
       logger.warn(

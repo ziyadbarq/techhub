@@ -390,7 +390,13 @@ function startWorker() {
 
   workerProcess = spawn(
     "node",
-    ["--import", "tsx", "src/infrastructure/services/queue/worker.ts"],
+    [
+      "--import",
+      "tsx",
+      "--import",
+      "./scripts/build/shim-server-only.js",
+      "src/infrastructure/services/queue/worker.ts",
+    ],
     {
       stdio: ["ignore", "pipe", "pipe"],
       env: {

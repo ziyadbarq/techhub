@@ -42,26 +42,18 @@ async function main(): Promise<void> {
 
   log.info("main", "Checking job queue service health...");
   const healthy = await jobQueueService.isHealthy();
-  const activeQueues = jobQueueService.getActiveQueues();
 
   // Console output
   console.log("📊 Queue Service Health");
   console.log(`   Status: ${healthy ? "✅ Healthy" : "❌ Unhealthy"}`);
-  console.log(
-    `   Active Queues: ${activeQueues.length > 0 ? activeQueues.join(", ") : "None"}`,
-  );
   console.log("");
 
   log.info("main", "Job queue service status", {
     healthy,
-    activeQueues,
   });
 
-  const queuesToCheck = [
-    QUEUE_NAMES.TASKS,
-    QUEUE_NAMES.EMAIL,
-    QUEUE_NAMES.MAINTENANCE,
-  ];
+  const queuesToCheck = Object.values(QUEUE_NAMES);
+  const missingWorkerQueues: string[] = [];
 
   console.log("🔧 Queue Metrics & Worker Status");
   console.log("");
@@ -71,6 +63,10 @@ async function main(): Promise<void> {
       try {
         const metrics = await jobQueueService.getQueueMetrics(queueName);
         const hasWorkers = await jobQueueService.hasActiveWorkers(queueName);
+
+        if (!hasWorkers) {
+          missingWorkerQueues.push(queueName);
+        }
 
         // Console output
         console.log(`   ${queueName}:`);
@@ -90,6 +86,7 @@ async function main(): Promise<void> {
           metrics,
         });
       } catch (error) {
+        missingWorkerQueues.push(queueName);
         console.log(`   ${queueName}: ❌ Failed to fetch status`);
         console.log("");
 
@@ -103,15 +100,22 @@ async function main(): Promise<void> {
       }
     }
 
-    if (!healthy) {
-      console.log("⚠️  Queue service is UNHEALTHY");
-      console.log("   Check Redis connection and worker processes");
+    if (!healthy || missingWorkerQueues.length > 0) {
+      console.log("⚠️  Worker/Queue health check UNHEALTHY");
+      if (!healthy) {
+        console.log("   Redis queue broker check failed");
+      }
+      if (missingWorkerQueues.length > 0) {
+        console.log(
+          `   Queues without active workers: ${missingWorkerQueues.join(", ")}`,
+        );
+      }
       console.log("");
 
-      log.warn(
-        "main",
-        "Job queue service reported as UNHEALTHY - check Redis and worker processes",
-      );
+      log.warn("main", "Worker health check reported UNHEALTHY", {
+        healthy,
+        missingWorkerQueues,
+      });
       process.exitCode = 1;
     } else {
       console.log("✅ Health check completed successfully");
