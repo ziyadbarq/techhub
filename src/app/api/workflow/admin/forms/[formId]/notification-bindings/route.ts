@@ -1,11 +1,18 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 
-import { prisma } from "@/infrastructure/database/prisma/client";
 import { FEATURE_FLAGS } from "@/lib/features/feature-flag-keys";
 import { requireFeature } from "@/lib/features/server";
 import { PERMISSIONS } from "@/core/domain/value-objects/permission-key";
 import { requirePermission } from "@/lib/permissions/server";
+import { createFormNotificationBinding } from "@/interface-adapters/commands/workflow-admin.command";
+import {
+  findEmailTemplateIdByKey,
+  findFormWriteFlags,
+  findRoleIdentity,
+  formExists,
+  listFormNotificationBindings,
+} from "@/interface-adapters/queries/workflow-admin.query";
 
 export const dynamic = "force-dynamic";
 
@@ -26,17 +33,11 @@ export async function GET(
 
   const { formId } = await context.params;
 
-  const form = await prisma.form.findUnique({
-    where: { id: formId },
-    select: { id: true },
-  });
-  if (!form) return NextResponse.json({ error: "NOT_FOUND" }, { status: 404 });
+  if (!(await formExists(formId))) {
+    return NextResponse.json({ error: "NOT_FOUND" }, { status: 404 });
+  }
 
-  const bindings = await prisma.formNotificationBinding.findMany({
-    where: { formId },
-    orderBy: { createdAt: "asc" },
-    include: { role: { select: { id: true, name: true } } },
-  });
+  const bindings = await listFormNotificationBindings(formId);
   return NextResponse.json({ bindings });
 }
 
@@ -49,10 +50,7 @@ export async function POST(
 
   const { formId } = await context.params;
 
-  const form = await prisma.form.findUnique({
-    where: { id: formId },
-    select: { id: true, isBuiltIn: true },
-  });
+  const form = await findFormWriteFlags(formId);
   if (!form) return NextResponse.json({ error: "NOT_FOUND" }, { status: 404 });
   if (form.isBuiltIn) {
     return NextResponse.json({ error: "BUILT_IN_READ_ONLY" }, { status: 403 });
@@ -66,10 +64,7 @@ export async function POST(
     );
   }
 
-  const template = await prisma.emailTemplate.findUnique({
-    where: { key: parsed.data.emailTemplateKey },
-    select: { id: true },
-  });
+  const template = await findEmailTemplateIdByKey(parsed.data.emailTemplateKey);
   if (!template) {
     return NextResponse.json(
       {
@@ -90,10 +85,7 @@ export async function POST(
         { status: 400 },
       );
     }
-    const role = await prisma.role.findUnique({
-      where: { id: parsed.data.recipientRoleId },
-      select: { id: true },
-    });
+    const role = await findRoleIdentity(parsed.data.recipientRoleId);
     if (!role) {
       return NextResponse.json(
         { error: "UNKNOWN_ROLE", message: "Selected role does not exist." },
@@ -102,18 +94,16 @@ export async function POST(
     }
   }
 
-  const created = await prisma.formNotificationBinding.create({
-    data: {
-      formId,
-      event: parsed.data.event,
-      emailTemplateKey: parsed.data.emailTemplateKey,
-      recipientKind: parsed.data.recipientKind,
-      recipientRoleId:
-        parsed.data.recipientKind === "ROLE"
-          ? (parsed.data.recipientRoleId ?? null)
-          : null,
-      isActive: parsed.data.isActive ?? true,
-    },
+  const created = await createFormNotificationBinding({
+    formId,
+    event: parsed.data.event,
+    emailTemplateKey: parsed.data.emailTemplateKey,
+    recipientKind: parsed.data.recipientKind,
+    recipientRoleId:
+      parsed.data.recipientKind === "ROLE"
+        ? (parsed.data.recipientRoleId ?? null)
+        : null,
+    isActive: parsed.data.isActive ?? true,
   });
 
   return NextResponse.json({ binding: created }, { status: 201 });

@@ -1,11 +1,11 @@
 import { NextResponse } from "next/server";
 
-import { prisma } from "@/infrastructure/database/prisma/client";
 import { FEATURE_FLAGS } from "@/lib/features/feature-flag-keys";
 import { requireFeature } from "@/lib/features/server";
 import { PERMISSIONS } from "@/core/domain/value-objects/permission-key";
 import { requirePermission } from "@/lib/permissions/server";
 import { getCurrentUserId } from "@/lib/auth/session";
+import { markInAppNotificationsRead } from "@/interface-adapters/commands/workflow-notifications.command";
 
 export const dynamic = "force-dynamic";
 
@@ -18,14 +18,7 @@ export async function POST() {
     return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
   }
 
-  await prisma.notification.updateMany({
-    where: {
-      userId,
-      channel: "IN_APP",
-      readAt: null,
-    },
-    data: { readAt: new Date() },
-  });
+  await markInAppNotificationsRead(userId);
 
   return NextResponse.json({ ok: true });
 }

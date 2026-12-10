@@ -1,12 +1,12 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 
-import { prisma } from "@/infrastructure/database/prisma/client";
 import { FEATURE_FLAGS } from "@/lib/features/feature-flag-keys";
 import { requireFeature } from "@/lib/features/server";
 import { PERMISSIONS } from "@/core/domain/value-objects/permission-key";
 import { requirePermission } from "@/lib/permissions/server";
 import type { Prisma } from "@/generated/prisma";
+import { updateCalendar } from "@/interface-adapters/commands/workflow-admin.command";
 
 export const dynamic = "force-dynamic";
 
@@ -34,14 +34,6 @@ export async function PATCH(
     );
   }
 
-  const existing = await prisma.calendar.findUnique({
-    where: { id },
-    select: { id: true },
-  });
-  if (!existing) {
-    return NextResponse.json({ error: "NOT_FOUND" }, { status: 404 });
-  }
-
   const data: Prisma.CalendarUpdateInput = {};
   if (parsed.data.name !== undefined) data.name = parsed.data.name;
   if (parsed.data.timezone !== undefined) data.timezone = parsed.data.timezone;
@@ -53,6 +45,9 @@ export async function PATCH(
       .holidays as unknown as Prisma.InputJsonValue;
   }
 
-  const updated = await prisma.calendar.update({ where: { id }, data });
+  const updated = await updateCalendar(id, data);
+  if (!updated) {
+    return NextResponse.json({ error: "NOT_FOUND" }, { status: 404 });
+  }
   return NextResponse.json({ calendar: updated });
 }

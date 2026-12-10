@@ -1,12 +1,14 @@
 import { timingSafeEqual } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 
-import { prisma } from "@/infrastructure/database/prisma/client";
-import { getContainer } from "@/di/container";
-import { DI_TOKENS } from "@/di/types";
 import { FEATURE_FLAGS } from "@/lib/features/feature-flag-keys";
 import { isFeatureEnabled } from "@/lib/features/server";
-import type { IWorkflowEngine } from "@/core/repositories/workflow";
+import { getWorkflowEngine } from "@/interface-adapters/commands/workflow-engine.command";
+import {
+  findActiveStepInstance,
+  findRequestForEventCallback,
+  findWorkflowGraphJson,
+} from "@/interface-adapters/queries/workflow-requests.query";
 import {
   WorkflowEngineError,
   type WorkflowGraph,
@@ -45,15 +47,7 @@ export async function POST(
   const secret =
     payload && typeof payload === "object" ? payload.secret : undefined;
 
-  const req = await prisma.request.findUnique({
-    where: { id: requestId },
-    select: {
-      id: true,
-      formVersionId: true,
-      workflowVersionId: true,
-      status: true,
-    },
-  });
+  const req = await findRequestForEventCallback(requestId);
   if (!req) return NextResponse.json({ error: "NOT_FOUND" }, { status: 404 });
   if (req.status === "CLOSED" || req.status === "CANCELLED") {
     return NextResponse.json({ error: "REQUEST_TERMINAL" }, { status: 409 });
@@ -61,10 +55,7 @@ export async function POST(
 
   // Find a WAIT_FOR_EVENT step that is currently ACTIVE on this request and
   // whose config eventKey matches.
-  const wfv = await prisma.workflowVersion.findUnique({
-    where: { id: req.workflowVersionId },
-    select: { graphJson: true },
-  });
+  const wfv = await findWorkflowGraphJson(req.workflowVersionId);
   if (!wfv) return NextResponse.json({ error: "NOT_FOUND" }, { status: 404 });
 
   const graph = wfv.graphJson as unknown as WorkflowGraph;
@@ -95,10 +86,7 @@ export async function POST(
     return NextResponse.json({ error: "INVALID_SECRET" }, { status: 403 });
   }
 
-  const stepInstance = await prisma.stepInstance.findFirst({
-    where: { requestId: req.id, stepKey: stepDef.key, status: "ACTIVE" },
-    select: { id: true },
-  });
+  const stepInstance = await findActiveStepInstance(req.id, stepDef.key);
   if (!stepInstance) {
     return NextResponse.json({ error: "STEP_NOT_ACTIVE" }, { status: 409 });
   }
@@ -114,9 +102,7 @@ export async function POST(
   }
 
   try {
-    const engine = getContainer().get<IWorkflowEngine>(
-      DI_TOKENS.IWorkflowEngine,
-    );
+    const engine = getWorkflowEngine();
     await engine.completeWaitForEvent(stepInstance.id, fieldUpdates, {
       userId: null,
       system: "wait_for_event",

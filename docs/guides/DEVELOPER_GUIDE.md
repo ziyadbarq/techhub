@@ -409,9 +409,13 @@ src/
 │       └── task-filters.tsx
 │
 ├── interface-adapters/                     # Interface Adapters Layer
+│   ├── commands/
+│   │   └── task.command.ts                 # Route-handler writes (transactions, audit)
 │   ├── controllers/
 │   │   ├── task.controller.ts              # Task server actions
 │   │   └── error-handler.ts                # Centralized error handling
+│   ├── queries/
+│   │   └── task.query.ts                   # Read models for pages and routes
 │   ├── dtos/
 │   │   └── task.dto.ts                     # Data transfer objects
 │   └── presenters/
@@ -524,21 +528,23 @@ The application follows **Clean Architecture** (Robert C. Martin) with 5 distinc
 
 The boundaries are enforced by `no-restricted-imports` in `eslint.config.mjs`. `error` fails `npm run lint`; `warn` marks violations still being migrated.
 
-| Files                       | May import                                                                             | Must not import                                                                                                                                                    | Severity                           |
-| --------------------------- | -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------- |
-| `src/core/domain/**`        | Domain, `*.interface` service contracts                                                | `@/app`, `@/components`, `@/contexts`, `@/hooks`, `@/interface-adapters`, `@/infrastructure`, `@/lib`, `@/config`, `@/core/use-cases`, `@/generated/prisma/server` | error                              |
-| `src/core/use-cases/**`     | Domain, services and repository interfaces                                             | `@/interface-adapters`, `@/infrastructure`, `@/lib` (except the logging decorator), `PrismaClient`; throw domain errors, not plain `Error`                         | error (throw rule), warn (imports) |
-| `src/interface-adapters/**` | Use cases, domain, `@/lib`, `@/di`                                                     | `@/infrastructure`, `@/app`                                                                                                                                        | error                              |
-| `src/infrastructure/**`     | Domain, use-case contracts                                                             | `@/interface-adapters`, `@/app`                                                                                                                                    | error                              |
-| `src/lib/**`                | Shared helpers, domain value objects                                                   | `@/interface-adapters`, `@/infrastructure`, `@/app`                                                                                                                | warn                               |
-| `src/app/**`                | Controllers, queries, `@/lib`, domain value objects and enums, `*.interface` contracts | `@/core/use-cases`, `@/core/repositories`, `@/core/services` (except `*.interface`), entities and events, `@/infrastructure`                                       | warn                               |
+| Files                       | May import                                                                                       | Must not import                                                                                                                                                    | Severity                           |
+| --------------------------- | ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------- |
+| `src/core/domain/**`        | Domain, `*.interface` service contracts                                                          | `@/app`, `@/components`, `@/contexts`, `@/hooks`, `@/interface-adapters`, `@/infrastructure`, `@/lib`, `@/config`, `@/core/use-cases`, `@/generated/prisma/server` | error                              |
+| `src/core/use-cases/**`     | Domain, services and repository interfaces                                                       | `@/interface-adapters`, `@/infrastructure`, `@/lib` (except the logging decorator), `PrismaClient`; throw domain errors, not plain `Error`                         | error (throw rule), warn (imports) |
+| `src/interface-adapters/**` | Use cases, domain, `@/lib`, `@/di`                                                               | `@/infrastructure`, `@/app`                                                                                                                                        | error                              |
+| `src/infrastructure/**`     | Domain, use-case contracts                                                                       | `@/interface-adapters`, `@/app`                                                                                                                                    | error                              |
+| `src/lib/**`                | Shared helpers, domain value objects                                                             | `@/interface-adapters`, `@/infrastructure`, `@/app`                                                                                                                | warn                               |
+| `src/app/**`                | Controllers, queries, commands, `@/lib`, domain value objects and enums, `*.interface` contracts | `@/core/use-cases`, `@/core/repositories`, `@/core/services` (except `*.interface`), entities and events, `@/infrastructure`                                       | warn                               |
 
 Rules of thumb:
 
-- Pages and components reach data through controllers (writes) or query modules (reads), never Prisma or infrastructure directly.
+- Pages, components, and API route handlers reach data through controllers or queries (reads) and commands (writes), never Prisma or infrastructure directly.
 - Types that cross the presentation boundary are re-exported from the controller (for example `AccessServiceData` from `access-service.controller.ts`).
 - A service contract used by pages or routes lives at `src/core/services/<name>.interface.ts` (top level, so the `*.interface` exception applies).
 - Pure catalogs and enums the UI displays belong in `src/core/domain/**` (for example `workflow-email-catalog.ts`), not in infrastructure.
+- Pure helpers that routes need (email link builders and HTML, avatar storage keys) live in `src/lib/` (for example `lib/workflows/workflow-emails.ts`, `lib/avatars/avatar-key.ts`). Infrastructure imports them from there.
+- Service contracts that routes or interface adapters type against (cron tick services, template renderer) live at the top level of `src/core/services/`.
 - Never import from `@prisma/client`. Use `@/generated/prisma` for browser-safe enums and types, and `@/generated/prisma/server` for `PrismaClient` and the `Prisma` namespace.
 
 ### Data Flow
@@ -916,7 +922,42 @@ Pages that only read data call a query module instead of Prisma. Each module:
 
 Shared `src/lib/` helpers that need Prisma use `getPrisma()` from `@/lib/di/get-prisma`. Pages never call that helper; they call a query.
 
-Current modules: `workflow-admin`, `workflow-requests`, `workflow-notifications`, `workflow-email-action`, `dashboard-workflow`, `knowledge-article`, plus the table and analytics queries.
+Current modules: `workflow-admin`, `workflow-requests`, `workflow-notifications`, `workflow-analytics`, `workflow-people`, `workflow-email-action`, `dashboard-workflow`, `knowledge-article`, `access-service-export`, `attachment-download`, plus the table queries.
+
+### Commands (Writes for Route Handlers)
+
+**Location**: `src/interface-adapters/commands/`
+
+API route handlers under `src/app/api/**` keep the HTTP concerns: `requireFeature` then `requirePermission` (or `requireWorkflowApi`), request parsing with zod, and status codes. Persistence moves to command modules, which follow the same container pattern as queries.
+
+- Each module exposes named functions (for example `updateHoldReason`, `replaceFormMembers`, `moveKnowledgeArticle`). They own transactions, audit rows, and calls to use cases resolved from the container.
+- Not found is a value, not an HTTP response: update and find-and-write commands return `null`, deletes return `false`. The route maps that to 404.
+- When a domain outcome has more than one HTTP meaning, return a result union (for example `{ status: "CONFLICT", ... }`, `{ status: "NOT_FOUND" }`) and let the route map it. Commands never build a `Response`. Core error classes such as `RoleConflictError` are caught inside the command and turned into a result. Errors that already carry a status for the route's error helper (for example `KnowledgeError` through `knowledgeErrorResponse`) are thrown as before.
+- Workflow engine calls from routes go through `getWorkflowEngine()` (`commands/workflow-engine.command.ts`).
+
+```ts
+// src/app/api/workflow/admin/hold-reasons/[id]/route.ts (abbreviated)
+export async function PATCH(request: NextRequest, context: Context) {
+  await requireFeature(FEATURE_FLAGS.WORKFLOW_ENGINE);
+  await requirePermission(PERMISSIONS.WORKFLOWS_HOLD_REASONS_MANAGE);
+  const { id } = await context.params;
+  const parsed = updateSchema.safeParse(await request.json().catch(() => null));
+  if (!parsed.success) {
+    return NextResponse.json(
+      { error: "INVALID_INPUT", issues: parsed.error.issues },
+      { status: 400 },
+    );
+  }
+  const updated = await updateHoldReason(id, parsed.data);
+  if (!updated)
+    return NextResponse.json({ error: "NOT_FOUND" }, { status: 404 });
+  return NextResponse.json({ holdReason: updated });
+}
+```
+
+Route tests that need Prisma mock it through `@/di/container` (the query and command modules resolve it from there), not through the infrastructure Prisma module.
+
+Current modules: `workflow-admin`, `workflow-engine`, `workflow-requests`, `workflow-notifications`, `workflow-email`, `user-provisioning`, `user-role`, `knowledge-base`.
 
 ### DTOs (Data Transfer Objects)
 
@@ -1295,7 +1336,7 @@ Client and server components following React 19 patterns.
 
 Pages (`src/app/**`) and components compose these inputs only:
 
-- **Writes**: controller server actions (`@/interface-adapters/controllers/*`).
+- **Writes**: controller server actions (`@/interface-adapters/controllers/*`). API route handlers use command modules (`@/interface-adapters/commands/*`) for the same purpose.
 - **Reads**: query modules (`@/interface-adapters/queries/*`).
 - **Authorization and features**: `@/lib/permissions/server`, `@/lib/features/server`, `@/lib/workflows/page-guard`.
 - **Types and enums**: `@/core/domain/**` value objects, `@/generated/prisma` enums, and `*.interface` contracts.

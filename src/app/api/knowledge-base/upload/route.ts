@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { logger } from "@/lib/logger";
 import { PERMISSIONS } from "@/core/domain/value-objects/permission-key";
-import { prisma } from "@/infrastructure/database/prisma/client";
+import { findKnowledgeArticleRecord } from "@/interface-adapters/queries/knowledge-article.query";
 import { hasPermission } from "@/lib/permissions/server";
 import {
   KnowledgeError,
@@ -57,9 +57,7 @@ export async function POST(request: NextRequest) {
     const id = String(form.get("articleId") ?? "").trim();
     await requireClassification(metadata.classification);
 
-    const existing = id
-      ? await prisma.knowledgeArticle.findUnique({ where: { id } })
-      : null;
+    const existing = id ? await findKnowledgeArticleRecord(id) : null;
     if (id) {
       if (!existing || existing.isArchived || existing.sourceType !== "PDF") {
         throw new KnowledgeError(404, "PDF_ARTICLE_NOT_FOUND");

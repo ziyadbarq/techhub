@@ -23,10 +23,9 @@ vi.mock("@/di/container", () => ({
   }),
 }));
 
-import {
-  ImageOptimizationService,
-  avatarKey,
-} from "../image-optimization.service";
+import { avatarKey } from "@/lib/avatars/avatar-key";
+
+import { ImageOptimizationService } from "../image-optimization.service";
 
 const logger = {
   info: vi.fn(),

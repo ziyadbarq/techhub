@@ -5,23 +5,10 @@ import { DI_TOKENS } from "@/di/types";
 import type { WorkflowGraph } from "@/core/domain/workflow";
 import type { IWorkflowEngine } from "@/core/repositories/workflow";
 import type { ILoggerService } from "@/core/services/logger.service.interface";
-
-export interface ScheduleTickResult {
-  scanned: number;
-  fired: number;
-  errors: Array<{ stepInstanceId: string; error: string }>;
-}
-
-/**
- * Schedule tick service interface.
- *
- * Scans ACTIVE `SCHEDULE` and `DELAY` steps on non-held, non-terminal requests
- * and auto-completes any whose `scheduledFor` (persisted in
- * `StepInstance.outcomeJson` at activation) has arrived.
- */
-export interface IScheduleTickService {
-  tick(now?: Date): Promise<ScheduleTickResult>;
-}
+import type {
+  IScheduleTickService,
+  ScheduleTickResult,
+} from "@/core/services/schedule-tick.service.interface";
 
 @injectable()
 export class ScheduleTickService implements IScheduleTickService {

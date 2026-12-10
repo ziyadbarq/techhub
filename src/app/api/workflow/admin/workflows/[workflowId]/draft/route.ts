@@ -1,12 +1,20 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 
-import { prisma } from "@/infrastructure/database/prisma/client";
 import { FEATURE_FLAGS } from "@/lib/features/feature-flag-keys";
 import { requireFeature } from "@/lib/features/server";
 import { PERMISSIONS } from "@/core/domain/value-objects/permission-key";
 import { requirePermission } from "@/lib/permissions/server";
 import type { Prisma } from "@/generated/prisma";
+import {
+  getOrCreateWorkflowDraft,
+  updateWorkflowDraftGraph,
+} from "@/interface-adapters/commands/workflow-admin.command";
+import {
+  findLatestDraftWorkflowVersion,
+  findWorkflowDefinitionIdentity,
+  findWorkflowWriteFlags,
+} from "@/interface-adapters/queries/workflow-admin.query";
 
 export const dynamic = "force-dynamic";
 
@@ -55,33 +63,10 @@ export async function GET(
 
   const { workflowId } = await context.params;
 
-  const def = await prisma.workflowDefinition.findUnique({
-    where: { id: workflowId },
-    select: { id: true },
-  });
+  const def = await findWorkflowDefinitionIdentity(workflowId);
   if (!def) return NextResponse.json({ error: "NOT_FOUND" }, { status: 404 });
 
-  let draft = await prisma.workflowVersion.findFirst({
-    where: { workflowDefinitionId: workflowId, status: "DRAFT" },
-    orderBy: { versionNumber: "desc" },
-  });
-
-  if (!draft) {
-    const latest = await prisma.workflowVersion.findFirst({
-      where: { workflowDefinitionId: workflowId },
-      orderBy: { versionNumber: "desc" },
-    });
-    const next = (latest?.versionNumber ?? 0) + 1;
-    draft = await prisma.workflowVersion.create({
-      data: {
-        workflowDefinitionId: workflowId,
-        versionNumber: next,
-        status: "DRAFT",
-        graphJson: (latest?.graphJson ?? { start: "", steps: [] }) as object,
-      },
-    });
-  }
-
+  const draft = await getOrCreateWorkflowDraft(workflowId);
   return NextResponse.json({ draft });
 }
 
@@ -102,10 +87,7 @@ export async function PUT(
     );
   }
 
-  const def = await prisma.workflowDefinition.findUnique({
-    where: { id: workflowId },
-    select: { id: true, isBuiltIn: true },
-  });
+  const def = await findWorkflowWriteFlags(workflowId);
   if (!def) return NextResponse.json({ error: "NOT_FOUND" }, { status: 404 });
   if (def.isBuiltIn) {
     return NextResponse.json(
@@ -117,18 +99,15 @@ export async function PUT(
     );
   }
 
-  const draft = await prisma.workflowVersion.findFirst({
-    where: { workflowDefinitionId: workflowId, status: "DRAFT" },
-    orderBy: { versionNumber: "desc" },
-  });
+  const draft = await findLatestDraftWorkflowVersion(workflowId);
   if (!draft) {
     return NextResponse.json({ error: "NO_DRAFT_VERSION" }, { status: 409 });
   }
 
-  const updated = await prisma.workflowVersion.update({
-    where: { id: draft.id },
-    data: { graphJson: parsed.data as unknown as Prisma.InputJsonValue },
-  });
+  const updated = await updateWorkflowDraftGraph(
+    draft.id,
+    parsed.data as unknown as Prisma.InputJsonValue,
+  );
 
   return NextResponse.json({ draft: updated });
 }

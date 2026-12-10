@@ -1,7 +1,11 @@
 import { injectable } from "inversify";
 
-import { appBaseUrl, requestUrl } from "./workflow-emails";
+import { appBaseUrl, requestUrl } from "@/lib/workflows/workflow-emails";
 import type { Tx } from "@/core/repositories/workflow";
+import type {
+  ITemplateRenderer,
+  RenderTemplateOptions,
+} from "@/core/services/template-renderer.service.interface";
 
 function escapeHtmlValue(value: string): string {
   return value
@@ -10,11 +14,6 @@ function escapeHtmlValue(value: string): string {
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&#39;");
-}
-
-export interface RenderTemplateOptions {
-  /** HTML-escape substituted values (use when rendering HTML email bodies). */
-  escapeHtml?: boolean;
 }
 
 /**
@@ -141,25 +140,6 @@ export async function buildRequestVars(
     },
     field: fieldBag,
   };
-}
-
-/**
- * Template renderer service interface.
- *
- * Mustache-style {{variable}} substitution and request-context variable bag
- * builder for workflow email templates and inline notifications.
- */
-export interface ITemplateRenderer {
-  render(
-    input: string,
-    vars: Record<string, unknown>,
-    options?: RenderTemplateOptions,
-  ): string;
-  buildRequestVars(
-    tx: Tx,
-    requestId: string,
-    options?: { stepInstanceId?: string | null; appBaseUrl?: string },
-  ): Promise<Record<string, unknown>>;
 }
 
 @injectable()

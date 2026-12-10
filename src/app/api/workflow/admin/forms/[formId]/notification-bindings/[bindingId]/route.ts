@@ -1,11 +1,18 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 
-import { prisma } from "@/infrastructure/database/prisma/client";
 import { FEATURE_FLAGS } from "@/lib/features/feature-flag-keys";
 import { requireFeature } from "@/lib/features/server";
 import { PERMISSIONS } from "@/core/domain/value-objects/permission-key";
 import { requirePermission } from "@/lib/permissions/server";
+import {
+  deleteFormNotificationBinding,
+  updateFormNotificationBinding,
+} from "@/interface-adapters/commands/workflow-admin.command";
+import {
+  findFormNotificationBinding,
+  findFormWriteFlags,
+} from "@/interface-adapters/queries/workflow-admin.query";
 
 export const dynamic = "force-dynamic";
 
@@ -28,10 +35,7 @@ async function authorise(
   await requireFeature(FEATURE_FLAGS.WORKFLOW_ENGINE);
   await requirePermission(PERMISSIONS.WORKFLOWS_FORMS_MANAGE_NOTIFICATIONS);
 
-  const form = await prisma.form.findUnique({
-    where: { id: formId },
-    select: { id: true, isBuiltIn: true },
-  });
+  const form = await findFormWriteFlags(formId);
   if (!form) {
     return {
       ok: false,
@@ -47,10 +51,7 @@ async function authorise(
       ),
     };
   }
-  const binding = await prisma.formNotificationBinding.findFirst({
-    where: { id: bindingId, formId },
-    select: { id: true },
-  });
+  const binding = await findFormNotificationBinding(bindingId, formId);
   if (!binding) {
     return {
       ok: false,
@@ -76,10 +77,7 @@ export async function PATCH(
     );
   }
 
-  const updated = await prisma.formNotificationBinding.update({
-    where: { id: bindingId },
-    data: parsed.data,
-  });
+  const updated = await updateFormNotificationBinding(bindingId, parsed.data);
   return NextResponse.json({ binding: updated });
 }
 
@@ -91,6 +89,6 @@ export async function DELETE(
   const auth = await authorise(formId, bindingId);
   if (!auth.ok) return auth.response;
 
-  await prisma.formNotificationBinding.delete({ where: { id: bindingId } });
+  await deleteFormNotificationBinding(bindingId);
   return NextResponse.json({ ok: true });
 }

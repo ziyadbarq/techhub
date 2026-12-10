@@ -1,8 +1,12 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-import { prisma } from "@/infrastructure/database/prisma/client";
 import { requireWorkflowApi } from "@/lib/workflows/api-guard";
 import { canSeeRequest } from "@/lib/workflows/request-access";
+import {
+  findRequestIdentity,
+  listAuditEntriesWithActor,
+  listFieldHistory,
+} from "@/interface-adapters/queries/workflow-requests.query";
 
 export const dynamic = "force-dynamic";
 
@@ -18,31 +22,11 @@ export async function GET(
     return NextResponse.json({ error: "NOT_FOUND" }, { status: 404 });
   }
 
-  const req = await prisma.request.findUnique({
-    where: { id },
-    select: { id: true },
-  });
+  const req = await findRequestIdentity(id);
   if (!req) return NextResponse.json({ error: "NOT_FOUND" }, { status: 404 });
 
-  const auditEntries = await prisma.auditEntry.findMany({
-    where: { requestId: req.id },
-    orderBy: { createdAt: "asc" },
-    include: {
-      actor: { select: { id: true, name: true, email: true } },
-    },
-  });
-
-  const fieldHistory = await prisma.fieldHistoryEntry.findMany({
-    where: { requestId: req.id },
-    orderBy: { createdAt: "asc" },
-    select: {
-      id: true,
-      fieldKey: true,
-      valueJson: true,
-      auditEntryId: true,
-      createdAt: true,
-    },
-  });
+  const auditEntries = await listAuditEntriesWithActor(req.id);
+  const fieldHistory = await listFieldHistory(req.id);
 
   return NextResponse.json({
     auditEntries: auditEntries.map((e) => ({

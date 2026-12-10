@@ -1,13 +1,14 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 
-import { prisma } from "@/infrastructure/database/prisma/client";
 import { FEATURE_FLAGS } from "@/lib/features/feature-flag-keys";
 import { requireFeature } from "@/lib/features/server";
 import { PERMISSIONS } from "@/core/domain/value-objects/permission-key";
 import { requirePermission } from "@/lib/permissions/server";
 import { getCurrentUserId } from "@/lib/auth/session";
 import { canSeeRequest } from "@/lib/workflows/request-access";
+import { createRequestComment } from "@/interface-adapters/commands/workflow-requests.command";
+import { listRequestComments } from "@/interface-adapters/queries/workflow-requests.query";
 
 export const dynamic = "force-dynamic";
 
@@ -33,22 +34,7 @@ export async function GET(
     return NextResponse.json({ error: "NOT_FOUND" }, { status: 404 });
   }
 
-  const comments = await prisma.requestComment.findMany({
-    where: { requestId: id },
-    orderBy: { createdAt: "asc" },
-    include: {
-      author: { select: { id: true, name: true, email: true } },
-      attachments: {
-        select: {
-          id: true,
-          filename: true,
-          contentType: true,
-          byteSize: true,
-          createdAt: true,
-        },
-      },
-    },
-  });
+  const comments = await listRequestComments(id);
   return NextResponse.json({ comments });
 }
 
@@ -79,12 +65,10 @@ export async function POST(
     return NextResponse.json({ error: "NOT_FOUND" }, { status: 404 });
   }
 
-  const created = await prisma.requestComment.create({
-    data: {
-      requestId: id,
-      authorId: userId,
-      body: parsed.data.body,
-    },
+  const created = await createRequestComment({
+    requestId: id,
+    authorId: userId,
+    body: parsed.data.body,
   });
   return NextResponse.json({ comment: created }, { status: 201 });
 }

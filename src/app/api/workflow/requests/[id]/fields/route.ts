@@ -9,12 +9,10 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 
-import { getContainer } from "@/di/container";
-import { DI_TOKENS } from "@/di/types";
 import { FEATURE_FLAGS } from "@/lib/features/feature-flag-keys";
 import { requireFeature } from "@/lib/features/server";
 import { getCurrentUserId } from "@/lib/auth/session";
-import type { IWorkflowEngine } from "@/core/repositories/workflow";
+import { getWorkflowEngine } from "@/interface-adapters/commands/workflow-engine.command";
 import { WorkflowEngineError } from "@/core/domain/workflow";
 
 export const dynamic = "force-dynamic";
@@ -43,7 +41,7 @@ export async function POST(
     );
   }
 
-  const engine = getContainer().get<IWorkflowEngine>(DI_TOKENS.IWorkflowEngine);
+  const engine = getWorkflowEngine();
   try {
     await engine.correctFields(id, parsed.data.updates, { userId });
     return NextResponse.json({ ok: true });

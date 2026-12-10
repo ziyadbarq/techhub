@@ -18,7 +18,7 @@ import type {
   IEntryAutomationService,
   EntryAutomationRule,
   RunResult,
-} from "@/infrastructure/services/workflow/entry-automation.service";
+} from "@/core/services/entry-automation.service.interface";
 
 function loadRulesFromEnv(logger: ILoggerService): EntryAutomationRule[] {
   const raw = process.env.WORKFLOW_ENTRY_AUTOMATION_RULES_JSON;

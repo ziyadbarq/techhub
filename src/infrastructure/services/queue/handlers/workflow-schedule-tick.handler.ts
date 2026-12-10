@@ -13,7 +13,7 @@ import type { ILoggerService } from "@/core/services/logger.service.interface";
 import type {
   IScheduleTickService,
   ScheduleTickResult,
-} from "@/infrastructure/services/workflow/schedule-tick.service";
+} from "@/core/services/schedule-tick.service.interface";
 
 export async function handleWorkflowScheduleTick(
   job: Job<WorkflowTickJobData>,

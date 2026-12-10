@@ -1,11 +1,15 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-import { prisma } from "@/infrastructure/database/prisma/client";
 import { FEATURE_FLAGS } from "@/lib/features/feature-flag-keys";
 import { requireFeature } from "@/lib/features/server";
 import { PERMISSIONS } from "@/core/domain/value-objects/permission-key";
 import { requirePermission } from "@/lib/permissions/server";
 import { getCurrentUserId } from "@/lib/auth/session";
+import { publishFormVersion } from "@/interface-adapters/commands/workflow-admin.command";
+import {
+  findFormWriteFlags,
+  findLatestDraftVersion,
+} from "@/interface-adapters/queries/workflow-admin.query";
 
 export const dynamic = "force-dynamic";
 
@@ -24,10 +28,7 @@ export async function POST(
 
   const { formId } = await context.params;
 
-  const form = await prisma.form.findUnique({
-    where: { id: formId },
-    select: { id: true, publishedVersionId: true, isBuiltIn: true },
-  });
+  const form = await findFormWriteFlags(formId);
   if (!form) return NextResponse.json({ error: "NOT_FOUND" }, { status: 404 });
   if (form.isBuiltIn) {
     return NextResponse.json(
@@ -39,10 +40,7 @@ export async function POST(
     );
   }
 
-  const draft = await prisma.formVersion.findFirst({
-    where: { formId, status: "DRAFT" },
-    orderBy: { versionNumber: "desc" },
-  });
+  const draft = await findLatestDraftVersion(formId);
   if (!draft) {
     return NextResponse.json({ error: "NO_DRAFT" }, { status: 409 });
   }
@@ -70,64 +68,12 @@ export async function POST(
     );
   }
 
-  const result2 = await prisma.$transaction(async (tx) => {
-    // Archive the previously-published version (allowed transition)
-    if (form.publishedVersionId) {
-      await tx.formVersion.update({
-        where: { id: form.publishedVersionId },
-        data: { status: "ARCHIVED" },
-      });
-    }
-    const published = await tx.formVersion.update({
-      where: { id: draft.id },
-      data: {
-        status: "PUBLISHED",
-        publishedAt: new Date(),
-        publishedById: userId,
-      },
-    });
-    await tx.form.update({
-      where: { id: formId },
-      data: { publishedVersionId: published.id },
-    });
-
-    // Materialize FormField rows for fast indexed reads
-    const fields =
-      (
-        published.schemaJson as {
-          fields?: Array<{
-            key: string;
-            label: string;
-            type: string;
-            required?: boolean;
-            position: number;
-          }>;
-        }
-      ).fields ?? [];
-    for (const f of fields) {
-      await tx.formField.upsert({
-        where: {
-          formVersionId_key: { formVersionId: published.id, key: f.key },
-        },
-        update: {
-          label: f.label,
-          type: f.type as never,
-          required: f.required ?? false,
-          position: f.position,
-        },
-        create: {
-          formVersionId: published.id,
-          key: f.key,
-          label: f.label,
-          type: f.type as never,
-          required: f.required ?? false,
-          position: f.position,
-        },
-      });
-    }
-
-    return published;
+  const published = await publishFormVersion({
+    formId,
+    draftId: draft.id,
+    previousPublishedVersionId: form.publishedVersionId,
+    publishedById: userId,
   });
 
-  return NextResponse.json({ published: result2 });
+  return NextResponse.json({ published });
 }

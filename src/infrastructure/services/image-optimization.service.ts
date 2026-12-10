@@ -15,6 +15,7 @@ import type { IFileStorageService } from "@/core/services/file-storage.service.i
 import { getContainer } from "@/di/container";
 import { DI_TOKENS } from "@/di/types";
 import { getGcsBucketName } from "@/infrastructure/services/file-storage/gcs-file-storage.service";
+import { avatarKey } from "@/lib/avatars/avatar-key";
 
 /**
  * Avatar size variants to generate
@@ -27,11 +28,6 @@ const AVATAR_SIZES = [32, 64, 128, 256] as const;
  * 85 provides good balance between quality and file size
  */
 const WEBP_QUALITY = 85;
-
-/** Where a user's avatar of one size lives in the bucket. */
-export function avatarKey(userId: string, size: number): string {
-  return `avatars/${userId}/${size}.webp`;
-}
 
 /** The URL that serves it; the version changes with every upload. */
 export function avatarUrl(

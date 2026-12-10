@@ -1,11 +1,14 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 
-import { prisma } from "@/infrastructure/database/prisma/client";
 import { FEATURE_FLAGS } from "@/lib/features/feature-flag-keys";
 import { requireFeature } from "@/lib/features/server";
 import { PERMISSIONS } from "@/core/domain/value-objects/permission-key";
 import { requirePermission } from "@/lib/permissions/server";
+import {
+  deactivateHoldReason,
+  updateHoldReason,
+} from "@/interface-adapters/commands/workflow-admin.command";
 
 export const dynamic = "force-dynamic";
 
@@ -31,18 +34,10 @@ export async function PATCH(
     );
   }
 
-  const existing = await prisma.holdReason.findUnique({
-    where: { id },
-    select: { id: true },
-  });
-  if (!existing) {
+  const updated = await updateHoldReason(id, parsed.data);
+  if (!updated) {
     return NextResponse.json({ error: "NOT_FOUND" }, { status: 404 });
   }
-
-  const updated = await prisma.holdReason.update({
-    where: { id },
-    data: parsed.data,
-  });
   return NextResponse.json({ holdReason: updated });
 }
 
@@ -55,18 +50,9 @@ export async function DELETE(
 
   const { id } = await context.params;
 
-  const existing = await prisma.holdReason.findUnique({
-    where: { id },
-    select: { id: true },
-  });
-  if (!existing) {
+  const updated = await deactivateHoldReason(id);
+  if (!updated) {
     return NextResponse.json({ error: "NOT_FOUND" }, { status: 404 });
   }
-
-  // Soft-deactivate to avoid breaking historical request data.
-  const updated = await prisma.holdReason.update({
-    where: { id },
-    data: { isActive: false },
-  });
   return NextResponse.json({ holdReason: updated });
 }

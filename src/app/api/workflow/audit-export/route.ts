@@ -1,10 +1,10 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-import { prisma } from "@/infrastructure/database/prisma/client";
 import { PERMISSIONS } from "@/core/domain/value-objects/permission-key";
 import { MAX_EXPORT_LIMIT, parseLimitParam } from "@/lib/pagination";
 import { requireWorkflowApi } from "@/lib/workflows/api-guard";
 import { formatCsvCell, sanitizeFilenameSegment } from "@/lib/workflows/csv";
+import { listAuditEntriesForExport } from "@/interface-adapters/queries/workflow-requests.query";
 
 export const dynamic = "force-dynamic";
 
@@ -27,15 +27,7 @@ export async function GET(request: NextRequest) {
     50_000,
   );
 
-  const entries = await prisma.auditEntry.findMany({
-    where: requestId ? { requestId } : {},
-    orderBy: { createdAt: "asc" },
-    include: {
-      actor: { select: { name: true, email: true } },
-      request: { select: { referenceNumber: true } },
-    },
-    take: limit,
-  });
+  const entries = await listAuditEntriesForExport({ requestId, limit });
 
   const header = [
     "created_at",

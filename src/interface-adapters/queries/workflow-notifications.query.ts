@@ -13,6 +13,47 @@ function getPrisma(): PrismaClient {
   return getContainer().get<PrismaClient>(DI_TOKENS.PrismaClient);
 }
 
+/** In-app notification rows, newest first. */
+export function listInAppNotifications(input: {
+  userId: string;
+  onlyUnread: boolean;
+  limit: number;
+}) {
+  return getPrisma().notification.findMany({
+    where: {
+      userId: input.userId,
+      channel: "IN_APP",
+      ...(input.onlyUnread ? { readAt: null } : {}),
+    },
+    orderBy: { createdAt: "desc" },
+    take: input.limit,
+  });
+}
+
+/** In-app only: an emailed notification's EMAIL row is not a second one. */
+export function countUnreadInAppNotifications(userId: string) {
+  return getPrisma().notification.count({
+    where: { userId, channel: "IN_APP", readAt: null },
+  });
+}
+
+/** Active forms plus the user's per-form watcher channel choices. */
+export async function getNotificationPreferenceRows(userId: string) {
+  const prisma = getPrisma();
+  const [forms, prefs] = await Promise.all([
+    prisma.form.findMany({
+      where: { isActive: true },
+      select: { id: true, name: true },
+      orderBy: { name: "asc" },
+    }),
+    prisma.watcherChannelPreference.findMany({
+      where: { userId },
+      select: { formId: true, channel: true },
+    }),
+  ]);
+  return { forms, prefs };
+}
+
 export interface UserNotificationsPageInput {
   userId: string;
   onlyUnread: boolean;

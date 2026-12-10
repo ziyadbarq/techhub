@@ -1,11 +1,12 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 
-import { prisma } from "@/infrastructure/database/prisma/client";
 import { FEATURE_FLAGS } from "@/lib/features/feature-flag-keys";
 import { requireFeature } from "@/lib/features/server";
 import { PERMISSIONS } from "@/core/domain/value-objects/permission-key";
 import { requirePermission } from "@/lib/permissions/server";
+import { createHoldReason } from "@/interface-adapters/commands/workflow-admin.command";
+import { listHoldReasons } from "@/interface-adapters/queries/workflow-admin.query";
 
 export const dynamic = "force-dynamic";
 
@@ -23,9 +24,7 @@ export async function GET() {
   await requireFeature(FEATURE_FLAGS.WORKFLOW_ENGINE);
   await requirePermission(PERMISSIONS.WORKFLOWS_HOLD_REASONS_MANAGE);
 
-  const reasons = await prisma.holdReason.findMany({
-    orderBy: { label: "asc" },
-  });
+  const reasons = await listHoldReasons();
   return NextResponse.json({ holdReasons: reasons });
 }
 
@@ -41,12 +40,10 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const created = await prisma.holdReason.create({
-    data: {
-      key: parsed.data.key,
-      label: parsed.data.label,
-      isActive: parsed.data.isActive ?? true,
-    },
+  const created = await createHoldReason({
+    key: parsed.data.key,
+    label: parsed.data.label,
+    isActive: parsed.data.isActive ?? true,
   });
   return NextResponse.json({ holdReason: created }, { status: 201 });
 }

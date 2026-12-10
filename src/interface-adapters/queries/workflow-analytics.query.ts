@@ -15,6 +15,94 @@ import { DI_TOKENS } from "@/di/types";
 function getPrisma(): PrismaClient {
   return getContainer().get<PrismaClient>(DI_TOKENS.PrismaClient);
 }
+
+/** Request counts per status (all requests). */
+export function groupRequestsByStatus() {
+  return getPrisma().request.groupBy({
+    by: ["status"],
+    _count: { _all: true },
+  });
+}
+
+/** Request counts per outcome, closed requests only. */
+export function groupClosedRequestsByOutcome() {
+  return getPrisma().request.groupBy({
+    by: ["outcome"],
+    where: { status: "CLOSED", outcome: { not: null } },
+    _count: { _all: true },
+  });
+}
+
+/** Completed step instances with both timestamps, capped at 1000 rows. */
+export function listCompletedStepTimings() {
+  return getPrisma().stepInstance.findMany({
+    where: {
+      status: "COMPLETED",
+      activatedAt: { not: null },
+      completedAt: { not: null },
+    },
+    select: { stepKey: true, activatedAt: true, completedAt: true },
+    take: 1000,
+  });
+}
+
+/** Full request record for the analytics request preview. */
+export function findRequestForPreview(id: string) {
+  return getPrisma().request.findUnique({
+    where: { id },
+    include: {
+      form: { select: { id: true, name: true } },
+      formVersion: {
+        select: {
+          fields: {
+            where: { type: { not: "SECTION_HEADER" } },
+            select: { key: true, label: true, type: true, position: true },
+            orderBy: { position: "asc" },
+          },
+        },
+      },
+      workflowVersion: { select: { graphJson: true } },
+      requester: {
+        select: {
+          name: true,
+          email: true,
+          person: {
+            select: {
+              department: true,
+              orgUnit: { select: { name: true } },
+            },
+          },
+        },
+      },
+      holdReason: { select: { label: true } },
+      outcomeCode: { select: { label: true } },
+      fieldValues: { select: { fieldKey: true, valueJson: true } },
+      stepInstances: {
+        include: {
+          snapshots: {
+            include: {
+              user: { select: { id: true, name: true, email: true } },
+            },
+          },
+        },
+        orderBy: { createdAt: "asc" },
+      },
+    },
+  });
+}
+
+export function listUsersNameEmail(ids: string[]) {
+  return getPrisma().user.findMany({
+    where: { id: { in: ids } },
+    select: { id: true, name: true, email: true },
+  });
+}
+
+export function countSlaEscalationsSince(since: Date) {
+  return getPrisma().sLAEscalationLog.count({
+    where: { firedAt: { gte: since } },
+  });
+}
 import {
   buildExecutiveSignals,
   classifyEntrySeverity,

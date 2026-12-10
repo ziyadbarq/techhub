@@ -2,11 +2,16 @@ import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 
 import { PERMISSIONS } from "@/core/domain/value-objects/permission-key";
-import { prisma } from "@/infrastructure/database/prisma/client";
 import { getCurrentUserId } from "@/lib/auth/session";
 import { FEATURE_FLAGS } from "@/lib/features/feature-flag-keys";
 import { requireFeature } from "@/lib/features/server";
 import { requirePermission } from "@/lib/permissions/server";
+import {
+  deleteWatcherChannelPreference,
+  upsertWatcherChannelPreference,
+} from "@/interface-adapters/commands/workflow-notifications.command";
+import { formExists } from "@/interface-adapters/queries/workflow-admin.query";
+import { getNotificationPreferenceRows } from "@/interface-adapters/queries/workflow-notifications.query";
 
 export const dynamic = "force-dynamic";
 
@@ -24,17 +29,7 @@ export async function GET() {
     return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
   }
 
-  const [forms, prefs] = await Promise.all([
-    prisma.form.findMany({
-      where: { isActive: true },
-      select: { id: true, name: true },
-      orderBy: { name: "asc" },
-    }),
-    prisma.watcherChannelPreference.findMany({
-      where: { userId },
-      select: { formId: true, channel: true },
-    }),
-  ]);
+  const { forms, prefs } = await getNotificationPreferenceRows(userId);
 
   const prefMap = new Map(prefs.map((p) => [p.formId, p.channel]));
 
@@ -64,37 +59,22 @@ export async function PUT(request: NextRequest) {
     );
   }
 
-  const form = await prisma.form.findUnique({
-    where: { id: parsed.data.formId },
-    select: { id: true },
-  });
-  if (!form) {
+  if (!(await formExists(parsed.data.formId))) {
     return NextResponse.json({ error: "FORM_NOT_FOUND" }, { status: 404 });
   }
 
   if (parsed.data.channel === "DEFAULT") {
-    await prisma.watcherChannelPreference.deleteMany({
-      where: { userId, formId: parsed.data.formId },
-    });
+    await deleteWatcherChannelPreference(userId, parsed.data.formId);
     return NextResponse.json({
       preference: { formId: parsed.data.formId, channel: "DEFAULT" },
     });
   }
 
-  const saved = await prisma.watcherChannelPreference.upsert({
-    where: {
-      userId_formId: { userId, formId: parsed.data.formId },
-    },
-    create: {
-      userId,
-      formId: parsed.data.formId,
-      channel: parsed.data.channel,
-    },
-    update: {
-      channel: parsed.data.channel,
-    },
-    select: { formId: true, channel: true },
-  });
+  const saved = await upsertWatcherChannelPreference(
+    userId,
+    parsed.data.formId,
+    parsed.data.channel,
+  );
 
   return NextResponse.json({ preference: saved });
 }

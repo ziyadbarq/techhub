@@ -1,12 +1,20 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 
-import { prisma } from "@/infrastructure/database/prisma/client";
 import { FEATURE_FLAGS } from "@/lib/features/feature-flag-keys";
 import { requireFeature } from "@/lib/features/server";
 import { PERMISSIONS } from "@/core/domain/value-objects/permission-key";
 import { requirePermission } from "@/lib/permissions/server";
 import type { Prisma } from "@/generated/prisma";
+import {
+  getOrCreateDraftVersion,
+  updateDraftSchema,
+} from "@/interface-adapters/commands/workflow-admin.command";
+import {
+  findFormWriteFlags,
+  findLatestDraftVersion,
+  formExists,
+} from "@/interface-adapters/queries/workflow-admin.query";
 
 export const dynamic = "force-dynamic";
 
@@ -46,34 +54,11 @@ export async function GET(
 
   const { formId } = await context.params;
 
-  const form = await prisma.form.findUnique({
-    where: { id: formId },
-    select: { id: true },
-  });
-  if (!form) return NextResponse.json({ error: "NOT_FOUND" }, { status: 404 });
-
-  let draft = await prisma.formVersion.findFirst({
-    where: { formId, status: "DRAFT" },
-    orderBy: { versionNumber: "desc" },
-  });
-
-  if (!draft) {
-    // Bootstrap a new draft from the latest published version's content.
-    const latest = await prisma.formVersion.findFirst({
-      where: { formId },
-      orderBy: { versionNumber: "desc" },
-    });
-    const next = (latest?.versionNumber ?? 0) + 1;
-    draft = await prisma.formVersion.create({
-      data: {
-        formId,
-        versionNumber: next,
-        status: "DRAFT",
-        schemaJson: (latest?.schemaJson ?? { fields: [] }) as object,
-      },
-    });
+  if (!(await formExists(formId))) {
+    return NextResponse.json({ error: "NOT_FOUND" }, { status: 404 });
   }
 
+  const draft = await getOrCreateDraftVersion(formId);
   return NextResponse.json({ draft });
 }
 
@@ -95,10 +80,7 @@ export async function PUT(
     );
   }
 
-  const form = await prisma.form.findUnique({
-    where: { id: formId },
-    select: { id: true, isBuiltIn: true },
-  });
+  const form = await findFormWriteFlags(formId);
   if (!form) return NextResponse.json({ error: "NOT_FOUND" }, { status: 404 });
   if (form.isBuiltIn) {
     return NextResponse.json(
@@ -110,10 +92,7 @@ export async function PUT(
     );
   }
 
-  const draft = await prisma.formVersion.findFirst({
-    where: { formId, status: "DRAFT" },
-    orderBy: { versionNumber: "desc" },
-  });
+  const draft = await findLatestDraftVersion(formId);
   if (!draft) {
     return NextResponse.json(
       {
@@ -124,10 +103,10 @@ export async function PUT(
     );
   }
 
-  const updated = await prisma.formVersion.update({
-    where: { id: draft.id },
-    data: { schemaJson: parsed.data as unknown as Prisma.InputJsonValue },
-  });
+  const updated = await updateDraftSchema(
+    draft.id,
+    parsed.data as unknown as Prisma.InputJsonValue,
+  );
 
   return NextResponse.json({ draft: updated });
 }

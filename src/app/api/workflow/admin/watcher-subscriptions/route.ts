@@ -1,11 +1,12 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 
-import { prisma } from "@/infrastructure/database/prisma/client";
 import { FEATURE_FLAGS } from "@/lib/features/feature-flag-keys";
 import { requireFeature } from "@/lib/features/server";
 import { PERMISSIONS } from "@/core/domain/value-objects/permission-key";
 import { requirePermission } from "@/lib/permissions/server";
+import { createWatcherSubscription } from "@/interface-adapters/commands/workflow-admin.command";
+import { listWatcherSubscriptions } from "@/interface-adapters/queries/workflow-admin.query";
 
 export const dynamic = "force-dynamic";
 
@@ -18,13 +19,7 @@ export async function GET() {
   await requireFeature(FEATURE_FLAGS.WORKFLOW_ENGINE);
   await requirePermission(PERMISSIONS.WORKFLOWS_WATCHERS_MANAGE);
 
-  const subs = await prisma.watcherSubscription.findMany({
-    include: {
-      form: { select: { id: true, name: true } },
-      role: { select: { id: true, name: true } },
-    },
-    orderBy: { createdAt: "desc" },
-  });
+  const subs = await listWatcherSubscriptions();
   return NextResponse.json({ subscriptions: subs });
 }
 
@@ -40,32 +35,12 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const [form, role] = await Promise.all([
-    prisma.form.findUnique({
-      where: { id: parsed.data.formId },
-      select: { id: true },
-    }),
-    prisma.role.findUnique({
-      where: { id: parsed.data.roleId },
-      select: { id: true },
-    }),
-  ]);
-  if (!form || !role) {
+  const created = await createWatcherSubscription(parsed.data);
+  if (!created) {
     return NextResponse.json(
       { error: "FORM_OR_ROLE_NOT_FOUND" },
       { status: 400 },
     );
   }
-
-  const created = await prisma.watcherSubscription.upsert({
-    where: {
-      formId_roleId: {
-        formId: parsed.data.formId,
-        roleId: parsed.data.roleId,
-      },
-    },
-    update: {},
-    create: { formId: parsed.data.formId, roleId: parsed.data.roleId },
-  });
   return NextResponse.json({ subscription: created }, { status: 201 });
 }

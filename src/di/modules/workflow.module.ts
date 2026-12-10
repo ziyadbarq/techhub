@@ -69,10 +69,8 @@ import {
 } from "@/infrastructure/services/workflow/delegation-resolver.service";
 import { EmailActionTokensService } from "@/infrastructure/services/workflow/email-action-tokens.service";
 import type { IEmailActionTokenService } from "@/core/services/email-action-token.service.interface";
-import {
-  EntryAutomationService,
-  type IEntryAutomationService,
-} from "@/infrastructure/services/workflow/entry-automation.service";
+import { EntryAutomationService } from "@/infrastructure/services/workflow/entry-automation.service";
+import type { IEntryAutomationService } from "@/core/services/entry-automation.service.interface";
 import {
   ExpressionEvaluatorService,
   type IExpressionEvaluator,
@@ -85,22 +83,16 @@ import {
   ReferenceNumberService,
   type IReferenceNumberService,
 } from "@/infrastructure/services/workflow/reference-numbers.service";
-import {
-  ScheduleTickService,
-  type IScheduleTickService,
-} from "@/infrastructure/services/workflow/schedule-tick.service";
+import { ScheduleTickService } from "@/infrastructure/services/workflow/schedule-tick.service";
+import type { IScheduleTickService } from "@/core/services/schedule-tick.service.interface";
 import {
   SLACalculatorService,
   type ISLACalculator,
 } from "@/infrastructure/services/workflow/sla-calculator.service";
-import {
-  SLAEscalatorService,
-  type ISLAEscalator,
-} from "@/infrastructure/services/workflow/sla-escalator.service";
-import {
-  TemplateRendererService,
-  type ITemplateRenderer,
-} from "@/infrastructure/services/workflow/template-renderer.service";
+import { SLAEscalatorService } from "@/infrastructure/services/workflow/sla-escalator.service";
+import type { ISLAEscalator } from "@/core/services/sla-escalator.service.interface";
+import { TemplateRendererService } from "@/infrastructure/services/workflow/template-renderer.service";
+import type { ITemplateRenderer } from "@/core/services/template-renderer.service.interface";
 import { WorkflowEmailPreviewService } from "@/infrastructure/services/workflow/workflow-email-preview.service";
 import type { IWorkflowEmailPreviewService } from "@/core/services/workflow-email-preview.service.interface";
 

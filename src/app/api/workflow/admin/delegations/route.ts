@@ -1,9 +1,10 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 
-import { prisma } from "@/infrastructure/database/prisma/client";
 import { PERMISSIONS } from "@/core/domain/value-objects/permission-key";
 import { requireWorkflowApi } from "@/lib/workflows/api-guard";
+import { createDelegation } from "@/interface-adapters/commands/workflow-admin.command";
+import { listDelegations } from "@/interface-adapters/queries/workflow-admin.query";
 
 export const dynamic = "force-dynamic";
 
@@ -20,13 +21,7 @@ export async function GET() {
   );
   if (!guard.ok) return guard.response;
 
-  const delegations = await prisma.delegation.findMany({
-    include: {
-      fromUser: { select: { id: true, name: true, email: true } },
-      toUser: { select: { id: true, name: true, email: true } },
-    },
-    orderBy: { createdAt: "desc" },
-  });
+  const delegations = await listDelegations();
   return NextResponse.json({ delegations });
 }
 
@@ -72,18 +67,11 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const created = await prisma.delegation.create({
-    data: {
-      fromUserId: parsed.data.fromUserId,
-      toUserId: parsed.data.toUserId,
-      startsAt,
-      endsAt,
-      isActive: true,
-    },
-    include: {
-      fromUser: { select: { id: true, name: true, email: true } },
-      toUser: { select: { id: true, name: true, email: true } },
-    },
+  const created = await createDelegation({
+    fromUserId: parsed.data.fromUserId,
+    toUserId: parsed.data.toUserId,
+    startsAt,
+    endsAt,
   });
   return NextResponse.json(
     {

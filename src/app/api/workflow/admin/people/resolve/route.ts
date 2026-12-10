@@ -1,14 +1,12 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 
-import { getContainer } from "@/di/container";
-import { DI_TOKENS } from "@/di/types";
 import { FEATURE_FLAGS } from "@/lib/features/feature-flag-keys";
 import { requireFeature } from "@/lib/features/server";
 import { PERMISSIONS } from "@/core/domain/value-objects/permission-key";
 import { requirePermission } from "@/lib/permissions/server";
 import { getCurrentUserId } from "@/lib/auth/session";
-import type { ResolvePeopleByNameUseCase } from "@/core/use-cases/user-provisioning";
+import { resolvePeopleByName } from "@/interface-adapters/commands/user-provisioning.command";
 
 export const dynamic = "force-dynamic";
 
@@ -33,11 +31,9 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const people = await getContainer()
-    .get<ResolvePeopleByNameUseCase>(DI_TOKENS.ResolvePeopleByNameUseCase)
-    .execute({
-      names: parsed.data.names,
-      requestedBy: await getCurrentUserId(),
-    });
+  const people = await resolvePeopleByName({
+    names: parsed.data.names,
+    requestedBy: await getCurrentUserId(),
+  });
   return NextResponse.json({ people });
 }

@@ -7,6 +7,7 @@
 
 import { getContainer } from "@/di/container";
 import { DI_TOKENS } from "@/di/types";
+import type { Prisma, RequestOutcome, RequestStatus } from "@/generated/prisma";
 import type { PrismaClient } from "@/generated/prisma/server";
 import {
   quickFilterWhere,
@@ -95,6 +96,412 @@ export async function getInboxPage({
 }
 
 /** Forms a requester can start: active, published, with a published approval path. */
+/** Request header with form, versions, requester, and hold reason, for the API detail route. */
+export function findRequestForApi(id: string) {
+  return getPrisma().request.findUnique({
+    where: { id },
+    include: {
+      form: { select: { id: true, name: true } },
+      formVersion: {
+        select: { id: true, versionNumber: true, schemaJson: true },
+      },
+      workflowVersion: {
+        select: { id: true, versionNumber: true, graphJson: true },
+      },
+      requester: { select: { id: true, name: true, email: true } },
+      holdReason: { select: { id: true, key: true, label: true } },
+    },
+  });
+}
+
+export function findRequestIdentity(id: string) {
+  return getPrisma().request.findUnique({
+    where: { id },
+    select: { id: true },
+  });
+}
+
+export function findRequestRequesterSummary(id: string) {
+  return getPrisma().request.findUnique({
+    where: { id },
+    select: { id: true, requesterId: true },
+  });
+}
+
+/** Request id, reference number, and pinned workflow graph, for the timeline export. */
+export function findRequestWithWorkflowGraph(id: string) {
+  return getPrisma().request.findUnique({
+    where: { id },
+    select: {
+      id: true,
+      referenceNumber: true,
+      workflowVersion: { select: { graphJson: true } },
+    },
+  });
+}
+
+export function listStepInstancesWithAssignees(requestId: string) {
+  return getPrisma().stepInstance.findMany({
+    where: { requestId },
+    orderBy: { createdAt: "asc" },
+    include: {
+      snapshots: {
+        select: {
+          userId: true,
+          user: { select: { id: true, name: true, email: true } },
+        },
+      },
+    },
+  });
+}
+
+export function listRequestFieldValues(requestId: string) {
+  return getPrisma().requestFieldValue.findMany({
+    where: { requestId },
+    select: { fieldKey: true, valueJson: true, updatedAt: true },
+  });
+}
+
+export function listRequestComments(requestId: string) {
+  return getPrisma().requestComment.findMany({
+    where: { requestId },
+    orderBy: { createdAt: "asc" },
+    include: {
+      author: { select: { id: true, name: true, email: true } },
+      attachments: {
+        select: {
+          id: true,
+          filename: true,
+          contentType: true,
+          byteSize: true,
+          createdAt: true,
+        },
+      },
+    },
+  });
+}
+
+export function findCommentOnRequest(commentId: string, requestId: string) {
+  return getPrisma().requestComment.findFirst({
+    where: { id: commentId, requestId },
+    select: { id: true },
+  });
+}
+
+export function listRequestAttachments(requestId: string) {
+  return getPrisma().requestAttachment.findMany({
+    where: { requestId },
+    orderBy: { createdAt: "desc" },
+    select: {
+      id: true,
+      requestId: true,
+      fieldKey: true,
+      commentId: true,
+      filename: true,
+      contentType: true,
+      byteSize: true,
+      supersedesId: true,
+      createdAt: true,
+      uploadedBy: { select: { id: true, name: true, email: true } },
+    },
+  });
+}
+
+export function findAttachmentOnRequest(
+  attachmentId: string,
+  requestId: string,
+) {
+  return getPrisma().requestAttachment.findFirst({
+    where: { id: attachmentId, requestId },
+    select: { id: true },
+  });
+}
+
+export function listAuditEntriesWithActor(requestId: string) {
+  return getPrisma().auditEntry.findMany({
+    where: { requestId },
+    orderBy: { createdAt: "asc" },
+    include: {
+      actor: { select: { id: true, name: true, email: true } },
+    },
+  });
+}
+
+export function listFieldHistory(requestId: string) {
+  return getPrisma().fieldHistoryEntry.findMany({
+    where: { requestId },
+    orderBy: { createdAt: "asc" },
+    select: {
+      id: true,
+      fieldKey: true,
+      valueJson: true,
+      auditEntryId: true,
+      createdAt: true,
+    },
+  });
+}
+
+/** Active forms for the API catalog, by name. */
+export function listActiveFormsForApi() {
+  return getPrisma().form.findMany({
+    where: { isActive: true },
+    select: {
+      id: true,
+      name: true,
+      description: true,
+      referenceNumberFormat: true,
+      publishedVersionId: true,
+      updatedAt: true,
+    },
+    orderBy: { name: "asc" },
+  });
+}
+
+export function findFormForApi(formId: string) {
+  return getPrisma().form.findUnique({
+    where: { id: formId },
+    select: {
+      id: true,
+      name: true,
+      description: true,
+      referenceNumberFormat: true,
+      isActive: true,
+      publishedVersionId: true,
+      workflowDefinitionId: true,
+    },
+  });
+}
+
+export function findPublishedFormVersion(versionId: string) {
+  return getPrisma().formVersion.findUnique({
+    where: { id: versionId },
+    select: {
+      id: true,
+      versionNumber: true,
+      schemaJson: true,
+      publishedAt: true,
+    },
+  });
+}
+
+export function findFormIdentityWithName(formId: string) {
+  return getPrisma().form.findUnique({
+    where: { id: formId },
+    select: { id: true, name: true },
+  });
+}
+
+/** Exact lookup of a request on a form, for resolving a pre-selected link. */
+export function findRequestOnFormForPicker(id: string, formId: string) {
+  return getPrisma().request.findFirst({
+    where: { id, formId },
+    select: {
+      id: true,
+      referenceNumber: true,
+      status: true,
+      outcome: true,
+      createdAt: true,
+      requester: { select: { name: true, email: true } },
+    },
+  });
+}
+
+/** Requests on a form matching the picker search, newest first. */
+export function listRequestsOnFormForPicker(input: {
+  formId: string;
+  q: string;
+  includeFinal: boolean;
+  take: number;
+}) {
+  const where: Prisma.RequestWhereInput = { formId: input.formId };
+  if (input.q) {
+    where.OR = [
+      { referenceNumber: { contains: input.q, mode: "insensitive" } },
+      { requester: { name: { contains: input.q, mode: "insensitive" } } },
+      { requester: { email: { contains: input.q, mode: "insensitive" } } },
+    ];
+  }
+  if (!input.includeFinal) {
+    where.status = { notIn: ["CLOSED", "CANCELLED"] };
+  }
+
+  return getPrisma().request.findMany({
+    where,
+    select: {
+      id: true,
+      referenceNumber: true,
+      status: true,
+      outcome: true,
+      createdAt: true,
+      requester: { select: { name: true, email: true } },
+    },
+    orderBy: { createdAt: "desc" },
+    take: input.take,
+  });
+}
+
+/** Audit entries for the CSV export, oldest first; scoped to one request when `requestId` is given. */
+export function listAuditEntriesForExport(input: {
+  requestId: string | null;
+  limit: number;
+}) {
+  return getPrisma().auditEntry.findMany({
+    where: input.requestId ? { requestId: input.requestId } : {},
+    orderBy: { createdAt: "asc" },
+    include: {
+      actor: { select: { name: true, email: true } },
+      request: { select: { referenceNumber: true } },
+    },
+    take: input.limit,
+  });
+}
+
+export function listSavedFilters(userId: string) {
+  return getPrisma().savedFilter.findMany({
+    where: { userId },
+    orderBy: { name: "asc" },
+  });
+}
+
+/** Files a person uploaded since `since` that no request has claimed yet. */
+export function countPendingUploads(userId: string, since: Date) {
+  return getPrisma().requestAttachment.count({
+    where: {
+      uploadedById: userId,
+      requestId: null,
+      createdAt: { gte: since },
+    },
+  });
+}
+
+export function findAttachmentForServe(id: string) {
+  return getPrisma().requestAttachment.findUnique({
+    where: { id },
+    select: {
+      requestId: true,
+      uploadedById: true,
+      filename: true,
+      contentType: true,
+      byteSize: true,
+      storageRef: true,
+    },
+  });
+}
+
+/** Request fields the WAIT_FOR_EVENT callback needs to validate the call. */
+export function findRequestForEventCallback(id: string) {
+  return getPrisma().request.findUnique({
+    where: { id },
+    select: {
+      id: true,
+      formVersionId: true,
+      workflowVersionId: true,
+      status: true,
+    },
+  });
+}
+
+export function findWorkflowGraphJson(workflowVersionId: string) {
+  return getPrisma().workflowVersion.findUnique({
+    where: { id: workflowVersionId },
+    select: { graphJson: true },
+  });
+}
+
+export function findActiveStepInstance(requestId: string, stepKey: string) {
+  return getPrisma().stepInstance.findFirst({
+    where: { requestId, stepKey, status: "ACTIVE" },
+    select: { id: true },
+  });
+}
+
+/** Request list for the API, newest submission first. */
+export function listRequestsForApi(input: {
+  requesterId?: string;
+  status?: RequestStatus;
+  limit: number;
+}) {
+  return getPrisma().request.findMany({
+    where: {
+      ...(input.requesterId ? { requesterId: input.requesterId } : {}),
+      ...(input.status ? { status: input.status } : {}),
+    },
+    include: {
+      form: { select: { id: true, name: true } },
+      requester: { select: { id: true, name: true, email: true } },
+    },
+    orderBy: [{ submittedAt: "desc" }, { createdAt: "desc" }],
+    take: input.limit,
+  });
+}
+
+/** Active steps assigned to the user, for the inbox API. */
+export function listActiveInboxSteps(userId: string) {
+  return getPrisma().stepInstance.findMany({
+    where: {
+      status: "ACTIVE",
+      snapshots: { some: { userId } },
+      request: {
+        status: { notIn: ["ON_HOLD", "CLOSED", "CANCELLED"] },
+      },
+    },
+    include: {
+      request: {
+        select: {
+          id: true,
+          referenceNumber: true,
+          status: true,
+          createdAt: true,
+          form: { select: { id: true, name: true } },
+          requester: { select: { id: true, name: true, email: true } },
+        },
+      },
+    },
+    orderBy: { activatedAt: "desc" },
+    take: 100,
+  });
+}
+
+export function countActiveInboxSteps(userId: string) {
+  return getPrisma().stepInstance.count({
+    where: {
+      status: "ACTIVE",
+      snapshots: { some: { userId } },
+    },
+  });
+}
+
+/** Published, active forms for the sidebar submission catalog. */
+export function listSidebarSubmissionForms() {
+  return getPrisma().form.findMany({
+    where: {
+      isActive: true,
+      publishedVersionId: { not: null },
+    },
+    select: { id: true, name: true, description: true },
+    orderBy: [{ name: "asc" }, { id: "asc" }],
+  });
+}
+
+/**
+ * Active outcome codes for the close/cancel picker: global codes, plus the
+ * form's own codes when `formId` is given.
+ */
+export function listSelectableOutcomeCodes(filters: {
+  formId: string | null;
+  genericOutcome: RequestOutcome | null;
+}) {
+  const { formId, genericOutcome } = filters;
+  return getPrisma().outcomeCode.findMany({
+    where: {
+      isActive: true,
+      ...(formId ? { OR: [{ formId }, { formId: null }] } : { formId: null }),
+      ...(genericOutcome ? { genericOutcome } : {}),
+    },
+    orderBy: [{ formId: "desc" }, { key: "asc" }],
+  });
+}
+
 export function listSubmittableForms(q: string) {
   return getPrisma().form.findMany({
     // A form whose approval path isn't published can't be submitted (the

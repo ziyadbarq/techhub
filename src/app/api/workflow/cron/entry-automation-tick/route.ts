@@ -8,7 +8,7 @@ import { isFeatureEnabled } from "@/lib/features/server";
 import type {
   EntryAutomationRule,
   IEntryAutomationService,
-} from "@/infrastructure/services/workflow/entry-automation.service";
+} from "@/core/services/entry-automation.service.interface";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;

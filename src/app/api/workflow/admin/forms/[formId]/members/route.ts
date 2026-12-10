@@ -9,16 +9,18 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 
-import { getContainer } from "@/di/container";
-import { DI_TOKENS } from "@/di/types";
-import { prisma } from "@/infrastructure/database/prisma/client";
 import { getCurrentUserId } from "@/lib/auth/session";
 import { FEATURE_FLAGS } from "@/lib/features/feature-flag-keys";
 import { requireFeature } from "@/lib/features/server";
 import { PERMISSIONS } from "@/core/domain/value-objects/permission-key";
 import { requirePermission } from "@/lib/permissions/server";
 import { FORM_MEMBER_ROLES } from "@/core/domain/workflow";
-import type { EnsureUserAccountsForPeopleUseCase } from "@/core/use-cases/user-provisioning";
+import { ensureUserAccountsForPeople } from "@/interface-adapters/commands/user-provisioning.command";
+import { replaceFormMembers } from "@/interface-adapters/commands/workflow-admin.command";
+import {
+  formExists,
+  listFormMembers,
+} from "@/interface-adapters/queries/workflow-admin.query";
 
 export const dynamic = "force-dynamic";
 
@@ -38,13 +40,6 @@ const putSchema = z.object({
     .max(500),
 });
 
-async function loadForm(formId: string) {
-  return prisma.form.findUnique({
-    where: { id: formId },
-    select: { id: true },
-  });
-}
-
 export async function GET(
   _request: NextRequest,
   context: { params: Promise<{ formId: string }> },
@@ -53,18 +48,11 @@ export async function GET(
   await requirePermission(PERMISSIONS.WORKFLOWS_FORMS_VIEW);
 
   const { formId } = await context.params;
-  if (!(await loadForm(formId))) {
+  if (!(await formExists(formId))) {
     return NextResponse.json({ error: "NOT_FOUND" }, { status: 404 });
   }
 
-  const members = await prisma.formMember.findMany({
-    where: { formId },
-    orderBy: { createdAt: "asc" },
-    select: {
-      role: true,
-      user: { select: { id: true, name: true, email: true } },
-    },
-  });
+  const members = await listFormMembers(formId);
   return NextResponse.json({ members });
 }
 
@@ -81,7 +69,7 @@ export async function PUT(
   }
 
   const { formId } = await context.params;
-  if (!(await loadForm(formId))) {
+  if (!(await formExists(formId))) {
     return NextResponse.json({ error: "NOT_FOUND" }, { status: 404 });
   }
 
@@ -102,11 +90,7 @@ export async function PUT(
     ),
   ];
   const accounts = personIds.length
-    ? await getContainer()
-        .get<EnsureUserAccountsForPeopleUseCase>(
-          DI_TOKENS.EnsureUserAccountsForPeopleUseCase,
-        )
-        .execute({ personIds, requestedBy: actorId })
+    ? await ensureUserAccountsForPeople({ personIds, requestedBy: actorId })
     : null;
 
   const rows = new Map<string, { userId: string; role: string }>();
@@ -122,18 +106,11 @@ export async function PUT(
     rows.set(`${userId}:${m.role}`, { userId, role: m.role });
   }
 
-  await prisma.$transaction([
-    prisma.formMember.deleteMany({ where: { formId } }),
-    prisma.formMember.createMany({
-      data: [...rows.values()].map((r) => ({
-        formId,
-        userId: r.userId,
-        role: r.role as (typeof FORM_MEMBER_ROLES)[number],
-        createdById: actorId,
-      })),
-      skipDuplicates: true,
-    }),
-  ]);
+  await replaceFormMembers({
+    formId,
+    actorId,
+    rows: [...rows.values()],
+  });
 
   return NextResponse.json({ ok: true, saved: rows.size, notAdded });
 }

@@ -12,12 +12,12 @@
 
 import { NextResponse } from "next/server";
 
-import { getContainer } from "@/di/container";
-import { DI_TOKENS } from "@/di/types";
-import type { IFileStorageService } from "@/core/services/file-storage.service.interface";
-import type { GetAttachmentUseCase } from "@/core/use-cases/attachments/attachment";
 import { PERMISSIONS } from "@/core/domain/value-objects/permission-key";
 import { requirePermission } from "@/lib/permissions/server";
+import {
+  getAttachmentForDownload,
+  readStoredAttachment,
+} from "@/interface-adapters/queries/attachment-download.query";
 
 /**
  * Types the browser may render in place. Anything else (HTML, SVG, office
@@ -42,12 +42,8 @@ export async function serveAttachment(
     return NextResponse.json({ error: "FORBIDDEN" }, { status: 403 });
   }
 
-  const container = getContainer();
-
   try {
-    const attachment = await container
-      .get<GetAttachmentUseCase>(DI_TOKENS.GetAttachmentUseCase)
-      .execute({ id });
+    const attachment = await getAttachmentForDownload(id);
 
     const mimeType = attachment.mimeType || "application/octet-stream";
     if (disposition === "inline" && !INLINE_TYPES.has(mimeType)) {
@@ -57,11 +53,7 @@ export async function serveAttachment(
       );
     }
 
-    const fileStorage = container.get<IFileStorageService>(
-      DI_TOKENS.IFileStorageService,
-    );
-
-    const bytes = await fileStorage.readFile(attachment.filePath, "binary");
+    const bytes = await readStoredAttachment(attachment.filePath);
 
     return new NextResponse(new Uint8Array(bytes), {
       headers: {

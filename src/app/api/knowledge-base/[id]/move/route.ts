@@ -1,7 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { prisma } from "@/infrastructure/database/prisma/client";
 import { PERMISSIONS } from "@/core/domain/value-objects/permission-key";
 import { moveKnowledgeArticleSchema } from "@/lib/knowledge-base/schema";
+import { findKnowledgeArticleRecord } from "@/interface-adapters/queries/knowledge-article.query";
+import { moveKnowledgeArticle } from "@/interface-adapters/commands/knowledge-base.command";
 import { requireKnowledgeFolder } from "@/lib/knowledge-base/folders";
 import {
   KnowledgeError,
@@ -32,9 +33,7 @@ export async function PATCH(request: NextRequest, context: Context) {
     const { folderId, expectedVersion } = moveKnowledgeArticleSchema.parse(
       await request.json(),
     );
-    const existing = await prisma.knowledgeArticle.findUnique({
-      where: { id },
-    });
+    const existing = await findKnowledgeArticleRecord(id);
     if (!existing || existing.isArchived)
       throw new KnowledgeError(404, "ARTICLE_NOT_FOUND");
     await requireArticleManageAccess(existing, userId);
@@ -45,27 +44,12 @@ export async function PATCH(request: NextRequest, context: Context) {
     } else if (!(await hasGlobalKnowledgeManage())) {
       throw new KnowledgeError(403, "ARTICLE_MANAGE_FORBIDDEN");
     }
-    await prisma.$transaction(async (tx) => {
-      const result = await tx.knowledgeArticle.updateMany({
-        where: {
-          id,
-          isArchived: false,
-          version: expectedVersion,
-          folderId: existing.folderId,
-        },
-        data: { folderId },
-      });
-      if (result.count !== 1)
-        throw new KnowledgeError(409, "ARTICLE_MOVE_CONFLICT");
-      await tx.auditLog.create({
-        data: {
-          userId,
-          action: "knowledge:move",
-          entityType: "knowledge_article",
-          entityId: id,
-          changes: { fromFolderId: existing.folderId, toFolderId: folderId },
-        },
-      });
+    await moveKnowledgeArticle({
+      id,
+      userId,
+      expectedVersion,
+      fromFolderId: existing.folderId,
+      toFolderId: folderId,
     });
     return NextResponse.json({ ok: true });
   } catch (error) {

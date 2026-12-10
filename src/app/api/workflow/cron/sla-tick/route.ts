@@ -5,7 +5,7 @@ import { getContainer } from "@/di/container";
 import { DI_TOKENS } from "@/di/types";
 import { FEATURE_FLAGS } from "@/lib/features/feature-flag-keys";
 import { isFeatureEnabled } from "@/lib/features/server";
-import type { ISLAEscalator } from "@/infrastructure/services/workflow/sla-escalator.service";
+import type { ISLAEscalator } from "@/core/services/sla-escalator.service.interface";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;

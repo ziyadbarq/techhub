@@ -117,7 +117,7 @@ The Inbox lists active steps only; "Assigned to me" is where an approver finds a
 
 ## Emails
 
-The built-in emails, their defaults and their layout live in `src/infrastructure/services/workflow/workflow-emails.ts`; Workflow Admin → Email templates previews each one.
+The built-in emails, their defaults and their layout live in `src/lib/workflows/workflow-emails.ts`; Workflow Admin → Email templates previews each one.
 
 | Email (`templateKey`)                                                                     | To                                                     | By default     |
 | ----------------------------------------------------------------------------------------- | ------------------------------------------------------ | -------------- |

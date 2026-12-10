@@ -1,6 +1,5 @@
 import { type NextRequest } from "next/server";
 
-import { prisma } from "@/infrastructure/database/prisma/client";
 import { FEATURE_FLAGS } from "@/lib/features/feature-flag-keys";
 import { requireFeature } from "@/lib/features/server";
 import { PERMISSIONS } from "@/core/domain/value-objects/permission-key";
@@ -11,6 +10,10 @@ import {
   riyadhTime,
 } from "@/lib/workflows/timeline";
 import { buildRequestTimeline } from "@/lib/workflows/timeline-context";
+import {
+  findRequestWithWorkflowGraph,
+  listAuditEntriesWithActor,
+} from "@/interface-adapters/queries/workflow-requests.query";
 
 export const dynamic = "force-dynamic";
 
@@ -32,23 +35,12 @@ export async function GET(
 
   const { id } = await context.params;
 
-  const req = await prisma.request.findUnique({
-    where: { id },
-    select: {
-      id: true,
-      referenceNumber: true,
-      workflowVersion: { select: { graphJson: true } },
-    },
-  });
+  const req = await findRequestWithWorkflowGraph(id);
   if (!req) {
     return new Response("Not found", { status: 404 });
   }
 
-  const auditEntries = await prisma.auditEntry.findMany({
-    where: { requestId: req.id },
-    orderBy: { createdAt: "asc" },
-    include: { actor: { select: { name: true, email: true } } },
-  });
+  const auditEntries = await listAuditEntriesWithActor(req.id);
 
   const { items } = await buildRequestTimeline({
     requestId: req.id,

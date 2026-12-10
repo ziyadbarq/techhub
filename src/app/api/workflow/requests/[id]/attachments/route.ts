@@ -1,6 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-import { prisma } from "@/infrastructure/database/prisma/client";
 import { FEATURE_FLAGS } from "@/lib/features/feature-flag-keys";
 import { requireFeature } from "@/lib/features/server";
 import { PERMISSIONS } from "@/core/domain/value-objects/permission-key";
@@ -14,6 +13,12 @@ import {
   workflowFileStorage,
 } from "@/lib/workflows/attachments/server";
 import { PrivateStorageUnavailableError } from "@/lib/storage/private-file-storage";
+import { createRequestAttachment } from "@/interface-adapters/commands/workflow-requests.command";
+import {
+  findAttachmentOnRequest,
+  findCommentOnRequest,
+  listRequestAttachments,
+} from "@/interface-adapters/queries/workflow-requests.query";
 
 export const dynamic = "force-dynamic";
 
@@ -27,27 +32,13 @@ export async function GET(
   if (!userId) {
     return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
   }
+
   const { id } = await context.params;
   if (!(await canSeeRequest(userId, id))) {
     return NextResponse.json({ error: "NOT_FOUND" }, { status: 404 });
   }
 
-  const attachments = await prisma.requestAttachment.findMany({
-    where: { requestId: id },
-    orderBy: { createdAt: "desc" },
-    select: {
-      id: true,
-      requestId: true,
-      fieldKey: true,
-      commentId: true,
-      filename: true,
-      contentType: true,
-      byteSize: true,
-      supersedesId: true,
-      createdAt: true,
-      uploadedBy: { select: { id: true, name: true, email: true } },
-    },
-  });
+  const attachments = await listRequestAttachments(id);
   return NextResponse.json({ attachments });
 }
 
@@ -92,22 +83,10 @@ export async function POST(
   // References must point inside this same request.
   const commentId = String(formData?.get("commentId") ?? "") || null;
   const supersedesId = String(formData?.get("supersedesId") ?? "") || null;
-  if (
-    commentId &&
-    !(await prisma.requestComment.findFirst({
-      where: { id: commentId, requestId: id },
-      select: { id: true },
-    }))
-  ) {
+  if (commentId && !(await findCommentOnRequest(commentId, id))) {
     return NextResponse.json({ error: "INVALID_COMMENT" }, { status: 400 });
   }
-  if (
-    supersedesId &&
-    !(await prisma.requestAttachment.findFirst({
-      where: { id: supersedesId, requestId: id },
-      select: { id: true },
-    }))
-  ) {
+  if (supersedesId && !(await findAttachmentOnRequest(supersedesId, id))) {
     return NextResponse.json({ error: "INVALID_SUPERSEDES" }, { status: 400 });
   }
 
@@ -145,17 +124,15 @@ export async function POST(
     return NextResponse.json({ error: "UPLOAD_FAILED" }, { status: 500 });
   }
 
-  const created = await prisma.requestAttachment.create({
-    data: {
-      requestId: id,
-      uploadedById: userId,
-      filename: check.fileName,
-      contentType: check.contentType,
-      byteSize: bytes.byteLength,
-      storageRef,
-      commentId,
-      supersedesId,
-    },
+  const created = await createRequestAttachment({
+    requestId: id,
+    uploadedById: userId,
+    filename: check.fileName,
+    contentType: check.contentType,
+    byteSize: bytes.byteLength,
+    storageRef,
+    commentId,
+    supersedesId,
   });
   return NextResponse.json({ attachment: created }, { status: 201 });
 }

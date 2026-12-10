@@ -1,8 +1,12 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-import { prisma } from "@/infrastructure/database/prisma/client";
 import { requireWorkflowApi } from "@/lib/workflows/api-guard";
 import { canSeeRequest } from "@/lib/workflows/request-access";
+import {
+  findRequestForApi,
+  listRequestFieldValues,
+  listStepInstancesWithAssignees,
+} from "@/interface-adapters/queries/workflow-requests.query";
 
 export const dynamic = "force-dynamic";
 
@@ -19,40 +23,11 @@ export async function GET(
     return NextResponse.json({ error: "NOT_FOUND" }, { status: 404 });
   }
 
-  const req = await prisma.request.findUnique({
-    where: { id },
-    include: {
-      form: { select: { id: true, name: true } },
-      formVersion: {
-        select: { id: true, versionNumber: true, schemaJson: true },
-      },
-      workflowVersion: {
-        select: { id: true, versionNumber: true, graphJson: true },
-      },
-      requester: { select: { id: true, name: true, email: true } },
-      holdReason: { select: { id: true, key: true, label: true } },
-    },
-  });
-
+  const req = await findRequestForApi(id);
   if (!req) return NextResponse.json({ error: "NOT_FOUND" }, { status: 404 });
 
-  const stepInstances = await prisma.stepInstance.findMany({
-    where: { requestId: req.id },
-    orderBy: { createdAt: "asc" },
-    include: {
-      snapshots: {
-        select: {
-          userId: true,
-          user: { select: { id: true, name: true, email: true } },
-        },
-      },
-    },
-  });
-
-  const fieldValues = await prisma.requestFieldValue.findMany({
-    where: { requestId: req.id },
-    select: { fieldKey: true, valueJson: true, updatedAt: true },
-  });
+  const stepInstances = await listStepInstancesWithAssignees(req.id);
+  const fieldValues = await listRequestFieldValues(req.id);
 
   const valuesMap: Record<string, unknown> = {};
   for (const row of fieldValues) {

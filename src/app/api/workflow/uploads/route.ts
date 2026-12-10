@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { prisma } from "@/infrastructure/database/prisma/client";
+
 import { FEATURE_FLAGS } from "@/lib/features/feature-flag-keys";
 import { requireFeature } from "@/lib/features/server";
 import { PERMISSIONS } from "@/core/domain/value-objects/permission-key";
@@ -10,6 +10,8 @@ import { MAX_ATTACHMENT_BYTES } from "@/lib/workflows/attachments/upload-policy"
 import { checkAttachmentUpload } from "@/lib/workflows/attachments/upload-check";
 import { workflowFileStorage } from "@/lib/workflows/attachments/server";
 import { PrivateStorageUnavailableError } from "@/lib/storage/private-file-storage";
+import { createRequestAttachment } from "@/interface-adapters/commands/workflow-requests.command";
+import { countPendingUploads } from "@/interface-adapters/queries/workflow-requests.query";
 
 export const dynamic = "force-dynamic";
 
@@ -45,13 +47,10 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "INVALID_INPUT" }, { status: 400 });
   }
 
-  const pending = await prisma.requestAttachment.count({
-    where: {
-      uploadedById: userId,
-      requestId: null,
-      createdAt: { gte: new Date(Date.now() - 24 * 60 * 60 * 1000) },
-    },
-  });
+  const pending = await countPendingUploads(
+    userId,
+    new Date(Date.now() - 24 * 60 * 60 * 1000),
+  );
   if (pending >= MAX_PENDING_PER_DAY) {
     return NextResponse.json(
       {
@@ -96,17 +95,14 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "UPLOAD_FAILED" }, { status: 500 });
   }
 
-  const created = await prisma.requestAttachment.create({
-    data: {
-      requestId: null,
-      fieldKey,
-      uploadedById: userId,
-      filename: check.fileName,
-      contentType: check.contentType,
-      byteSize: bytes.byteLength,
-      storageRef,
-    },
-    select: { id: true, filename: true, byteSize: true },
+  const created = await createRequestAttachment({
+    requestId: null,
+    fieldKey,
+    uploadedById: userId,
+    filename: check.fileName,
+    contentType: check.contentType,
+    byteSize: bytes.byteLength,
+    storageRef,
   });
   return NextResponse.json(
     {

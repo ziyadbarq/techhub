@@ -2,17 +2,15 @@ import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { RequestStatus } from "@/generated/prisma";
 
-import { prisma } from "@/infrastructure/database/prisma/client";
-import { getContainer } from "@/di/container";
 import { prepareRequesterLineManager } from "@/lib/workflows/prepare-line-manager";
-import { DI_TOKENS } from "@/di/types";
 import { FEATURE_FLAGS } from "@/lib/features/feature-flag-keys";
 import { requireFeature } from "@/lib/features/server";
 import { PERMISSIONS } from "@/core/domain/value-objects/permission-key";
 import { requirePermission } from "@/lib/permissions/server";
 import { getCurrentUserId } from "@/lib/auth/session";
 import { parseLimitParam } from "@/lib/pagination";
-import type { IWorkflowEngine } from "@/core/repositories/workflow";
+import { getWorkflowEngine } from "@/interface-adapters/commands/workflow-engine.command";
+import { listRequestsForApi } from "@/interface-adapters/queries/workflow-requests.query";
 import { WorkflowEngineError, type ActorContext } from "@/core/domain/workflow";
 
 export const dynamic = "force-dynamic";
@@ -48,17 +46,10 @@ export async function GET(request: NextRequest) {
     validatedStatus = parsedStatus.data;
   }
 
-  const requests = await prisma.request.findMany({
-    where: {
-      ...(scope === "mine" ? { requesterId: userId } : {}),
-      ...(validatedStatus ? { status: validatedStatus } : {}),
-    },
-    include: {
-      form: { select: { id: true, name: true } },
-      requester: { select: { id: true, name: true, email: true } },
-    },
-    orderBy: [{ submittedAt: "desc" }, { createdAt: "desc" }],
-    take: limit,
+  const requests = await listRequestsForApi({
+    requesterId: scope === "mine" ? userId : undefined,
+    status: validatedStatus,
+    limit,
   });
 
   return NextResponse.json({
@@ -98,7 +89,7 @@ export async function POST(request: NextRequest) {
   await prepareRequesterLineManager(userId, { ensureAccount: true });
 
   const actor: ActorContext = { userId };
-  const engine = getContainer().get<IWorkflowEngine>(DI_TOKENS.IWorkflowEngine);
+  const engine = getWorkflowEngine();
   try {
     const r = await engine.submit(
       { formId: parsed.data.formId, fieldValues: parsed.data.fieldValues },

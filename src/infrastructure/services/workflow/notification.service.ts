@@ -13,11 +13,8 @@ import { prisma as rootPrisma } from "@/infrastructure/database/prisma/client";
 import { mintEmailActionToken } from "./email-action-tokens.service";
 import { schedulePostCommit } from "./post-commit";
 
-import {
-  buildRequestVars,
-  renderTemplate,
-  type ITemplateRenderer,
-} from "./template-renderer.service";
+import { buildRequestVars, renderTemplate } from "./template-renderer.service";
+import type { ITemplateRenderer } from "@/core/services/template-renderer.service.interface";
 import {
   WORKFLOW_EMAILS,
   isWorkflowEmailKey,
@@ -27,7 +24,7 @@ import {
   emailActionUrl,
   renderWorkflowEmail,
   type EmailAction,
-} from "./workflow-emails";
+} from "@/lib/workflows/workflow-emails";
 
 export interface SendNotificationInput {
   userId: string;

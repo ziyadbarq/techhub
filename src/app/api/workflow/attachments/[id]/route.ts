@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { prisma } from "@/infrastructure/database/prisma/client";
+
 import { FEATURE_FLAGS } from "@/lib/features/feature-flag-keys";
 import { requireFeature } from "@/lib/features/server";
 import { getCurrentUserId } from "@/lib/auth/session";
@@ -9,6 +9,7 @@ import {
   canSeeRequest,
   workflowFileStorage,
 } from "@/lib/workflows/attachments/server";
+import { findAttachmentForServe } from "@/interface-adapters/queries/workflow-requests.query";
 
 export const dynamic = "force-dynamic";
 
@@ -28,17 +29,7 @@ export async function GET(
   }
 
   const { id } = await context.params;
-  const attachment = await prisma.requestAttachment.findUnique({
-    where: { id },
-    select: {
-      requestId: true,
-      uploadedById: true,
-      filename: true,
-      contentType: true,
-      byteSize: true,
-      storageRef: true,
-    },
-  });
+  const attachment = await findAttachmentForServe(id);
   const allowed =
     !!attachment &&
     (attachment.requestId

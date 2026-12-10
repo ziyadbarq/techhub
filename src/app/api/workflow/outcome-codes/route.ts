@@ -1,10 +1,11 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-import { prisma } from "@/infrastructure/database/prisma/client";
+import type { RequestOutcome } from "@/generated/prisma";
 import { FEATURE_FLAGS } from "@/lib/features/feature-flag-keys";
 import { requireFeature } from "@/lib/features/server";
 import { PERMISSIONS } from "@/core/domain/value-objects/permission-key";
 import { requirePermission } from "@/lib/permissions/server";
+import { listSelectableOutcomeCodes } from "@/interface-adapters/queries/workflow-requests.query";
 
 export const dynamic = "force-dynamic";
 
@@ -18,15 +19,12 @@ export async function GET(request: NextRequest) {
 
   const url = new URL(request.url);
   const formId = url.searchParams.get("formId");
-  const generic = url.searchParams.get("generic"); // optional: filter by mapped generic outcome
+  // Optional: filter by mapped generic outcome.
+  const generic = url.searchParams.get("generic");
 
-  const codes = await prisma.outcomeCode.findMany({
-    where: {
-      isActive: true,
-      ...(formId ? { OR: [{ formId }, { formId: null }] } : { formId: null }),
-      ...(generic ? { genericOutcome: generic as never } : {}),
-    },
-    orderBy: [{ formId: "desc" }, { key: "asc" }],
+  const codes = await listSelectableOutcomeCodes({
+    formId,
+    genericOutcome: generic ? (generic as RequestOutcome) : null,
   });
   return NextResponse.json({ codes });
 }

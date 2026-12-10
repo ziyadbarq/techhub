@@ -2,18 +2,18 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/features/server", () => ({ requireFeature: vi.fn() }));
 vi.mock("@/lib/permissions/server", () => ({ requirePermission: vi.fn() }));
-vi.mock("@/infrastructure/database/prisma/client", () => ({
-  prisma: { form: { findMany: vi.fn() } },
+const { mockFindMany } = vi.hoisted(() => ({ mockFindMany: vi.fn() }));
+vi.mock("@/di/container", () => ({
+  getContainer: () => ({ get: () => ({ form: { findMany: mockFindMany } }) }),
 }));
 
 import { GET } from "../route";
-import { prisma } from "@/infrastructure/database/prisma/client";
 import { requirePermission } from "@/lib/permissions/server";
 import { requireFeature } from "@/lib/features/server";
 import { FEATURE_FLAGS } from "@/lib/features/feature-flag-keys";
 import { PERMISSIONS } from "@/core/domain/value-objects/permission-key";
 
-const findMany = vi.mocked(prisma.form.findMany);
+const findMany = vi.mocked(mockFindMany);
 const permission = vi.mocked(requirePermission);
 const feature = vi.mocked(requireFeature);
 

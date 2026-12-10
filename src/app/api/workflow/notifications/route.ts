@@ -1,12 +1,16 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-import { prisma } from "@/infrastructure/database/prisma/client";
 import { FEATURE_FLAGS } from "@/lib/features/feature-flag-keys";
 import { requireFeature } from "@/lib/features/server";
 import { PERMISSIONS } from "@/core/domain/value-objects/permission-key";
 import { requirePermission } from "@/lib/permissions/server";
 import { getCurrentUserId } from "@/lib/auth/session";
 import { parseLimitParam } from "@/lib/pagination";
+import { markInAppNotificationsRead } from "@/interface-adapters/commands/workflow-notifications.command";
+import {
+  countUnreadInAppNotifications,
+  listInAppNotifications,
+} from "@/interface-adapters/queries/workflow-notifications.query";
 
 export const dynamic = "force-dynamic";
 
@@ -27,22 +31,8 @@ export async function GET(request: NextRequest) {
   // row (channel EMAIL) as the record of the email; showing it here listed
   // every emailed notification twice.
   const [notifications, unreadCount] = await Promise.all([
-    prisma.notification.findMany({
-      where: {
-        userId,
-        channel: "IN_APP",
-        ...(onlyUnread ? { readAt: null } : {}),
-      },
-      orderBy: { createdAt: "desc" },
-      take: limit,
-    }),
-    prisma.notification.count({
-      where: {
-        userId,
-        channel: "IN_APP",
-        readAt: null,
-      },
-    }),
+    listInAppNotifications({ userId, onlyUnread, limit }),
+    countUnreadInAppNotifications(userId),
   ]);
 
   return NextResponse.json({
@@ -77,15 +67,7 @@ export async function PATCH(request: NextRequest) {
     return NextResponse.json({ error: "INVALID_INPUT" }, { status: 400 });
   }
 
-  await prisma.notification.updateMany({
-    where: {
-      id: { in: body.ids },
-      userId,
-      channel: "IN_APP",
-      readAt: null,
-    },
-    data: { readAt: new Date() },
-  });
+  await markInAppNotificationsRead(userId, body.ids);
 
   return NextResponse.json({ ok: true });
 }

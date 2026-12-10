@@ -1,7 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 
 import { PERMISSIONS } from "@/core/domain/value-objects/permission-key";
-import { prisma } from "@/infrastructure/database/prisma/client";
 import { FEATURE_FLAGS } from "@/lib/features/feature-flag-keys";
 import { requireFeature } from "@/lib/features/server";
 import { requirePermission } from "@/lib/permissions/server";
@@ -13,6 +12,10 @@ import {
   secondsToBusinessDays,
 } from "@/lib/workflows/analytics";
 import { stepName } from "@/lib/workflows/builder/graph";
+import {
+  findRequestForPreview,
+  listUsersNameEmail,
+} from "@/interface-adapters/queries/workflow-analytics.query";
 
 export const dynamic = "force-dynamic";
 
@@ -26,47 +29,7 @@ export async function GET(
   const { id } = await context.params;
   const now = new Date();
 
-  const req = await prisma.request.findUnique({
-    where: { id },
-    include: {
-      form: { select: { id: true, name: true } },
-      formVersion: {
-        select: {
-          fields: {
-            where: { type: { not: "SECTION_HEADER" } },
-            select: { key: true, label: true, type: true, position: true },
-            orderBy: { position: "asc" },
-          },
-        },
-      },
-      workflowVersion: { select: { graphJson: true } },
-      requester: {
-        select: {
-          name: true,
-          email: true,
-          person: {
-            select: {
-              department: true,
-              orgUnit: { select: { name: true } },
-            },
-          },
-        },
-      },
-      holdReason: { select: { label: true } },
-      outcomeCode: { select: { label: true } },
-      fieldValues: { select: { fieldKey: true, valueJson: true } },
-      stepInstances: {
-        include: {
-          snapshots: {
-            include: {
-              user: { select: { id: true, name: true, email: true } },
-            },
-          },
-        },
-        orderBy: { createdAt: "asc" },
-      },
-    },
-  });
+  const req = await findRequestForPreview(id);
 
   if (!req) {
     return NextResponse.json({ error: "Request not found" }, { status: 404 });
@@ -102,10 +65,7 @@ export async function GET(
   }
   const userNameById = new Map<string, string>();
   if (referencedUserIds.size > 0) {
-    const users = await prisma.user.findMany({
-      where: { id: { in: Array.from(referencedUserIds) } },
-      select: { id: true, name: true, email: true },
-    });
+    const users = await listUsersNameEmail(Array.from(referencedUserIds));
     for (const u of users) {
       userNameById.set(u.id, u.name ?? u.email);
     }

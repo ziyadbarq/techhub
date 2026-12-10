@@ -1,7 +1,10 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
-import { prisma } from "@/infrastructure/database/prisma/client";
 import { PERMISSIONS } from "@/core/domain/value-objects/permission-key";
+import {
+  findKnowledgeFolderIdentity,
+  searchUsersForOwnerPicker,
+} from "@/interface-adapters/queries/knowledge-article.query";
 import {
   KnowledgeError,
   knowledgeErrorResponse,
@@ -28,10 +31,7 @@ export async function GET(request: NextRequest, context: Context) {
     );
     const { id } = await context.params;
     await requireFolderManageAccess(id, userId);
-    const folder = await prisma.knowledgeFolder.findUnique({
-      where: { id },
-      select: { id: true, name: true },
-    });
+    const folder = await findKnowledgeFolderIdentity(id);
     if (!folder) throw new KnowledgeError(404, "FOLDER_NOT_FOUND");
 
     const owners = await listFolderOwners(id);
@@ -43,17 +43,7 @@ export async function GET(request: NextRequest, context: Context) {
     }> = [];
     if (q.length >= 2) {
       const ownerIds = new Set(owners.map((owner) => owner.userId));
-      const users = await prisma.user.findMany({
-        where: {
-          OR: [
-            { name: { contains: q, mode: "insensitive" } },
-            { email: { contains: q, mode: "insensitive" } },
-          ],
-        },
-        select: { id: true, name: true, email: true },
-        take: 20,
-        orderBy: { name: "asc" },
-      });
+      const users = await searchUsersForOwnerPicker(q);
       candidates = users
         .filter((user) => !ownerIds.has(user.id))
         .map((user) => ({

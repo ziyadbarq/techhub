@@ -1,11 +1,12 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 
-import { prisma } from "@/infrastructure/database/prisma/client";
 import { FEATURE_FLAGS } from "@/lib/features/feature-flag-keys";
 import { requireFeature } from "@/lib/features/server";
 import { PERMISSIONS } from "@/core/domain/value-objects/permission-key";
 import { requirePermission } from "@/lib/permissions/server";
+import { createEmailTemplate } from "@/interface-adapters/commands/workflow-admin.command";
+import { listEmailTemplates } from "@/interface-adapters/queries/workflow-admin.query";
 
 export const dynamic = "force-dynamic";
 
@@ -24,9 +25,7 @@ export async function GET() {
   await requireFeature(FEATURE_FLAGS.WORKFLOW_ENGINE);
   await requirePermission(PERMISSIONS.WORKFLOWS_EMAIL_TEMPLATES_MANAGE);
 
-  const templates = await prisma.emailTemplate.findMany({
-    orderBy: { key: "asc" },
-  });
+  const templates = await listEmailTemplates();
   return NextResponse.json({ templates });
 }
 
@@ -42,13 +41,11 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const created = await prisma.emailTemplate.create({
-    data: {
-      key: parsed.data.key,
-      subject: parsed.data.subject,
-      bodyHtml: parsed.data.bodyHtml,
-      bodyText: parsed.data.bodyText ?? null,
-    },
+  const created = await createEmailTemplate({
+    key: parsed.data.key,
+    subject: parsed.data.subject,
+    bodyHtml: parsed.data.bodyHtml,
+    bodyText: parsed.data.bodyText ?? null,
   });
   return NextResponse.json({ template: created }, { status: 201 });
 }

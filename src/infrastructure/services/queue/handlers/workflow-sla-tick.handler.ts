@@ -17,7 +17,7 @@ import type { ILoggerService } from "@/core/services/logger.service.interface";
 import type {
   ISLAEscalator,
   TickResult,
-} from "@/infrastructure/services/workflow/sla-escalator.service";
+} from "@/core/services/sla-escalator.service.interface";
 
 export async function handleWorkflowSLATick(
   job: Job<WorkflowTickJobData>,

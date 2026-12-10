@@ -5,7 +5,7 @@ import { getContainer } from "@/di/container";
 import { DI_TOKENS } from "@/di/types";
 import { FEATURE_FLAGS } from "@/lib/features/feature-flag-keys";
 import { isFeatureEnabled } from "@/lib/features/server";
-import type { IScheduleTickService } from "@/infrastructure/services/workflow/schedule-tick.service";
+import type { IScheduleTickService } from "@/core/services/schedule-tick.service.interface";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;

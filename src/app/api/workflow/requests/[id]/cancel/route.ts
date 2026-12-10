@@ -1,14 +1,12 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 
-import { getContainer } from "@/di/container";
-import { DI_TOKENS } from "@/di/types";
 import { FEATURE_FLAGS } from "@/lib/features/feature-flag-keys";
 import { requireFeature } from "@/lib/features/server";
-import { prisma } from "@/infrastructure/database/prisma/client";
+import { findRequestRequesterSummary } from "@/interface-adapters/queries/workflow-requests.query";
 import { getCurrentUserId } from "@/lib/auth/session";
 import { canCancelRequest } from "@/lib/workflows/request-access";
-import type { IWorkflowEngine } from "@/core/repositories/workflow";
+import { getWorkflowEngine } from "@/interface-adapters/commands/workflow-engine.command";
 import { WorkflowEngineError, type ActorContext } from "@/core/domain/workflow";
 
 export const dynamic = "force-dynamic";
@@ -33,10 +31,7 @@ export async function POST(
   }
 
   const { id } = await context.params;
-  const target = await prisma.request.findUnique({
-    where: { id },
-    select: { id: true, requesterId: true },
-  });
+  const target = await findRequestRequesterSummary(id);
   if (!target) {
     return NextResponse.json(
       { error: "NOT_FOUND", message: "Request not found." },
@@ -65,9 +60,7 @@ export async function POST(
   const actor: ActorContext = { userId };
 
   try {
-    const engine = getContainer().get<IWorkflowEngine>(
-      DI_TOKENS.IWorkflowEngine,
-    );
+    const engine = getWorkflowEngine();
     await engine.cancel(
       id,
       parsed.data.outcome,

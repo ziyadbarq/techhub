@@ -1,11 +1,14 @@
 import { NextResponse, type NextRequest } from "next/server";
-import type { Prisma } from "@/generated/prisma/client";
 
-import { prisma } from "@/infrastructure/database/prisma/client";
 import { FEATURE_FLAGS } from "@/lib/features/feature-flag-keys";
 import { requireFeature } from "@/lib/features/server";
 import { PERMISSIONS } from "@/core/domain/value-objects/permission-key";
 import { requirePermission } from "@/lib/permissions/server";
+import {
+  findFormIdentityWithName,
+  findRequestOnFormForPicker,
+  listRequestsOnFormForPicker,
+} from "@/interface-adapters/queries/workflow-requests.query";
 
 export const dynamic = "force-dynamic";
 
@@ -30,27 +33,14 @@ export async function GET(
   const includeFinal = url.searchParams.get("includeFinal") === "1";
 
   // Verify the form exists (defense-in-depth).
-  const form = await prisma.form.findUnique({
-    where: { id: formId },
-    select: { id: true, name: true },
-  });
+  const form = await findFormIdentityWithName(formId);
   if (!form) {
     return NextResponse.json({ error: "FORM_NOT_FOUND" }, { status: 404 });
   }
 
   // Exact lookup by ID for resolving a pre-selected linked request
   if (id) {
-    const row = await prisma.request.findFirst({
-      where: { id, formId },
-      select: {
-        id: true,
-        referenceNumber: true,
-        status: true,
-        outcome: true,
-        createdAt: true,
-        requester: { select: { name: true, email: true } },
-      },
-    });
+    const row = await findRequestOnFormForPicker(id, formId);
     return NextResponse.json({
       requests: row
         ? [
@@ -70,29 +60,10 @@ export async function GET(
     });
   }
 
-  const where: Prisma.RequestWhereInput = { formId };
-  if (q) {
-    where.OR = [
-      { referenceNumber: { contains: q, mode: "insensitive" } },
-      { requester: { name: { contains: q, mode: "insensitive" } } },
-      { requester: { email: { contains: q, mode: "insensitive" } } },
-    ];
-  }
-  if (!includeFinal) {
-    where.status = { notIn: ["CLOSED", "CANCELLED"] };
-  }
-
-  const rows = await prisma.request.findMany({
-    where,
-    select: {
-      id: true,
-      referenceNumber: true,
-      status: true,
-      outcome: true,
-      createdAt: true,
-      requester: { select: { name: true, email: true } },
-    },
-    orderBy: { createdAt: "desc" },
+  const rows = await listRequestsOnFormForPicker({
+    formId,
+    q,
+    includeFinal,
     take: PAGE_LIMIT + 1,
   });
 

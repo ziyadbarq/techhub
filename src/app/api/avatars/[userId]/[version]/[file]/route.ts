@@ -3,7 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import type { IFileStorageService } from "@/core/services/file-storage.service.interface";
 import { getContainer } from "@/di/container";
 import { DI_TOKENS } from "@/di/types";
-import { avatarKey } from "@/infrastructure/services/image-optimization.service";
+import { avatarKey } from "@/lib/avatars/avatar-key";
 import { getCurrentUserId } from "@/lib/auth/session";
 
 export const dynamic = "force-dynamic";

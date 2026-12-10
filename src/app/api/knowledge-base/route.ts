@@ -1,7 +1,11 @@
 import { NextResponse, type NextRequest } from "next/server";
 import type { Prisma } from "@/generated/prisma/client";
-import { prisma } from "@/infrastructure/database/prisma/client";
 import { PERMISSIONS } from "@/core/domain/value-objects/permission-key";
+import {
+  listKnowledgeAcknowledgementsForUser,
+  listKnowledgeArticleFeed,
+  listKnowledgeRevisionsForVersions,
+} from "@/interface-adapters/queries/knowledge-article.query";
 import { hasPermission } from "@/lib/permissions/server";
 import {
   requireKnowledgeAccess,
@@ -74,62 +78,28 @@ export async function GET(request: NextRequest) {
           }
       : {};
 
-    const items = await prisma.knowledgeArticle.findMany({
-      where: {
-        isArchived: false,
-        ...(manage ? folderFilter : { publishedVersion: { not: null } }),
-        ...searchFilter,
-      },
-      orderBy: { updatedAt: "desc" },
-      take: 250,
-      select: {
-        id: true,
-        title: true,
-        summary: true,
-        plainText: true,
-        category: true,
-        classification: true,
-        sourceType: true,
-        folderId: true,
-        version: true,
-        publishedVersion: true,
-        updatedAt: true,
-        requiresAcknowledgement: true,
-      },
+    const items = await listKnowledgeArticleFeed({
+      isArchived: false,
+      ...(manage ? folderFilter : { publishedVersion: { not: null } }),
+      ...searchFilter,
     });
 
     const published = items.filter((item) => item.publishedVersion != null);
-    const revisions = await prisma.knowledgeRevision.findMany({
-      where: {
-        OR: published.map((article) => ({
-          articleId: article.id,
-          version: article.publishedVersion!,
-        })),
-      },
-      select: {
-        articleId: true,
-        version: true,
-        title: true,
-        summary: true,
-        plainText: true,
-        category: true,
-        classification: true,
-        sourceType: true,
-        requiresAcknowledgement: true,
-      },
-    });
+    const revisions = await listKnowledgeRevisionsForVersions(
+      published.map((article) => ({
+        articleId: article.id,
+        version: article.publishedVersion!,
+      })),
+    );
     const publishedById = new Map(revisions.map((r) => [r.articleId, r]));
     const needingAgreement = revisions.filter((r) => r.requiresAcknowledgement);
     const agreements = needingAgreement.length
-      ? await prisma.knowledgeAcknowledgement.findMany({
-          where: {
-            userId,
-            OR: needingAgreement.map((r) => ({
-              articleId: r.articleId,
-              version: r.version,
-            })),
-          },
-          select: { articleId: true },
+      ? await listKnowledgeAcknowledgementsForUser({
+          userId,
+          pairs: needingAgreement.map((r) => ({
+            articleId: r.articleId,
+            version: r.version,
+          })),
         })
       : [];
     const agreedIds = new Set(agreements.map((a) => a.articleId));

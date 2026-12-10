@@ -1,7 +1,12 @@
 import { NextResponse, type NextRequest } from "next/server";
 import type { Prisma } from "@/generated/prisma/client";
-import { prisma } from "@/infrastructure/database/prisma/client";
 import { PERMISSIONS } from "@/core/domain/value-objects/permission-key";
+import {
+  findKnowledgeAcknowledgement,
+  findKnowledgeArticleRecord,
+  findPreviousKnowledgeAcknowledgement,
+  listKnowledgeRevisionHistory,
+} from "@/interface-adapters/queries/knowledge-article.query";
 import { hasAny } from "@/lib/permissions/server";
 import {
   requireKnowledgeAccess,
@@ -40,40 +45,24 @@ export async function GET(request: NextRequest, context: Context) {
       await requireKnowledgeArticle(id, { draft, version });
     const [ack, previousAck, mayReport, history] = await Promise.all([
       article.publishedVersion
-        ? prisma.knowledgeAcknowledgement.findUnique({
-            where: {
-              articleId_version_userId: {
-                articleId: article.id,
-                version: article.publishedVersion,
-                userId,
-              },
-            },
-            select: { acknowledgedAt: true },
+        ? findKnowledgeAcknowledgement({
+            articleId: article.id,
+            version: article.publishedVersion,
+            userId,
           })
         : Promise.resolve(null),
       article.publishedVersion
-        ? prisma.knowledgeAcknowledgement.findFirst({
-            where: {
-              articleId: article.id,
-              userId,
-              version: { lt: article.publishedVersion },
-            },
-            orderBy: { version: "desc" },
-            select: { version: true },
+        ? findPreviousKnowledgeAcknowledgement({
+            articleId: article.id,
+            userId,
+            beforeVersion: article.publishedVersion,
           })
         : Promise.resolve(null),
       hasAny([
         PERMISSIONS.KNOWLEDGE_BASE_UPDATE,
         PERMISSIONS.KNOWLEDGE_BASE_PUBLISH,
       ]),
-      mayDraft
-        ? prisma.knowledgeRevision.findMany({
-            where: { articleId: id },
-            orderBy: { version: "desc" },
-            select: { version: true, createdAt: true, editedById: true },
-            take: 30,
-          })
-        : Promise.resolve([]),
+      mayDraft ? listKnowledgeRevisionHistory(id) : Promise.resolve([]),
     ]);
     return NextResponse.json({
       id: article.id,
@@ -108,9 +97,7 @@ export async function PATCH(request: NextRequest, context: Context) {
       PERMISSIONS.KNOWLEDGE_BASE_VIEW,
     );
     const { id } = await context.params;
-    const existing = await prisma.knowledgeArticle.findUnique({
-      where: { id },
-    });
+    const existing = await findKnowledgeArticleRecord(id);
     if (!existing || existing.isArchived)
       throw new KnowledgeError(404, "ARTICLE_NOT_FOUND");
     await requireArticleManageAccess(existing, userId);
@@ -163,9 +150,7 @@ export async function POST(request: NextRequest, context: Context) {
     );
     const { id } = await context.params;
     const data = knowledgeActionSchema.parse(await request.json());
-    const article = await prisma.knowledgeArticle.findUnique({
-      where: { id },
-    });
+    const article = await findKnowledgeArticleRecord(id);
     if (!article) throw new KnowledgeError(404, "ARTICLE_NOT_FOUND");
     await requireArticleManageAccess(article, userId);
     await requireClassification(article.classification);

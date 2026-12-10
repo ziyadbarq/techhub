@@ -1,11 +1,14 @@
 import { NextResponse, type NextRequest } from "next/server";
 
 import { PERMISSIONS } from "@/core/domain/value-objects/permission-key";
-import { prisma } from "@/infrastructure/database/prisma/client";
 import { getCurrentUserId } from "@/lib/auth/session";
 import { FEATURE_FLAGS } from "@/lib/features/feature-flag-keys";
 import { isFeatureEnabled, requireFeature } from "@/lib/features/server";
 import { hasPermission } from "@/lib/permissions/server";
+import {
+  findPersonQuickCard,
+  findUserQuickCard,
+} from "@/interface-adapters/queries/workflow-people.query";
 
 export const dynamic = "force-dynamic";
 
@@ -48,19 +51,7 @@ export async function GET(
     foundationEnabled && canManageUsers && canViewPersons;
 
   if (by === "person") {
-    const person = await prisma.person.findUnique({
-      where: { id: userId },
-      select: {
-        id: true,
-        firstName: true,
-        lastName: true,
-        email: true,
-        title: true,
-        department: true,
-        isActive: true,
-        orgUnit: { select: { name: true } },
-      },
-    });
+    const person = await findPersonQuickCard(userId);
     if (!person) {
       return NextResponse.json({ error: "NOT_FOUND" }, { status: 404 });
     }
@@ -78,26 +69,7 @@ export async function GET(
     return NextResponse.json(payload);
   }
 
-  const user = await prisma.user.findUnique({
-    where: { id: userId },
-    select: {
-      id: true,
-      name: true,
-      email: true,
-      person: {
-        select: {
-          id: true,
-          firstName: true,
-          lastName: true,
-          email: true,
-          title: true,
-          department: true,
-          isActive: true,
-          orgUnit: { select: { name: true } },
-        },
-      },
-    },
-  });
+  const user = await findUserQuickCard(userId);
 
   if (!user) {
     return NextResponse.json({ error: "NOT_FOUND" }, { status: 404 });

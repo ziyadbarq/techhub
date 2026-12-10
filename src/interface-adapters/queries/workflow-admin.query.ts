@@ -127,6 +127,198 @@ export async function listDelegationsWithUsers() {
   return { delegations, users };
 }
 
+/** Form list shape for the admin forms API (includes the published timestamp). */
+export function listAdminFormSummaries() {
+  return getPrisma().form.findMany({
+    include: {
+      workflowDefinition: { select: { id: true, name: true } },
+      publishedVersion: {
+        select: { id: true, versionNumber: true, publishedAt: true },
+      },
+      _count: { select: { versions: true, requests: true } },
+    },
+    orderBy: { name: "asc" },
+  });
+}
+
+export function findFormWithVersions(formId: string) {
+  return getPrisma().form.findUnique({
+    where: { id: formId },
+    include: {
+      versions: {
+        orderBy: { versionNumber: "desc" },
+        select: {
+          id: true,
+          versionNumber: true,
+          status: true,
+          publishedAt: true,
+          createdAt: true,
+        },
+      },
+      workflowDefinition: { select: { id: true, name: true } },
+    },
+  });
+}
+
+/** Flags the admin form writes check before changing a form. */
+export function findFormWriteFlags(formId: string) {
+  return getPrisma().form.findUnique({
+    where: { id: formId },
+    select: { id: true, isBuiltIn: true, publishedVersionId: true },
+  });
+}
+
+export function findWorkflowDefinitionIdentity(id: string) {
+  return getPrisma().workflowDefinition.findUnique({
+    where: { id },
+    select: { id: true },
+  });
+}
+
+export function findEmailTemplateIdByKey(key: string) {
+  return getPrisma().emailTemplate.findUnique({
+    where: { key },
+    select: { id: true },
+  });
+}
+
+export function findRoleIdentity(id: string) {
+  return getPrisma().role.findUnique({
+    where: { id },
+    select: { id: true },
+  });
+}
+
+export function findLatestDraftVersion(formId: string) {
+  return getPrisma().formVersion.findFirst({
+    where: { formId, status: "DRAFT" },
+    orderBy: { versionNumber: "desc" },
+  });
+}
+
+export function listFormNotificationBindings(formId: string) {
+  return getPrisma().formNotificationBinding.findMany({
+    where: { formId },
+    orderBy: { createdAt: "asc" },
+    include: { role: { select: { id: true, name: true } } },
+  });
+}
+
+export function findFormNotificationBinding(id: string, formId: string) {
+  return getPrisma().formNotificationBinding.findFirst({
+    where: { id, formId },
+    select: { id: true },
+  });
+}
+
+/** Workflow list shape for the admin definitions API (includes the published timestamp). */
+export function listAdminWorkflowDefinitionSummaries() {
+  return getPrisma().workflowDefinition.findMany({
+    include: {
+      publishedVersion: {
+        select: { id: true, versionNumber: true, publishedAt: true },
+      },
+      _count: { select: { versions: true, forms: true } },
+    },
+    orderBy: { name: "asc" },
+  });
+}
+
+export function findWorkflowWithVersions(workflowId: string) {
+  return getPrisma().workflowDefinition.findUnique({
+    where: { id: workflowId },
+    include: {
+      versions: {
+        orderBy: { versionNumber: "desc" },
+        select: {
+          id: true,
+          versionNumber: true,
+          status: true,
+          publishedAt: true,
+          createdAt: true,
+        },
+      },
+      forms: { select: { id: true, name: true } },
+    },
+  });
+}
+
+/** Flags the admin workflow writes check before changing a definition. */
+export function findWorkflowWriteFlags(workflowId: string) {
+  return getPrisma().workflowDefinition.findUnique({
+    where: { id: workflowId },
+    select: { id: true, isBuiltIn: true, publishedVersionId: true },
+  });
+}
+
+export function findLatestDraftWorkflowVersion(workflowId: string) {
+  return getPrisma().workflowVersion.findFirst({
+    where: { workflowDefinitionId: workflowId, status: "DRAFT" },
+    orderBy: { versionNumber: "desc" },
+  });
+}
+
+/** Each form linked to the workflow, with the schema of its latest version. */
+export function listLinkedFormLatestSchemas(workflowId: string) {
+  return getPrisma().form.findMany({
+    where: { workflowDefinitionId: workflowId },
+    select: {
+      versions: {
+        orderBy: { versionNumber: "desc" },
+        take: 1,
+        select: { schemaJson: true },
+      },
+    },
+  });
+}
+
+export function listOutcomeCodes() {
+  return getPrisma().outcomeCode.findMany({
+    include: { form: { select: { id: true, name: true } } },
+    orderBy: { key: "asc" },
+  });
+}
+
+export function listDelegations() {
+  return getPrisma().delegation.findMany({
+    include: {
+      fromUser: { select: { id: true, name: true, email: true } },
+      toUser: { select: { id: true, name: true, email: true } },
+    },
+    orderBy: { createdAt: "desc" },
+  });
+}
+
+export function listWatcherSubscriptions() {
+  return getPrisma().watcherSubscription.findMany({
+    include: {
+      form: { select: { id: true, name: true } },
+      role: { select: { id: true, name: true } },
+    },
+    orderBy: { createdAt: "desc" },
+  });
+}
+
+/** The people on a form, oldest first. */
+export function listFormMembers(formId: string) {
+  return getPrisma().formMember.findMany({
+    where: { formId },
+    orderBy: { createdAt: "asc" },
+    select: {
+      role: true,
+      user: { select: { id: true, name: true, email: true } },
+    },
+  });
+}
+
+export async function formExists(id: string): Promise<boolean> {
+  const form = await getPrisma().form.findUnique({
+    where: { id },
+    select: { id: true },
+  });
+  return form !== null;
+}
+
 export async function listWatcherSubscriptionsWithOptions() {
   const prisma = getPrisma();
   const [subs, forms, roles] = await Promise.all([

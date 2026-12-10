@@ -1,12 +1,12 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 
-import { prisma } from "@/infrastructure/database/prisma/client";
 import { isWorkflowEmailKey } from "@/core/domain/workflow/workflow-email-catalog";
 import { FEATURE_FLAGS } from "@/lib/features/feature-flag-keys";
 import { requireFeature } from "@/lib/features/server";
 import { PERMISSIONS } from "@/core/domain/value-objects/permission-key";
 import { requirePermission } from "@/lib/permissions/server";
+import { setWorkflowEmailEnabled } from "@/interface-adapters/commands/workflow-email.command";
 
 export const dynamic = "force-dynamic";
 
@@ -34,12 +34,7 @@ export async function PATCH(
     );
   }
 
-  const setting = await prisma.workflowEmailSetting.upsert({
-    where: { key },
-    create: { key, enabled: parsed.data.enabled },
-    update: { enabled: parsed.data.enabled },
-    select: { key: true, enabled: true, updatedAt: true },
-  });
+  const setting = await setWorkflowEmailEnabled(key, parsed.data.enabled);
 
   return NextResponse.json({ setting });
 }

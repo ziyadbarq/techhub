@@ -27,11 +27,13 @@ vi.mock("@/lib/auth/session", () => ({
 vi.mock("@/lib/permissions/server", () => ({
   hasPermission: mockHasPermission,
 }));
-vi.mock("@/infrastructure/database/prisma/client", () => ({
-  prisma: {
-    user: { findUnique: mockUserFindUnique },
-    person: { findUnique: mockPersonFindUnique },
-  },
+vi.mock("@/di/container", () => ({
+  getContainer: () => ({
+    get: () => ({
+      user: { findUnique: mockUserFindUnique },
+      person: { findUnique: mockPersonFindUnique },
+    }),
+  }),
 }));
 
 import { PERMISSIONS } from "@/core/domain/value-objects/permission-key";

@@ -1,19 +1,12 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 
-import { prisma } from "@/infrastructure/database/prisma/client";
-import { getContainer } from "@/di/container";
-import { DI_TOKENS } from "@/di/types";
 import { FEATURE_FLAGS } from "@/lib/features/feature-flag-keys";
 import { requireFeature } from "@/lib/features/server";
 import { PERMISSIONS } from "@/core/domain/value-objects/permission-key";
 import { requirePermission } from "@/lib/permissions/server";
 import { getCurrentUserId } from "@/lib/auth/session";
-import {
-  RoleConflictError,
-  type AssignRoleToUserUseCase,
-} from "@/core/use-cases/rbac/assign-role-to-user.use-case";
-import type { RevokeRoleFromUserUseCase } from "@/core/use-cases/rbac/revoke-role-from-user.use-case";
+import { replaceUserRoles } from "@/interface-adapters/commands/user-role.command";
 
 export const dynamic = "force-dynamic";
 
@@ -48,75 +41,29 @@ export async function PATCH(
     );
   }
 
-  const target = await prisma.user.findUnique({
-    where: { id: userId },
-    select: { id: true },
+  const result = await replaceUserRoles({
+    userId,
+    actorUserId,
+    roleIds: parsed.data.roleIds,
   });
-  if (!target) {
+
+  if (result.status === "NOT_FOUND") {
     return NextResponse.json({ error: "NOT_FOUND" }, { status: 404 });
   }
-
-  const currentRoleRows = await prisma.userRole.findMany({
-    where: { userId },
-    select: { roleId: true },
-  });
-
-  // Validate every requested role exists (defence-in-depth)
-  const validRoles = await prisma.role.findMany({
-    where: { id: { in: parsed.data.roleIds } },
-    select: { id: true },
-  });
-  const validIds = new Set(validRoles.map((r) => r.id));
-  const requested = parsed.data.roleIds.filter((id) => validIds.has(id));
-
-  const currentSet = new Set(currentRoleRows.map((r) => r.roleId));
-  const requestedSet = new Set(requested);
-
-  const toAdd = requested.filter((id) => !currentSet.has(id));
-  const toRemove = currentRoleRows
-    .map((r) => r.roleId)
-    .filter((id) => !requestedSet.has(id));
-
-  const container = getContainer();
-  const revokeRole = container.get<RevokeRoleFromUserUseCase>(
-    DI_TOKENS.RevokeRoleFromUserUseCase,
-  );
-  const assignRole = container.get<AssignRoleToUserUseCase>(
-    DI_TOKENS.AssignRoleToUserUseCase,
-  );
-
-  try {
-    for (const roleId of toRemove) {
-      await revokeRole.execute({
-        userId,
-        roleId,
-        revokedBy: actorUserId,
-      });
-    }
-    for (const roleId of toAdd) {
-      await assignRole.execute({
-        userId,
-        roleId,
-        assignedBy: actorUserId,
-      });
-    }
-  } catch (error) {
-    if (error instanceof RoleConflictError) {
-      return NextResponse.json(
-        {
-          error: "ROLE_CONFLICT",
-          message: error.message,
-          conflicts: error.conflicts,
-        },
-        { status: 409 },
-      );
-    }
-    throw error;
+  if (result.status === "CONFLICT") {
+    return NextResponse.json(
+      {
+        error: "ROLE_CONFLICT",
+        message: result.message,
+        conflicts: result.conflicts,
+      },
+      { status: 409 },
+    );
   }
 
   return NextResponse.json({
     ok: true,
-    added: toAdd.length,
-    removed: toRemove.length,
+    added: result.added,
+    removed: result.removed,
   });
 }
