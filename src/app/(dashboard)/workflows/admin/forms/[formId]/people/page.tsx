@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 
 import { Badge, LinkButton } from "@/components/design";
 import type { PersonOption } from "@/components/workflows/people-picker";
-import { prisma } from "@/infrastructure/database/prisma/client";
+import { getFormPeopleContext } from "@/interface-adapters/queries/workflow-admin.query";
 import { FEATURE_FLAGS } from "@/lib/features/feature-flag-keys";
 import { requireFeature } from "@/lib/features/server";
 import { PERMISSIONS } from "@/core/domain/value-objects/permission-key";
@@ -22,33 +22,9 @@ export default async function FormPeoplePage({
   await requirePermission(PERMISSIONS.WORKFLOWS_FORMS_UPDATE);
 
   const { formId } = await params;
-  const form = await prisma.form.findFirst({
-    where: { id: formId },
-    select: { id: true, name: true, isBuiltIn: true },
-  });
-  if (!form) notFound();
-
-  const [people, members] = await Promise.all([
-    prisma.person.findMany({
-      where: { isActive: true, isExcluded: false },
-      select: {
-        id: true,
-        userId: true,
-        firstName: true,
-        lastName: true,
-        email: true,
-      },
-      orderBy: [{ firstName: "asc" }, { lastName: "asc" }],
-    }),
-    prisma.formMember.findMany({
-      where: { formId: form.id },
-      orderBy: { createdAt: "asc" },
-      select: {
-        role: true,
-        user: { select: { id: true, name: true, email: true } },
-      },
-    }),
-  ]);
+  const context = await getFormPeopleContext(formId);
+  if (!context) notFound();
+  const { form, people, members } = context;
 
   const options: PersonOption[] = people.map((p) => ({
     id: p.userId ?? `person:${p.id}`,

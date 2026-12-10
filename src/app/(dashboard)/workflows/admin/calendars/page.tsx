@@ -1,5 +1,5 @@
 import { LinkButton } from "@/components/design";
-import { prisma } from "@/infrastructure/database/prisma/client";
+import { listCalendars } from "@/interface-adapters/queries/workflow-admin.query";
 import { FEATURE_FLAGS } from "@/lib/features/feature-flag-keys";
 import { requireFeature } from "@/lib/features/server";
 import { PERMISSIONS } from "@/core/domain/value-objects/permission-key";
@@ -13,9 +13,7 @@ export default async function CalendarsPage() {
   await requireFeature(FEATURE_FLAGS.WORKFLOW_ENGINE);
   await requirePermission(PERMISSIONS.WORKFLOWS_CALENDARS_MANAGE);
 
-  const calendars = await prisma.calendar.findMany({
-    orderBy: { name: "asc" },
-  });
+  const calendars = await listCalendars();
 
   return (
     <div className="space-y-6">

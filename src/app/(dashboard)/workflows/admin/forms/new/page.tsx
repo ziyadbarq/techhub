@@ -1,5 +1,5 @@
 import { LinkButton } from "@/components/design";
-import { prisma } from "@/infrastructure/database/prisma/client";
+import { listNewFormWorkflowOptions } from "@/interface-adapters/queries/workflow-admin.query";
 import { FEATURE_FLAGS } from "@/lib/features/feature-flag-keys";
 import { requireFeature } from "@/lib/features/server";
 import { PERMISSIONS } from "@/core/domain/value-objects/permission-key";
@@ -14,15 +14,7 @@ export default async function NewFormPage() {
   await requirePermission(PERMISSIONS.WORKFLOWS_FORMS_CREATE);
 
   const [workflows, canCreateWorkflow] = await Promise.all([
-    prisma.workflowDefinition.findMany({
-      select: {
-        id: true,
-        name: true,
-        publishedVersion: { select: { versionNumber: true } },
-        _count: { select: { forms: true } },
-      },
-      orderBy: { name: "asc" },
-    }),
+    listNewFormWorkflowOptions(),
     // Creating a new approval path alongside the form needs this too; without
     // it the page offers existing paths only.
     hasPermission(PERMISSIONS.WORKFLOWS_DEFINITIONS_CREATE),

@@ -1,5 +1,5 @@
 import { LinkButton } from "@/components/design";
-import { prisma } from "@/infrastructure/database/prisma/client";
+import { listAdminForms } from "@/interface-adapters/queries/workflow-admin.query";
 import { FEATURE_FLAGS } from "@/lib/features/feature-flag-keys";
 import { requireFeature } from "@/lib/features/server";
 import { PERMISSIONS } from "@/core/domain/value-objects/permission-key";
@@ -13,16 +13,7 @@ export default async function AdminFormsListPage() {
   await requireFeature(FEATURE_FLAGS.WORKFLOW_ENGINE);
   await requirePermission(PERMISSIONS.WORKFLOWS_FORMS_VIEW);
 
-  const forms = await prisma.form.findMany({
-    include: {
-      workflowDefinition: {
-        select: { id: true, name: true, publishedVersionId: true },
-      },
-      publishedVersion: { select: { id: true, versionNumber: true } },
-      _count: { select: { versions: true, requests: true } },
-    },
-    orderBy: { name: "asc" },
-  });
+  const forms = await listAdminForms();
 
   const rows: AdminFormRow[] = forms.map((f) => {
     const status = !f.isActive

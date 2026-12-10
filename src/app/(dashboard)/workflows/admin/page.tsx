@@ -23,7 +23,7 @@ import {
   PERMISSIONS,
   type PermissionKey,
 } from "@/core/domain/value-objects/permission-key";
-import { prisma } from "@/infrastructure/database/prisma/client";
+import { getWorkflowAdminOverviewCounts } from "@/interface-adapters/queries/workflow-admin.query";
 import { hasPermission } from "@/lib/permissions/server";
 import { requireWorkflowPage } from "@/lib/workflows/page-guard";
 
@@ -184,40 +184,21 @@ export default async function AdminOverviewPage() {
     permissionEntries.filter(([, ok]) => ok).map(([perm]) => perm),
   );
 
-  const now = new Date();
-  const oneDayAgo = new Date(now.getTime() - 24 * 60 * 60 * 1000);
-
-  const [
+  const {
     unpublishedForms,
     unpublishedWorkflows,
     activeDelegations,
     failedEmails,
-  ] = await Promise.all([
-    allowedPermissions.has(PERMISSIONS.WORKFLOWS_FORMS_VIEW)
-      ? prisma.form.count({ where: { publishedVersionId: null } })
-      : Promise.resolve(0),
-    allowedPermissions.has(PERMISSIONS.WORKFLOWS_DEFINITIONS_VIEW)
-      ? prisma.workflowDefinition.count({ where: { publishedVersionId: null } })
-      : Promise.resolve(0),
-    allowedPermissions.has(PERMISSIONS.WORKFLOWS_DELEGATIONS_MANAGE)
-      ? prisma.delegation.count({
-          where: {
-            isActive: true,
-            startsAt: { lte: now },
-            OR: [{ endsAt: null }, { endsAt: { gte: now } }],
-          },
-        })
-      : Promise.resolve(0),
-    allowedPermissions.has(PERMISSIONS.WORKFLOWS_EMAIL_TEMPLATES_MANAGE)
-      ? prisma.notification.count({
-          where: {
-            channel: "EMAIL",
-            emailStatus: "FAILED",
-            createdAt: { gte: oneDayAgo },
-          },
-        })
-      : Promise.resolve(0),
-  ]);
+  } = await getWorkflowAdminOverviewCounts({
+    forms: allowedPermissions.has(PERMISSIONS.WORKFLOWS_FORMS_VIEW),
+    definitions: allowedPermissions.has(PERMISSIONS.WORKFLOWS_DEFINITIONS_VIEW),
+    delegations: allowedPermissions.has(
+      PERMISSIONS.WORKFLOWS_DELEGATIONS_MANAGE,
+    ),
+    emails: allowedPermissions.has(
+      PERMISSIONS.WORKFLOWS_EMAIL_TEMPLATES_MANAGE,
+    ),
+  });
 
   const badges: Record<
     NonNullable<Section["badgeKey"]>,

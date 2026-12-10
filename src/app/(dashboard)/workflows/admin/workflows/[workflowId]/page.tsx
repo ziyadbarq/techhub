@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 
-import { prisma } from "@/infrastructure/database/prisma/client";
+import { getWorkflowBuilderContext } from "@/interface-adapters/queries/workflow-admin.query";
 import { FEATURE_FLAGS } from "@/lib/features/feature-flag-keys";
 import { requireFeature } from "@/lib/features/server";
 import { PERMISSIONS } from "@/core/domain/value-objects/permission-key";
@@ -20,53 +20,9 @@ export default async function EditWorkflowPage({
 
   const { workflowId } = await params;
 
-  const def = await prisma.workflowDefinition.findFirst({
-    where: { id: workflowId },
-    include: {
-      versions: {
-        orderBy: { versionNumber: "desc" },
-        select: {
-          id: true,
-          versionNumber: true,
-          status: true,
-          publishedAt: true,
-        },
-      },
-      forms: { select: { id: true, name: true } },
-      publishedVersion: { select: { versionNumber: true, graphJson: true } },
-    },
-  });
-  if (!def) notFound();
-
-  const [users, roles, accessServices, emailTemplates, forms] =
-    await Promise.all([
-      prisma.user.findMany({
-        select: { id: true, name: true, email: true },
-        orderBy: { createdAt: "asc" },
-      }),
-      prisma.role.findMany({
-        where: { isActive: true },
-        select: { id: true, name: true, displayName: true },
-        orderBy: { name: "asc" },
-      }),
-      // Offered to the AI assistant so it can route steps at the people who
-      // own a service rather than at a fixed role.
-      prisma.accessService.findMany({
-        where: { isActive: true },
-        select: { name: true },
-        orderBy: { name: "asc" },
-      }),
-      // Pickers for Send email and Sub-request steps, instead of typed keys/ids.
-      prisma.emailTemplate.findMany({
-        select: { key: true, subject: true },
-        orderBy: { key: "asc" },
-      }),
-      prisma.form.findMany({
-        where: { isActive: true },
-        select: { id: true, name: true },
-        orderBy: { name: "asc" },
-      }),
-    ]);
+  const context = await getWorkflowBuilderContext(workflowId);
+  if (!context) notFound();
+  const { def, users, roles, accessServices, emailTemplates, forms } = context;
 
   const linkedForms = def.forms.map((f) => ({ id: f.id, name: f.name }));
 

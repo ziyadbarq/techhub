@@ -11,7 +11,6 @@ import {
   StatusBadgeCell,
 } from "@/components/ui/data-table";
 import { toast } from "sonner";
-import type { AccessServiceData } from "@/core/repositories/workflow/access-service.repository.interface";
 import type { AccessServiceRole } from "@/generated/prisma";
 import {
   createAccessServiceAction,
@@ -20,7 +19,10 @@ import {
   importAccessServicesAction,
   listActiveUsersForAssigneeAction,
 } from "@/interface-adapters/controllers/access-service.controller";
-import type { ActiveUserOption } from "@/interface-adapters/controllers/access-service.controller";
+import type {
+  AccessServiceData,
+  ActiveUserOption,
+} from "@/interface-adapters/controllers/access-service.controller";
 import { PeoplePicker } from "@/components/workflows/people-picker";
 
 /** What the viewer may change; the server enforces the same permissions. */

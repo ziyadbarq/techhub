@@ -5,11 +5,13 @@ import type { IEmailService } from "@/core/services/email.service.interface";
 import { getContainer } from "@/di/container";
 import { DI_TOKENS } from "@/di/types";
 import { prisma } from "@/infrastructure/database/prisma/client";
-import type { ITemplateRenderer } from "@/infrastructure/services/workflow/template-renderer.service";
 import {
   WORKFLOW_EMAILS,
-  appBaseUrl,
   isWorkflowEmailKey,
+} from "@/core/domain/workflow/workflow-email-catalog";
+import type { ITemplateRenderer } from "@/infrastructure/services/workflow/template-renderer.service";
+import {
+  appBaseUrl,
   renderWorkflowEmail,
 } from "@/infrastructure/services/workflow/workflow-emails";
 import { FEATURE_FLAGS } from "@/lib/features/feature-flag-keys";

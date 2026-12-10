@@ -1,10 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { WORKFLOW_EMAILS } from "@/core/domain/workflow/workflow-email-catalog";
+
 import { NotificationService } from "../notification.service";
 import {
   appBaseUrl,
   renderWorkflowEmail,
-  WORKFLOW_EMAILS,
   workflowEmailSamples,
 } from "../workflow-emails";
 

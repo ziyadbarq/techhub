@@ -1,6 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 
-import { prisma } from "@/infrastructure/database/prisma/client";
+import { getFormBuilderContext } from "@/interface-adapters/queries/workflow-admin.query";
 import { getCurrentUserId } from "@/lib/auth/session";
 import { FEATURE_FLAGS } from "@/lib/features/feature-flag-keys";
 import { requireFeature } from "@/lib/features/server";
@@ -24,55 +24,9 @@ export default async function EditFormPage({
 
   const { formId } = await params;
 
-  const form = await prisma.form.findFirst({
-    where: { id: formId },
-    include: {
-      workflowDefinition: {
-        select: { id: true, name: true },
-      },
-      versions: {
-        orderBy: { versionNumber: "desc" },
-        select: {
-          id: true,
-          versionNumber: true,
-          status: true,
-          publishedAt: true,
-        },
-      },
-      publishedVersion: {
-        select: { id: true, versionNumber: true, schemaJson: true },
-      },
-      _count: { select: { requests: true, versions: true } },
-    },
-  });
-
-  if (!form) notFound();
-
-  // Sibling forms — used as targets for REQUEST_LINK fields.
-  const siblingForms = await prisma.form.findMany({
-    where: {
-      id: { not: form.id },
-    },
-    select: { id: true, name: true },
-    orderBy: { name: "asc" },
-  });
-
-  // All workflow definitions — for the inline workflow picker.
-  // Offered to the AI assistant so a LOOKUP field can point at the catalog.
-  const accessServices = await prisma.accessService.findMany({
-    where: { isActive: true },
-    select: { name: true },
-    orderBy: { name: "asc" },
-  });
-
-  const workflows = await prisma.workflowDefinition.findMany({
-    select: {
-      id: true,
-      name: true,
-      publishedVersion: { select: { versionNumber: true } },
-    },
-    orderBy: { name: "asc" },
-  });
+  const context = await getFormBuilderContext(formId);
+  if (!context) notFound();
+  const { form, siblingForms, accessServices, workflows } = context;
 
   return (
     <FormBuilderClient

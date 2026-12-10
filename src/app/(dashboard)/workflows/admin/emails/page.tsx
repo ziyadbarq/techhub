@@ -1,13 +1,12 @@
 import Link from "next/link";
 
 import { Badge, LinkButton } from "@/components/design";
-import type { Prisma } from "@/generated/prisma";
-import { prisma } from "@/infrastructure/database/prisma/client";
 import {
   WORKFLOW_EMAILS,
   isWorkflowEmailKey,
   type WorkflowEmailKey,
-} from "@/infrastructure/services/workflow/workflow-emails";
+} from "@/core/domain/workflow/workflow-email-catalog";
+import { getWorkflowEmailsOverview } from "@/interface-adapters/queries/workflow-admin.query";
 import { FEATURE_FLAGS } from "@/lib/features/feature-flag-keys";
 import { requireFeature } from "@/lib/features/server";
 import { riyadhShortDay, riyadhTime } from "@/lib/workflows/timeline";
@@ -47,125 +46,30 @@ export default async function WorkflowEmailsPage(props: PageProps) {
   const status = params.status ?? "";
   const q = (params.q ?? "").trim().slice(0, 200);
   const page = Math.max(1, Number.parseInt(params.page ?? "1", 10) || 1);
+
   const hasLogQuery = Boolean(type || status || q || params.page);
 
   const keys = Object.keys(WORKFLOW_EMAILS) as WorkflowEmailKey[];
-  const since = new Date();
-  since.setUTCDate(since.getUTCDate() - RECENT_DAYS);
 
-  const baseWhere: Prisma.NotificationWhereInput = {
-    channel: "EMAIL",
-    ...(type === "__other__"
-      ? { OR: [{ templateKey: null }, { templateKey: { notIn: keys } }] }
-      : type
-        ? { templateKey: type }
-        : {}),
-    ...(q
-      ? {
-          AND: [
-            {
-              OR: [
-                { emailTo: { contains: q, mode: "insensitive" } },
-                { subject: { contains: q, mode: "insensitive" } },
-                { user: { name: { contains: q, mode: "insensitive" } } },
-                { user: { email: { contains: q, mode: "insensitive" } } },
-                {
-                  request: {
-                    referenceNumber: { contains: q, mode: "insensitive" },
-                  },
-                },
-              ],
-            },
-          ],
-        }
-      : {}),
-  };
+  const { emailRows, rows, total, sentCount, failedCount, pages } =
+    await getWorkflowEmailsOverview({
+      type,
+      status,
+      q,
+      page,
+      pageSize: PAGE_SIZE,
+      recentDays: RECENT_DAYS,
+    });
 
-  const where: Prisma.NotificationWhereInput = {
-    ...baseWhere,
-    ...(status === "sent"
-      ? { emailStatus: "SENT" }
-      : status === "failed"
-        ? { emailStatus: "FAILED" }
-        : {}),
-  };
+  const switchRows = emailRows.map(({ lastSentAt, ...row }) => ({
+    ...row,
+    lastSent: lastSentAt
+      ? `${riyadhShortDay(lastSentAt)}, ${riyadhTime(lastSentAt)}`
+      : null,
+  }));
 
-  const [settings, recent, recentFailed, total, sentCount, failedCount, rows] =
-    await Promise.all([
-      prisma.workflowEmailSetting.findMany({
-        select: { key: true, enabled: true },
-      }),
-      prisma.notification.groupBy({
-        by: ["templateKey"],
-        where: {
-          channel: "EMAIL",
-          emailStatus: "SENT",
-          createdAt: { gte: since },
-        },
-        _count: { _all: true },
-        _max: { createdAt: true },
-      }),
-      prisma.notification.groupBy({
-        by: ["templateKey"],
-        where: {
-          channel: "EMAIL",
-          emailStatus: "FAILED",
-          createdAt: { gte: since },
-        },
-        _count: { _all: true },
-      }),
-      prisma.notification.count({ where }),
-      prisma.notification.count({
-        where: { ...baseWhere, emailStatus: "SENT" },
-      }),
-      prisma.notification.count({
-        where: { ...baseWhere, emailStatus: "FAILED" },
-      }),
-      prisma.notification.findMany({
-        where,
-        orderBy: { createdAt: "desc" },
-        skip: (page - 1) * PAGE_SIZE,
-        take: PAGE_SIZE,
-        select: {
-          id: true,
-          createdAt: true,
-          templateKey: true,
-          subject: true,
-          emailTo: true,
-          emailStatus: true,
-          emailError: true,
-          user: { select: { name: true, email: true } },
-          request: { select: { id: true, referenceNumber: true } },
-        },
-      }),
-    ]);
-
-  const enabled = new Map(settings.map((s) => [s.key, s.enabled]));
-  const sent = new Map(recent.map((g) => [g.templateKey, g]));
-  const failed = new Map(
-    recentFailed.map((g) => [g.templateKey, g._count._all]),
-  );
-
-  const emailRows = keys.map((key) => {
-    const info = WORKFLOW_EMAILS[key];
-    const stats = sent.get(key);
-    return {
-      key,
-      label: info.label,
-      when: info.when,
-      onlyIfAsked: !info.emailByDefault,
-      enabled: enabled.get(key) ?? true,
-      sentRecently: stats?._count._all ?? 0,
-      failedRecently: failed.get(key) ?? 0,
-      lastSent: stats?._max.createdAt
-        ? `${riyadhShortDay(stats._max.createdAt)}, ${riyadhTime(stats._max.createdAt)}`
-        : null,
-    };
-  });
-
-  const onCount = emailRows.filter((r) => r.enabled).length;
-  const offCount = emailRows.length - onCount;
-  const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const onCount = switchRows.filter((r) => r.enabled).length;
+  const offCount = switchRows.length - onCount;
   const pageHref = (n: number) => {
     const next = new URLSearchParams();
     if (type) next.set("type", type);
@@ -195,7 +99,9 @@ export default async function WorkflowEmailsPage(props: PageProps) {
       <EmailsAccordion
         defaultOpen={defaultOpen}
         settingsSummary={`${onCount} on · ${offCount} off`}
-        settings={<EmailSwitches emails={emailRows} recentDays={RECENT_DAYS} />}
+        settings={
+          <EmailSwitches emails={switchRows} recentDays={RECENT_DAYS} />
+        }
         logSummary={
           total === 0
             ? "Nothing matches"

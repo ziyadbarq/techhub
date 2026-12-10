@@ -1,5 +1,5 @@
 import { LinkButton } from "@/components/design";
-import { prisma } from "@/infrastructure/database/prisma/client";
+import { listOutcomeCodesWithForms } from "@/interface-adapters/queries/workflow-admin.query";
 import { FEATURE_FLAGS } from "@/lib/features/feature-flag-keys";
 import { requireFeature } from "@/lib/features/server";
 import { PERMISSIONS } from "@/core/domain/value-objects/permission-key";
@@ -13,16 +13,7 @@ export default async function OutcomeCodesPage() {
   await requireFeature(FEATURE_FLAGS.WORKFLOW_ENGINE);
   await requirePermission(PERMISSIONS.WORKFLOWS_OUTCOME_CODES_MANAGE);
 
-  const [codes, forms] = await Promise.all([
-    prisma.outcomeCode.findMany({
-      include: { form: { select: { id: true, name: true } } },
-      orderBy: { key: "asc" },
-    }),
-    prisma.form.findMany({
-      select: { id: true, name: true },
-      orderBy: { name: "asc" },
-    }),
-  ]);
+  const { codes, forms } = await listOutcomeCodesWithForms();
 
   return (
     <div className="space-y-6">

@@ -1,11 +1,12 @@
 import { LinkButton } from "@/components/design";
-import { prisma } from "@/infrastructure/database/prisma/client";
 import { FEATURE_FLAGS } from "@/lib/features/feature-flag-keys";
 import { requireFeature } from "@/lib/features/server";
 import { PERMISSIONS } from "@/core/domain/value-objects/permission-key";
+import {
+  listEmailTemplates,
+  listWorkflowEmailSamples,
+} from "@/interface-adapters/queries/workflow-admin.query";
 import { requirePermission } from "@/lib/permissions/server";
-
-import { workflowEmailSamples } from "@/infrastructure/services/workflow/workflow-emails";
 
 import { BuiltInEmails } from "./built-in-emails";
 import { EmailTemplatesClient } from "./email-templates-client";
@@ -16,9 +17,7 @@ export default async function EmailTemplatesPage() {
   await requireFeature(FEATURE_FLAGS.WORKFLOW_ENGINE);
   await requirePermission(PERMISSIONS.WORKFLOWS_EMAIL_TEMPLATES_MANAGE);
 
-  const templates = await prisma.emailTemplate.findMany({
-    orderBy: { key: "asc" },
-  });
+  const templates = await listEmailTemplates();
 
   return (
     <div className="space-y-6">
@@ -34,7 +33,7 @@ export default async function EmailTemplatesPage() {
         </p>
       </header>
       <BuiltInEmails
-        emails={workflowEmailSamples().map((sample) => ({
+        emails={listWorkflowEmailSamples().map((sample) => ({
           key: sample.key,
           label: sample.info.label,
           when: sample.info.when,

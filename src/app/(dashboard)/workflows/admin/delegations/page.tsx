@@ -1,5 +1,5 @@
 import { LinkButton } from "@/components/design";
-import { prisma } from "@/infrastructure/database/prisma/client";
+import { listDelegationsWithUsers } from "@/interface-adapters/queries/workflow-admin.query";
 import { PERMISSIONS } from "@/core/domain/value-objects/permission-key";
 import { requireWorkflowPage } from "@/lib/workflows/page-guard";
 
@@ -10,19 +10,7 @@ export const dynamic = "force-dynamic";
 export default async function DelegationsPage() {
   await requireWorkflowPage(PERMISSIONS.WORKFLOWS_DELEGATIONS_MANAGE);
 
-  const [delegations, users] = await Promise.all([
-    prisma.delegation.findMany({
-      include: {
-        fromUser: { select: { id: true, name: true, email: true } },
-        toUser: { select: { id: true, name: true, email: true } },
-      },
-      orderBy: { createdAt: "desc" },
-    }),
-    prisma.user.findMany({
-      select: { id: true, name: true, email: true },
-      orderBy: { createdAt: "asc" },
-    }),
-  ]);
+  const { delegations, users } = await listDelegationsWithUsers();
 
   return (
     <div className="space-y-6">

@@ -103,6 +103,8 @@ import {
   TemplateRendererService,
   type ITemplateRenderer,
 } from "@/infrastructure/services/workflow/template-renderer.service";
+import { WorkflowEmailPreviewService } from "@/infrastructure/services/workflow/workflow-email-preview.service";
+import type { IWorkflowEmailPreviewService } from "@/core/services/workflow-email-preview.service.interface";
 
 // ============================================================================
 // Automation handlers + registry
@@ -253,6 +255,10 @@ export function bindWorkflowDependencies(container: Container): void {
   container
     .bind<ITemplateRenderer>(DI_TOKENS.IWorkflowTemplateRenderer)
     .to(TemplateRendererService)
+    .inSingletonScope();
+  container
+    .bind<IWorkflowEmailPreviewService>(DI_TOKENS.IWorkflowEmailPreviewService)
+    .to(WorkflowEmailPreviewService)
     .inSingletonScope();
 
   // --------------------------------------------------------------------------

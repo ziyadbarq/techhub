@@ -1159,6 +1159,7 @@ export const DI_TOKENS = {
   ),
   IWorkflowScheduleTickService: Symbol.for("IWorkflowScheduleTickService"),
   IWorkflowTemplateRenderer: Symbol.for("IWorkflowTemplateRenderer"),
+  IWorkflowEmailPreviewService: Symbol.for("IWorkflowEmailPreviewService"),
   IWorkflowExpressionEvaluator: Symbol.for("IWorkflowExpressionEvaluator"),
   IWorkflowReferenceNumberService: Symbol.for(
     "IWorkflowReferenceNumberService",

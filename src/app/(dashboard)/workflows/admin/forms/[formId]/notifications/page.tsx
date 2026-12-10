@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { Badge, Card, LinkButton } from "@/components/design";
-import { prisma } from "@/infrastructure/database/prisma/client";
+import { getFormNotificationsContext } from "@/interface-adapters/queries/workflow-admin.query";
 import { FEATURE_FLAGS } from "@/lib/features/feature-flag-keys";
 import { requireFeature } from "@/lib/features/server";
 import { PERMISSIONS } from "@/core/domain/value-objects/permission-key";
@@ -22,28 +22,9 @@ export default async function FormNotificationsPage({
 
   const { formId } = await params;
 
-  const form = await prisma.form.findFirst({
-    where: { id: formId },
-    select: { id: true, name: true, isBuiltIn: true },
-  });
-  if (!form) notFound();
-
-  const [emailTemplates, roles] = await Promise.all([
-    prisma.emailTemplate.findMany({
-      select: { id: true, key: true, subject: true },
-      orderBy: { key: "asc" },
-    }),
-    prisma.role.findMany({
-      select: { id: true, name: true },
-      orderBy: { name: "asc" },
-    }),
-  ]);
-
-  const bindings = await prisma.formNotificationBinding.findMany({
-    where: { formId: form.id },
-    include: { role: { select: { id: true, name: true } } },
-    orderBy: { createdAt: "asc" },
-  });
+  const context = await getFormNotificationsContext(formId);
+  if (!context) notFound();
+  const { form, emailTemplates, roles, bindings } = context;
 
   return (
     <div className="space-y-6">

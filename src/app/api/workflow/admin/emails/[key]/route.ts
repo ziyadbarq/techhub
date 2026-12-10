@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 
 import { prisma } from "@/infrastructure/database/prisma/client";
-import { isWorkflowEmailKey } from "@/infrastructure/services/workflow/workflow-emails";
+import { isWorkflowEmailKey } from "@/core/domain/workflow/workflow-email-catalog";
 import { FEATURE_FLAGS } from "@/lib/features/feature-flag-keys";
 import { requireFeature } from "@/lib/features/server";
 import { PERMISSIONS } from "@/core/domain/value-objects/permission-key";

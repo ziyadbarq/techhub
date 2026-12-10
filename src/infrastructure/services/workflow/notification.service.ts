@@ -20,9 +20,11 @@ import {
 } from "./template-renderer.service";
 import {
   WORKFLOW_EMAILS,
+  isWorkflowEmailKey,
+} from "@/core/domain/workflow/workflow-email-catalog";
+import {
   appBaseUrl,
   emailActionUrl,
-  isWorkflowEmailKey,
   renderWorkflowEmail,
   type EmailAction,
 } from "./workflow-emails";

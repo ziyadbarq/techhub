@@ -1,5 +1,5 @@
 import { LinkButton } from "@/components/design";
-import { prisma } from "@/infrastructure/database/prisma/client";
+import { listAdminWorkflowDefinitions } from "@/interface-adapters/queries/workflow-admin.query";
 import { FEATURE_FLAGS } from "@/lib/features/feature-flag-keys";
 import { requireFeature } from "@/lib/features/server";
 import { PERMISSIONS } from "@/core/domain/value-objects/permission-key";
@@ -13,13 +13,7 @@ export default async function AdminWorkflowsListPage() {
   await requireFeature(FEATURE_FLAGS.WORKFLOW_ENGINE);
   await requirePermission(PERMISSIONS.WORKFLOWS_DEFINITIONS_VIEW);
 
-  const definitions = await prisma.workflowDefinition.findMany({
-    include: {
-      publishedVersion: { select: { versionNumber: true } },
-      _count: { select: { versions: true, forms: true } },
-    },
-    orderBy: { name: "asc" },
-  });
+  const definitions = await listAdminWorkflowDefinitions();
 
   const rows = definitions.map((d) => ({
     id: d.id,
