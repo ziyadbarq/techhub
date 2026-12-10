@@ -17,6 +17,7 @@ import { requirePermission } from "@/lib/permissions/server";
 import { EmailLogFilters } from "./email-log-filters";
 import { EmailSwitches } from "./email-switches";
 import { EmailsAccordion } from "./emails-accordion";
+import { RetryEmailButton } from "./retry-email-button";
 
 export const dynamic = "force-dynamic";
 
@@ -54,18 +55,26 @@ export default async function WorkflowEmailsPage(props: PageProps) {
 
   const baseWhere: Prisma.NotificationWhereInput = {
     channel: "EMAIL",
-    ...(type ? { templateKey: type } : {}),
+    ...(type === "__other__"
+      ? { OR: [{ templateKey: null }, { templateKey: { notIn: keys } }] }
+      : type
+        ? { templateKey: type }
+        : {}),
     ...(q
       ? {
-          OR: [
-            { emailTo: { contains: q, mode: "insensitive" } },
-            { subject: { contains: q, mode: "insensitive" } },
-            { user: { name: { contains: q, mode: "insensitive" } } },
-            { user: { email: { contains: q, mode: "insensitive" } } },
+          AND: [
             {
-              request: {
-                referenceNumber: { contains: q, mode: "insensitive" },
-              },
+              OR: [
+                { emailTo: { contains: q, mode: "insensitive" } },
+                { subject: { contains: q, mode: "insensitive" } },
+                { user: { name: { contains: q, mode: "insensitive" } } },
+                { user: { email: { contains: q, mode: "insensitive" } } },
+                {
+                  request: {
+                    referenceNumber: { contains: q, mode: "insensitive" },
+                  },
+                },
+              ],
             },
           ],
         }
@@ -88,7 +97,11 @@ export default async function WorkflowEmailsPage(props: PageProps) {
       }),
       prisma.notification.groupBy({
         by: ["templateKey"],
-        where: { channel: "EMAIL", createdAt: { gte: since } },
+        where: {
+          channel: "EMAIL",
+          emailStatus: "SENT",
+          createdAt: { gte: since },
+        },
         _count: { _all: true },
         _max: { createdAt: true },
       }),
@@ -191,10 +204,13 @@ export default async function WorkflowEmailsPage(props: PageProps) {
         log={
           <>
             <EmailLogFilters
-              types={keys.map((key) => ({
-                key,
-                label: WORKFLOW_EMAILS[key].label,
-              }))}
+              types={[
+                ...keys.map((key) => ({
+                  key,
+                  label: WORKFLOW_EMAILS[key].label,
+                })),
+                { key: "__other__", label: "Form rule / other" },
+              ]}
               type={type}
               status={status}
               q={q}
@@ -273,7 +289,10 @@ export default async function WorkflowEmailsPage(props: PageProps) {
                             <Badge tone="success">Sent</Badge>
                           ) : row.emailStatus === "FAILED" ? (
                             <div className="space-y-1">
-                              <Badge tone="danger">Not sent</Badge>
+                              <div className="flex items-center gap-2">
+                                <Badge tone="danger">Not sent</Badge>
+                                <RetryEmailButton notificationId={row.id} />
+                              </div>
                               {row.emailError ? (
                                 <p
                                   className="text-muted-foreground text-xs break-words"

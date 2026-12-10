@@ -59,10 +59,17 @@ describe("appBaseUrl", () => {
 describe("NotificationService.sendToUsers channels", () => {
   function setup(
     pref: string | null,
-    options: { emailEnabled?: boolean; sendFails?: boolean } = {},
+    options: {
+      emailEnabled?: boolean;
+      sendFails?: boolean;
+      sendReturnsFailure?: boolean;
+    } = {},
   ) {
     const sendEmail = vi.fn(async (_message: unknown) => {
       if (options.sendFails) throw new Error("smtp down");
+      if (options.sendReturnsFailure) {
+        return { success: false, error: "Graph 403 Forbidden" };
+      }
       return { success: true };
     });
     const tx = {
@@ -135,9 +142,7 @@ describe("NotificationService.sendToUsers channels", () => {
     expect(sent.html).toBe(true);
     expect(sent.body).toContain("A request is waiting for you");
     expect(sent.body).toContain("Service owner approval");
-    expect(sent.body).toContain(
-      "https://techhub.test/api/workflow/email-tokens/",
-    );
+    expect(sent.body).toContain("https://techhub.test/workflows/email-action/");
     expect(sent.body).toContain("https://techhub.test/workflows/requests/r1");
     expect(sent.body).toContain(">Approve<");
     expect(sent.body).toContain(">Reject<");
@@ -201,6 +206,25 @@ describe("NotificationService.sendToUsers channels", () => {
         data: expect.objectContaining({
           emailStatus: "FAILED",
           emailError: "smtp down",
+        }),
+      }),
+    );
+  });
+
+  it("records a failed delivery when the transport returns success: false", async () => {
+    process.env.NEXT_PUBLIC_APP_URL = "https://techhub.test";
+    const { service, tx, sendEmail } = setup(null, {
+      sendReturnsFailure: true,
+    });
+    await service.sendToUsers(tx as never, input);
+
+    expect(sendEmail).toHaveBeenCalledTimes(1);
+    expect(tx.notification.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          emailTo: "u1@barq.test",
+          emailStatus: "FAILED",
+          emailError: "Graph 403 Forbidden",
         }),
       }),
     );

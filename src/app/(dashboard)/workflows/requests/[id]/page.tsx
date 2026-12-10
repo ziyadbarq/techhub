@@ -65,10 +65,12 @@ export default async function RequestDetailPage({
 }) {
   await requireFeature(FEATURE_FLAGS.WORKFLOW_ENGINE);
 
-  const userId = await getCurrentUserId();
-  if (!userId) redirect("/login");
-
   const { id } = await params;
+
+  const userId = await getCurrentUserId();
+  if (!userId) {
+    redirect(`/login?from=${encodeURIComponent(`/workflows/requests/${id}`)}`);
+  }
 
   const req = await prisma.request.findFirst({
     where: { id },

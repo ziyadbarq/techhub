@@ -56,52 +56,59 @@ function html(body: string, status = 200): NextResponse {
 }
 
 export async function GET(
-  _request: NextRequest,
+  request: NextRequest,
   context: { params: Promise<{ token: string }> },
 ) {
-  if (!(await isFeatureEnabled(FEATURE_FLAGS.WORKFLOW_ENGINE))) {
-    return html(
-      page(
-        "Requests are switched off",
-        "The workflow engine is currently disabled.",
-      ),
-      503,
-    );
-  }
   const { token } = await context.params;
-  const details = await service().peek(token);
+  const userId = await getCurrentUserId();
+  const targetPath = `/workflows/email-action/${encodeURIComponent(token)}`;
+  if (!userId) {
+    const loginPath = `/login?from=${encodeURIComponent(targetPath)}`;
+    return NextResponse.redirect(
+      new URL(loginPath, request.url || "http://localhost"),
+    );
+  }
+  return NextResponse.redirect(
+    new URL(targetPath, request.url || "http://localhost"),
+  );
+}
 
-  if (!details) {
-    return html(
-      page(
-        "Link not valid",
-        "This link isn't valid. Open the request in TechHub instead.",
-      ),
-      404,
-    );
+function isSameOriginPost(request: NextRequest): boolean {
+  const host =
+    request.headers?.get("x-forwarded-host") || request.headers?.get("host");
+  if (!host) return true;
+  const origin = request.headers?.get("origin");
+  if (origin) {
+    try {
+      return new URL(origin).host === host;
+    } catch {
+      return false;
+    }
   }
-  if (!(await isRecipient(details))) return html(notYoursPage(), 403);
-  if (details.status !== "ACTIVE" || !details.stepActive) {
-    return html(
-      page(
-        details.status === "CONSUMED" ? "Already done" : "Link no longer valid",
-        details.status === "CONSUMED"
-          ? "This action was already recorded."
-          : details.status === "EXPIRED"
-            ? "This link has expired. Open the request in TechHub to act on it."
-            : "This step isn't waiting for this action any more. Open the request in TechHub to see where it is.",
-        details,
-      ),
-      410,
-    );
+  const referer = request.headers?.get("referer");
+  if (referer) {
+    try {
+      return new URL(referer).host === host;
+    } catch {
+      return false;
+    }
   }
-  return html(confirmPage(details));
+  return true;
 }
 
 export async function POST(
   request: NextRequest,
   context: { params: Promise<{ token: string }> },
 ) {
+  if (!isSameOriginPost(request)) {
+    return html(
+      page(
+        "Request blocked",
+        "Cross-origin form submissions are not allowed. Open the link directly in your browser.",
+      ),
+      403,
+    );
+  }
   if (!(await isFeatureEnabled(FEATURE_FLAGS.WORKFLOW_ENGINE))) {
     return html(
       page(
@@ -112,6 +119,17 @@ export async function POST(
     );
   }
   const { token } = await context.params;
+  const userId = await getCurrentUserId();
+  if (!userId) {
+    const loginUrl = `/login?from=${encodeURIComponent(`/workflows/email-action/${token}`)}`;
+    return html(
+      shell(
+        "Sign in required",
+        `<p>Please sign in to confirm this workflow action.</p><div class="row"><a class="secondary" href="${escape(loginUrl)}">Sign in to TechHub</a></div>`,
+      ),
+      401,
+    );
+  }
   const details = await service().peek(token);
   if (!details) {
     return html(
@@ -122,7 +140,7 @@ export async function POST(
       404,
     );
   }
-  if (!(await isRecipient(details))) return html(notYoursPage(), 403);
+  if (details.userId !== userId) return html(notYoursPage(), 403);
   const form = await request.formData().catch(() => null);
   const comment = String(form?.get("comment") ?? "").trim() || undefined;
 
@@ -142,11 +160,6 @@ export async function POST(
         : "Unknown error";
     return html(page("Couldn't record it", message, details ?? undefined), 400);
   }
-}
-
-/** Only the person the email was sent to may use its buttons. */
-async function isRecipient(details: EmailActionTokenDetails): Promise<boolean> {
-  return (await getCurrentUserId()) === details.userId;
 }
 
 function notYoursPage(): string {
@@ -179,32 +192,6 @@ function summary(details: EmailActionTokenDetails): string {
       ([label, value]) => `<dt>${escape(label)}</dt><dd>${escape(value)}</dd>`,
     )
     .join("")}</dl>`;
-}
-
-function confirmPage(details: EmailActionTokenDetails): string {
-  const label = ACTION_LABEL[details.action] ?? {
-    verb: "act on",
-    button: "Confirm",
-  };
-  const tone =
-    details.action === "REJECT"
-      ? "reject"
-      : details.action === "APPROVE"
-        ? "approve"
-        : "";
-  return shell(
-    `${label.button} ${details.referenceNumber || "this request"}?`,
-    `<p>You're about to ${escape(label.verb)} this request. Nothing changes until you confirm.</p>
-${summary(details)}
-<form method="post">
-  <label for="comment">Comment${details.action === "REJECT" ? " (tell the requester what to fix)" : " (optional)"}</label>
-  <textarea id="comment" name="comment" rows="3"></textarea>
-  <div class="row">
-    <button type="submit" class="${tone}">${escape(label.button)}</button>
-    <a class="secondary" href="${escape(requestUrl(details.requestId, ""))}">Open in TechHub</a>
-  </div>
-</form>`,
-  );
 }
 
 function page(

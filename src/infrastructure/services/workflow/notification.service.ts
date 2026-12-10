@@ -1,15 +1,16 @@
-import { randomBytes } from "crypto";
-
-import { inject, injectable } from "inversify";
+import { inject, injectable, optional } from "inversify";
 
 import type { NotificationChannel, Prisma } from "@/generated/prisma";
 import { DI_TOKENS } from "@/di/types";
+import { QUEUE_NAMES, WORKFLOW_JOBS } from "@/core/domain/jobs/job-names";
 import type { ActionKind } from "@/core/domain/workflow";
 import type { Tx } from "@/core/repositories/workflow";
 import type { IEmailService } from "@/core/services/email.service.interface";
+import type { IJobQueueService } from "@/core/services/job-queue.service.interface";
 import type { ILoggerService } from "@/core/services/logger.service.interface";
 import { prisma as rootPrisma } from "@/infrastructure/database/prisma/client";
 
+import { mintEmailActionToken } from "./email-action-tokens.service";
 import { schedulePostCommit } from "./post-commit";
 
 import {
@@ -76,6 +77,9 @@ export class NotificationService implements INotificationService {
     private readonly emailService: IEmailService,
     @inject(DI_TOKENS.IWorkflowTemplateRenderer)
     private readonly templateRenderer: ITemplateRenderer,
+    @optional()
+    @inject(DI_TOKENS.IJobQueueService)
+    private readonly jobQueue?: IJobQueueService,
   ) {
     this.logger = logger.child({ service: "WorkflowNotificationService" });
   }
@@ -121,7 +125,9 @@ export class NotificationService implements INotificationService {
         body = tpl.bodyText
           ? this.templateRenderer.render(tpl.bodyText, vars)
           : htmlToPlainText(this.templateRenderer.render(tpl.bodyHtml, vars));
-        templateBodyHtml = this.templateRenderer.render(tpl.bodyHtml, vars);
+        templateBodyHtml = this.templateRenderer.render(tpl.bodyHtml, vars, {
+          escapeHtml: true,
+        });
       }
     }
 
@@ -158,24 +164,22 @@ export class NotificationService implements INotificationService {
           return row;
         }
 
-        // Action buttons: single-use tokens (24h). Each opens a
-        // confirmation page — opening a link never decides anything.
+        // Action buttons: single-use tokens (72h). Each opens a confirmation
+        // page — opening a link never decides anything. Skip minting when a
+        // custom EmailTemplate overrides the built-in layout so we don't leave
+        // orphaned unused tokens in the database.
         const actions: EmailAction[] = [];
         if (
+          templateBodyHtml === null &&
           input.actionLinks &&
           input.actionLinks.length > 0 &&
           input.stepInstanceId
         ) {
           for (const action of input.actionLinks) {
-            const token = randomBytes(32).toString("base64url");
-            await tx.emailActionToken.create({
-              data: {
-                token,
-                userId: input.userId,
-                stepInstanceId: input.stepInstanceId,
-                action,
-                expiresAt: new Date(Date.now() + 24 * 3600_000),
-              },
+            const { token } = await mintEmailActionToken(tx, {
+              userId: input.userId,
+              stepInstanceId: input.stepInstanceId,
+              action,
             });
             actions.push({
               label: labelFor(action),
@@ -231,16 +235,61 @@ export class NotificationService implements INotificationService {
 
         // Defer outbound email HTTP I/O until after the DB transaction commits
         // so slow/failing mail transport never holds DB locks or triggers
-        // interactive transaction timeouts.
+        // interactive transaction timeouts. Prefer the BullMQ workflow queue
+        // when available; fall back to direct send if Redis enqueue fails.
         await schedulePostCommit(async (deferred) => {
           const client = deferred ? rootPrisma : tx;
+          if (this.jobQueue) {
+            try {
+              await this.jobQueue.addJob(
+                QUEUE_NAMES.WORKFLOW,
+                WORKFLOW_JOBS.SEND_EMAIL,
+                {
+                  notificationId,
+                  to: recipientEmail,
+                  subject: emailSubject,
+                  html: emailHtml,
+                },
+                {
+                  attempts: 3,
+                  backoff: { type: "exponential", delay: 5000 },
+                },
+              );
+              return;
+            } catch (queueError) {
+              this.logger.warn(
+                "failed to enqueue workflow email, falling back to direct send",
+                {
+                  error:
+                    queueError instanceof Error
+                      ? queueError.message
+                      : String(queueError),
+                },
+              );
+            }
+          }
           try {
-            await this.emailService.sendEmail({
+            const result = await this.emailService.sendEmail({
               to: recipientEmail,
               subject: emailSubject,
               body: emailHtml,
               html: true,
             });
+            if (!result.success) {
+              const message = result.error || "Email transport failed";
+              this.logger.warn("email transport returned failure", {
+                error: message,
+              });
+              await client.notification.update({
+                where: { id: notificationId },
+                data: {
+                  emailTo: recipientEmail,
+                  emailStatus: "FAILED",
+                  emailError: message.slice(0, 1000),
+                },
+              });
+              return;
+            }
             await client.notification.update({
               where: { id: notificationId },
               data: {

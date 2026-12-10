@@ -14,6 +14,11 @@ import {
   TextInput,
 } from "@/components/design";
 
+import {
+  EMAIL_TEMPLATE_SAMPLE_VALUES,
+  WORKFLOW_EMAIL_TEMPLATE_VARIABLES,
+} from "@/lib/workflows/email-template-variables";
+
 interface Template {
   id: string;
   key: string;
@@ -22,39 +27,15 @@ interface Template {
   bodyText: string | null;
 }
 
-const SAMPLE_VARIABLES: Record<string, string> = {
-  "request.referenceNumber": "CR-2026-0001",
-  "request.url": "https://techhub.barq.com/workflows/requests/cr-0001",
-  "request.title": "Upgrade core banking gateway TLS",
-  "request.formName": "Change Request",
-  "request.status": "IN_REVIEW",
-  "request.outcome": "SUCCESSFUL",
-  step_name: "Peer review",
-  requester_name: "Saad Al-Otaibi",
-  requester_email: "saad@barq.com",
-  assignee_name: "Khalid Al-Subaie",
-  organization_name: "Barq",
-};
-
-const VARIABLE_DESCRIPTIONS: Record<string, string> = {
-  "request.referenceNumber": "Reference number, e.g. CR-2026-0001",
-  "request.url": "Direct link to the request page",
-  "request.title": "Human-readable request title",
-  "request.formName": "Form name (e.g. Change Request)",
-  "request.status": "Current status (DRAFT, IN_REVIEW, …)",
-  "request.outcome": "Final outcome (only when terminal)",
-  step_name: "Active step name",
-  requester_name: "Person who submitted the request",
-  requester_email: "Submitter email",
-  assignee_name: "Currently assigned user (per step)",
-  organization_name: "Tenant name",
-};
+const INSERTABLE_VARIABLES = WORKFLOW_EMAIL_TEMPLATE_VARIABLES.filter(
+  (v) => v.insertable,
+);
 
 function substituteVariables(template: string): string {
   return template.replace(/\{\{\s*([^}]+?)\s*\}\}/g, (match, key: string) => {
     const trimmed = key.trim();
-    if (trimmed in SAMPLE_VARIABLES) {
-      return SAMPLE_VARIABLES[trimmed]!;
+    if (trimmed in EMAIL_TEMPLATE_SAMPLE_VALUES) {
+      return EMAIL_TEMPLATE_SAMPLE_VALUES[trimmed]!;
     }
     return `[${trimmed}]`;
   });
@@ -303,15 +284,15 @@ export function EmailTemplatesClient({ initial }: { initial: Template[] }) {
               </div>
 
               <div className="flex flex-wrap gap-1.5 rounded-lg border border-[var(--color-hairline-soft)] bg-[var(--color-surface-soft)] p-2">
-                {Object.keys(SAMPLE_VARIABLES).map((key) => (
+                {INSERTABLE_VARIABLES.map((v) => (
                   <button
-                    key={key}
+                    key={v.key}
                     type="button"
-                    onClick={() => insertVariable(key)}
-                    title={VARIABLE_DESCRIPTIONS[key]}
+                    onClick={() => insertVariable(v.key)}
+                    title={v.description}
                     className="text-charcoal inline-flex items-center gap-1 rounded-full border border-[var(--color-hairline)] bg-[var(--color-canvas)] px-2.5 py-1 font-mono text-[11px] transition hover:border-[var(--color-brand-yellow-deep)] hover:bg-[var(--color-yellow-light)] hover:text-[var(--color-yellow-dark)]"
                   >
-                    {`{{${key}}}`}
+                    {`{{${v.key}}}`}
                   </button>
                 ))}
               </div>
@@ -390,8 +371,8 @@ export function EmailTemplatesClient({ initial }: { initial: Template[] }) {
                   <div className="text-caption text-stone mt-1 flex items-center gap-2">
                     <span className="text-micro-uppercase">To</span>
                     <span className="text-charcoal">
-                      {SAMPLE_VARIABLES.requester_name} &lt;
-                      {SAMPLE_VARIABLES.requester_email}&gt;
+                      {EMAIL_TEMPLATE_SAMPLE_VALUES.requester_name} &lt;
+                      {EMAIL_TEMPLATE_SAMPLE_VALUES.requester_email}&gt;
                     </span>
                   </div>
                   <h4 className="text-h5 text-ink mt-2">{previewSubject}</h4>

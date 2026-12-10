@@ -10,9 +10,9 @@ import {
   NotFoundError,
   type ActionKind,
 } from "@/core/domain/workflow";
-import type { IWorkflowEngine } from "@/core/repositories/workflow";
+import type { IWorkflowEngine, Tx } from "@/core/repositories/workflow";
 
-const DEFAULT_TTL_HOURS = 72;
+export const EMAIL_ACTION_TOKEN_TTL_HOURS = 72;
 
 export interface MintTokenInput {
   userId: string;
@@ -24,6 +24,33 @@ export interface MintTokenInput {
 export interface MintTokenResult {
   token: string;
   expiresAt: Date;
+}
+
+/**
+ * Shared token minting helper usable inside a Prisma transaction without
+ * introducing a circular DI dependency between NotificationService and
+ * WorkflowEngine.
+ */
+export async function mintEmailActionToken(
+  db: Tx,
+  input: MintTokenInput,
+): Promise<MintTokenResult> {
+  const token = randomBytes(32).toString("base64url");
+  const expiresAt = new Date(
+    Date.now() + (input.ttlHours ?? EMAIL_ACTION_TOKEN_TTL_HOURS) * 3600_000,
+  );
+
+  await db.emailActionToken.create({
+    data: {
+      token,
+      userId: input.userId,
+      stepInstanceId: input.stepInstanceId,
+      action: input.action,
+      expiresAt,
+    },
+  });
+
+  return { token, expiresAt };
 }
 
 /**
@@ -66,22 +93,7 @@ export class EmailActionTokensService implements IEmailActionTokenService {
 
   /** Mint a single-use, expiring token for one assignee + one action on a step. */
   async mint(input: MintTokenInput): Promise<MintTokenResult> {
-    const token = randomBytes(32).toString("base64url");
-    const expiresAt = new Date(
-      Date.now() + (input.ttlHours ?? DEFAULT_TTL_HOURS) * 3600_000,
-    );
-
-    await this.db.emailActionToken.create({
-      data: {
-        token,
-        userId: input.userId,
-        stepInstanceId: input.stepInstanceId,
-        action: input.action,
-        expiresAt,
-      },
-    });
-
-    return { token, expiresAt };
+    return mintEmailActionToken(this.db, input);
   }
 
   async peek(token: string): Promise<EmailActionTokenDetails | null> {
@@ -173,7 +185,7 @@ export class EmailActionTokensService implements IEmailActionTokenService {
       }
       await this.db.emailActionToken.update({
         where: { id: row.id },
-        data: { status: "REVOKED" },
+        data: { status: "ACTIVE", consumedAt: null },
       });
       throw error;
     }

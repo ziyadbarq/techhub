@@ -21,6 +21,7 @@ export async function POST() {
   await prisma.notification.updateMany({
     where: {
       userId,
+      channel: "IN_APP",
       readAt: null,
     },
     data: { readAt: new Date() },

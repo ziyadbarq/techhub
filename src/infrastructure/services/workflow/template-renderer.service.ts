@@ -3,6 +3,20 @@ import { injectable } from "inversify";
 import { appBaseUrl, requestUrl } from "./workflow-emails";
 import type { Tx } from "@/core/repositories/workflow";
 
+function escapeHtmlValue(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+export interface RenderTemplateOptions {
+  /** HTML-escape substituted values (use when rendering HTML email bodies). */
+  escapeHtml?: boolean;
+}
+
 /**
  * Mustache-style {{variable}} substitution for email templates and inline
  * notification copy. Supports dot-paths (e.g. {{request.referenceNumber}}).
@@ -11,6 +25,7 @@ import type { Tx } from "@/core/repositories/workflow";
 export function renderTemplate(
   input: string,
   vars: Record<string, unknown>,
+  options?: RenderTemplateOptions,
 ): string {
   return input.replace(/{{\s*([\w.]+)\s*}}/g, (_, path: string) => {
     const segments = path.split(".");
@@ -27,8 +42,9 @@ export function renderTemplate(
       }
     }
     if (value === null || value === undefined) return "";
-    if (typeof value === "object") return JSON.stringify(value);
-    return String(value);
+    const str =
+      typeof value === "object" ? JSON.stringify(value) : String(value);
+    return options?.escapeHtml ? escapeHtmlValue(str) : str;
   });
 }
 
@@ -134,7 +150,11 @@ export async function buildRequestVars(
  * builder for workflow email templates and inline notifications.
  */
 export interface ITemplateRenderer {
-  render(input: string, vars: Record<string, unknown>): string;
+  render(
+    input: string,
+    vars: Record<string, unknown>,
+    options?: RenderTemplateOptions,
+  ): string;
   buildRequestVars(
     tx: Tx,
     requestId: string,
@@ -144,8 +164,12 @@ export interface ITemplateRenderer {
 
 @injectable()
 export class TemplateRendererService implements ITemplateRenderer {
-  render(input: string, vars: Record<string, unknown>): string {
-    return renderTemplate(input, vars);
+  render(
+    input: string,
+    vars: Record<string, unknown>,
+    options?: RenderTemplateOptions,
+  ): string {
+    return renderTemplate(input, vars, options);
   }
 
   buildRequestVars(

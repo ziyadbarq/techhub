@@ -23,6 +23,7 @@ export async function getFormAccess(
  * - someone who may view every request (`workflows-requests:view`);
  * - its requester;
  * - anyone assigned to one of its steps, current or past;
+ * - anyone watching the request (`Watcher` row);
  * - the form's people (owner, manager or viewer).
  */
 export async function canSeeRequest(
@@ -48,6 +49,11 @@ export async function canSeeRequest(
     select: { id: true },
   });
   if (assigned) return true;
+  const watcher = await prisma.watcher.findFirst({
+    where: { userId, requestId },
+    select: { id: true },
+  });
+  if (watcher) return true;
   return (await getFormAccess(userId, request.formId)).canView;
 }
 

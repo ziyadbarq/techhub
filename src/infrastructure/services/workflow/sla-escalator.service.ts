@@ -8,6 +8,7 @@ import type {
   StepDefinition,
   WorkflowGraph,
 } from "@/core/domain/workflow";
+import { actionLinksFor } from "@/core/use-cases/workflow/engine/workflow-engine-helpers";
 import type { IWorkflowEngine } from "@/core/repositories/workflow";
 import type { ILoggerService } from "@/core/services/logger.service.interface";
 
@@ -190,7 +191,7 @@ export class SLAEscalatorService implements ISLAEscalator {
         if (elapsedMinutes < rule.thresholdMinutes) continue;
 
         try {
-          await this.fireRule(step.id, step.requestId, rule);
+          await this.fireRule(step.id, step.requestId, rule, def);
           result.fired++;
         } catch (error) {
           result.errors.push({
@@ -209,6 +210,7 @@ export class SLAEscalatorService implements ISLAEscalator {
     stepInstanceId: string,
     requestId: string,
     rule: SLAEscalationRule,
+    stepDef?: StepDefinition,
   ): Promise<void> {
     // Reserve the slot first to make ourselves idempotent against concurrent ticks.
     let logId: string;
@@ -276,6 +278,7 @@ export class SLAEscalatorService implements ISLAEscalator {
             select: { formId: true, referenceNumber: true },
           });
           if (req) {
+            const actionLinks = stepDef ? actionLinksFor(stepDef) : undefined;
             await this.notifications.sendToUsers(this.db, {
               userIds: [rule.action.userId],
               formId: req.formId,
@@ -285,6 +288,7 @@ export class SLAEscalatorService implements ISLAEscalator {
               body: `You were added as an assignee due to SLA escalation (${rule.key}).`,
               payload: { rule: rule.key },
               templateKey: "step.action_needed",
+              actionLinks: actionLinks ? [...actionLinks] : undefined,
             });
           }
           break;

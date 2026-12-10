@@ -18,6 +18,8 @@ export type WorkflowEmailKey =
   | "request.submitted"
   | "step.action_needed"
   | "step.unassigned"
+  | "step.reassigned"
+  | "sla.reminder"
   | "request.rejected"
   | "request.closed"
   | "request.cancel"
@@ -51,6 +53,18 @@ export const WORKFLOW_EMAILS: Record<WorkflowEmailKey, WorkflowEmailInfo> = {
     label: "No one assigned",
     heading: "A step has no one assigned",
     when: "To the form's owners when a step starts with no one to assign.",
+    emailByDefault: true,
+  },
+  "step.reassigned": {
+    label: "Reassigned away",
+    heading: "A step was reassigned",
+    when: "To the previous assignees when a step is handed to someone else.",
+    emailByDefault: true,
+  },
+  "sla.reminder": {
+    label: "SLA reminder",
+    heading: "Reminder: a request is still waiting for you",
+    when: "To a step's assignees when an SLA reminder threshold is reached.",
     emailByDefault: true,
   },
   "request.rejected": {
@@ -99,7 +113,7 @@ export function requestUrl(requestId: string, baseUrl = appBaseUrl()): string {
 }
 
 export function emailActionUrl(token: string, baseUrl = appBaseUrl()): string {
-  return `${baseUrl}/api/workflow/email-tokens/${token}`;
+  return `${baseUrl}/workflows/email-action/${token}`;
 }
 
 /* -------------------------------------------------------------------------- */
@@ -237,6 +251,27 @@ export function workflowEmailSamples(
         message:
           "“Cybersecurity approval” has no assignee. As the form's owner you can act on it.",
         details: [...details, ["Step", "Cybersecurity approval"]],
+        actions: [],
+        openUrl: open,
+      },
+    },
+    "step.reassigned": {
+      subject: "AM-2026-0042 was reassigned",
+      content: {
+        title: "A step was reassigned",
+        message:
+          "“Service owner approval” was handed to someone else. You no longer need to act on it.",
+        details: [...details, ["Step", "Service owner approval"]],
+        actions: [],
+        openUrl: open,
+      },
+    },
+    "sla.reminder": {
+      subject: "Reminder: SLA threshold crossed",
+      content: {
+        title: "Reminder: a request is still waiting for you",
+        message: "Action still pending (rule: reminder_24h)",
+        details: [...details, ["Step", "Service owner approval"]],
         actions: [],
         openUrl: open,
       },

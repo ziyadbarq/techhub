@@ -592,6 +592,10 @@ export const PROTECTED_ROUTES: Record<string, RouteProtection> = {
     description:
       "Legacy workflow notifications link (redirects to TechHub notifications)",
   },
+  "/workflows/email-action/[token]": {
+    requiredPermissions: [],
+    description: "Email action confirmation page (token ownership enforced)",
+  },
   "/workflows/analytics": {
     requiredPermissions: [PERMISSIONS.WORKFLOWS_ANALYTICS_VIEW],
     description: "Workflow throughput, SLA, and outcome dashboards",

@@ -52,6 +52,7 @@ import { handleGenerateAndSendReport } from "./handlers/generate-and-send-report
 import { handleWorkflowSLATick } from "./handlers/workflow-sla-tick.handler";
 import { handleWorkflowScheduleTick } from "./handlers/workflow-schedule-tick.handler";
 import { handleWorkflowEntryAutomationTick } from "./handlers/workflow-entry-automation-tick.handler";
+import { handleWorkflowSendEmail } from "./handlers/workflow-send-email.handler";
 
 /**
  * Worker instances
@@ -264,6 +265,7 @@ function createWorkflowWorker(): BaseWorker {
     WORKFLOW_JOBS.ENTRY_AUTOMATION_TICK,
     handleWorkflowEntryAutomationTick,
   );
+  worker.registerHandler(WORKFLOW_JOBS.SEND_EMAIL, handleWorkflowSendEmail);
 
   return worker;
 }

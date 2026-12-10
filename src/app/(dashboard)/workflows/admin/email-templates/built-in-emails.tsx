@@ -4,6 +4,7 @@ import { useState } from "react";
 
 import { Card } from "@/components/design";
 import { cn } from "@/lib/utils";
+import { WORKFLOW_EMAIL_TEMPLATE_VARIABLES } from "@/lib/workflows/email-template-variables";
 
 export interface BuiltInEmail {
   key: string;
@@ -16,15 +17,8 @@ export interface BuiltInEmail {
   overridden: boolean;
 }
 
-const VARIABLES: Array<[string, string]> = [
-  ["{{request.referenceNumber}}", "AM-2026-0042"],
-  ["{{request.url}}", "Link to the request"],
-  ["{{form_name}}", "Request type"],
-  ["{{requester_name}}", "Who submitted it"],
-  ["{{step_label}}", "The step's name"],
-  ["{{step_assignees}}", "Who the step is waiting for"],
-  ["{{field.<key>}}", "Any form field's value"],
-];
+const VARIABLES: Array<[string, string]> =
+  WORKFLOW_EMAIL_TEMPLATE_VARIABLES.map((v) => [`{{${v.key}}}`, v.description]);
 
 /** The workflow's built-in emails, previewed with sample data. */
 export function BuiltInEmails({ emails }: { emails: BuiltInEmail[] }) {

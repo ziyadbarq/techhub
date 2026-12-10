@@ -66,13 +66,52 @@ export async function POST(
     );
   }
 
+  const template = await prisma.emailTemplate.findUnique({
+    where: { key: parsed.data.emailTemplateKey },
+    select: { id: true },
+  });
+  if (!template) {
+    return NextResponse.json(
+      {
+        error: "UNKNOWN_TEMPLATE",
+        message: `Email template "${parsed.data.emailTemplateKey}" does not exist.`,
+      },
+      { status: 400 },
+    );
+  }
+
+  if (parsed.data.recipientKind === "ROLE") {
+    if (!parsed.data.recipientRoleId) {
+      return NextResponse.json(
+        {
+          error: "ROLE_REQUIRED",
+          message: "Select a role when recipient kind is ROLE.",
+        },
+        { status: 400 },
+      );
+    }
+    const role = await prisma.role.findUnique({
+      where: { id: parsed.data.recipientRoleId },
+      select: { id: true },
+    });
+    if (!role) {
+      return NextResponse.json(
+        { error: "UNKNOWN_ROLE", message: "Selected role does not exist." },
+        { status: 400 },
+      );
+    }
+  }
+
   const created = await prisma.formNotificationBinding.create({
     data: {
       formId,
       event: parsed.data.event,
       emailTemplateKey: parsed.data.emailTemplateKey,
       recipientKind: parsed.data.recipientKind,
-      recipientRoleId: parsed.data.recipientRoleId ?? null,
+      recipientRoleId:
+        parsed.data.recipientKind === "ROLE"
+          ? (parsed.data.recipientRoleId ?? null)
+          : null,
       isActive: parsed.data.isActive ?? true,
     },
   });

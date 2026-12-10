@@ -71,6 +71,7 @@ export const WORKFLOW_JOBS = {
   SLA_TICK: "workflow-sla-tick",
   SCHEDULE_TICK: "workflow-schedule-tick",
   ENTRY_AUTOMATION_TICK: "workflow-entry-automation-tick",
+  SEND_EMAIL: "workflow-send-email",
 } as const;
 
 /**

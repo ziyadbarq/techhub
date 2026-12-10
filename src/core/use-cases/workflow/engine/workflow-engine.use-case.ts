@@ -669,6 +669,20 @@ export class WorkflowEngine implements IWorkflowEngine {
           return;
         case "RETURN_TO_REQUESTER":
           await this.requests.update(tx, request.id, { status: "ON_HOLD" });
+          if (request.requesterId) {
+            await this.notifications.sendToUsers(tx, {
+              userIds: [request.requesterId],
+              formId: request.formId,
+              requestId: request.id,
+              stepInstanceId: stepInstance.id,
+              subject: `More information requested on ${request.referenceNumber}`,
+              body:
+                input.comment ??
+                "An approver asked for more information before continuing.",
+              templateKey: "request.hold",
+              emailByDefault: true,
+            });
+          }
           return;
         case "ADVANCE":
           await this.completeStep(tx, stepInstance.id, "COMPLETED");
@@ -1808,6 +1822,46 @@ export class WorkflowEngine implements IWorkflowEngine {
       exec,
     );
 
+    if (def.config.type === "NOTIFICATION") {
+      const configuredRecipients = def.config.recipients ?? [];
+      let recipientIds: string[] = [];
+      if (configuredRecipients.length > 0) {
+        recipientIds = await this.resolveAssignees(configuredRecipients, {
+          ...exec,
+          requesterId: req.requesterId,
+        });
+      } else {
+        const watchers = await tx.watcher.findMany({
+          where: { requestId, reason: { not: "participant" } },
+          select: { userId: true },
+        });
+        recipientIds =
+          watchers.length > 0
+            ? watchers.map((w) => w.userId)
+            : req.requesterId
+              ? [req.requesterId]
+              : [];
+      }
+      if (recipientIds.length > 0) {
+        const formData = await tx.request.findUnique({
+          where: { id: requestId },
+          select: { formId: true, referenceNumber: true },
+        });
+        if (formData) {
+          await this.notifications.sendToUsers(tx, {
+            userIds: recipientIds,
+            formId: formData.formId,
+            requestId,
+            stepInstanceId: stepInstance.id,
+            subject: `${stepDisplayName(def)} — ${formData.referenceNumber}`,
+            body: `Notification from step “${stepDisplayName(def)}”.`,
+            templateKey: def.config.templateKey,
+            emailByDefault: true,
+          });
+        }
+      }
+    }
+
     if (activation.kind === "ACTIVE") {
       await this.steps.update(tx, stepInstance.id, {
         status: "ACTIVE",
@@ -1870,6 +1924,10 @@ export class WorkflowEngine implements IWorkflowEngine {
     await this.steps.update(tx, stepInstanceId, {
       status,
       completedAt: new Date(),
+    });
+    await tx.emailActionToken.updateMany({
+      where: { stepInstanceId, status: "ACTIVE" },
+      data: { status: "REVOKED" },
     });
   }
 
@@ -2104,6 +2162,23 @@ export class WorkflowEngine implements IWorkflowEngine {
       }
 
       if (userIds.size === 0) continue;
+
+      const templateExists = await tx.emailTemplate.findUnique({
+        where: { key: b.emailTemplateKey },
+        select: { id: true },
+      });
+      if (!templateExists) {
+        this.logger.warn(
+          "workflow.dispatchEventNotifications: bound email template missing, skipping",
+          {
+            formId: req.formId,
+            requestId,
+            event,
+            emailTemplateKey: b.emailTemplateKey,
+          },
+        );
+        continue;
+      }
 
       await this.notifications.sendToUsers(tx, {
         userIds: Array.from(userIds),

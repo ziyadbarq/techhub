@@ -81,6 +81,7 @@ export async function PATCH(request: NextRequest) {
     where: {
       id: { in: body.ids },
       userId,
+      channel: "IN_APP",
       readAt: null,
     },
     data: { readAt: new Date() },
