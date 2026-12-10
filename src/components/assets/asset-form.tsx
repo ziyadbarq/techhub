@@ -5,7 +5,10 @@
 "use client";
 
 import { useEffect, useState, useMemo } from "react";
-import { formatDateInputValue } from "@/lib/utils/date-format";
+import {
+  formatCalendarDateInputValue,
+  toCalendarDateUtc,
+} from "@/lib/utils/date-format";
 import { useForm, FormProvider, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import type { z } from "zod";
@@ -721,11 +724,11 @@ export function AssetForm({
                             <Input
                               type="date"
                               {...field}
-                              value={formatDateInputValue(field.value)}
+                              value={formatCalendarDateInputValue(field.value)}
                               onChange={(e) => {
                                 field.onChange(
                                   e.target.value
-                                    ? new Date(e.target.value)
+                                    ? toCalendarDateUtc(e.target.value)
                                     : null,
                                 );
                               }}

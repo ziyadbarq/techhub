@@ -2,25 +2,21 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { format } from "date-fns";
 import { Edit, ArrowLeft } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { useDateFormat } from "@/contexts/user-preferences-context";
 import type { ContractDTO } from "@/interface-adapters/presenters/contract.presenter";
 
 interface ContractDetailClientProps {
   contract: ContractDTO;
 }
 
-function formatDate(date: Date | string | null | undefined) {
-  if (!date) return "—";
-  return format(new Date(date), "MMM d, yyyy");
-}
-
 export function ContractDetailClient({ contract }: ContractDetailClientProps) {
   const router = useRouter();
+  const { formatCalendarDate } = useDateFormat();
 
   return (
     <div className="space-y-6">
@@ -73,11 +69,15 @@ export function ContractDetailClient({ contract }: ContractDetailClientProps) {
           </div>
           <div>
             <p className="text-muted-foreground text-sm">Start Date</p>
-            <p className="font-medium">{formatDate(contract.startDate)}</p>
+            <p className="font-medium">
+              {formatCalendarDate(contract.startDate)}
+            </p>
           </div>
           <div>
             <p className="text-muted-foreground text-sm">End Date</p>
-            <p className="font-medium">{formatDate(contract.endDate)}</p>
+            <p className="font-medium">
+              {formatCalendarDate(contract.endDate)}
+            </p>
           </div>
           <div>
             <p className="text-muted-foreground text-sm">Total Value</p>

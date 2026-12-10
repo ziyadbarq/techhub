@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   DEFAULT_TIMEZONE,
+  formatCalendarDate,
+  formatCalendarDateInputValue,
   formatDate,
   formatDateFull,
   formatDateISO,
@@ -17,6 +19,7 @@ import {
   isValidDate,
   isValidTimeZone,
   parseDateInput,
+  toCalendarDateUtc,
   toZonedDayEnd,
   toZonedDayStart,
   zonedDateTimeToUtc,
@@ -154,6 +157,25 @@ describe("date-format utilities", () => {
       expect(toZonedDayEnd("2026-12-09", "Asia/Riyadh")?.toISOString()).toBe(
         "2026-12-09T20:59:59.999Z",
       );
+    });
+
+    it("handles @db.Date calendar values in UTC without timezone shift", () => {
+      const utcMidnight = toCalendarDateUtc("2026-12-09");
+      expect(utcMidnight?.toISOString()).toBe("2026-12-09T00:00:00.000Z");
+      expect(toCalendarDateUtc("2026-02-30")).toBeNull();
+      expect(toCalendarDateUtc(null)).toBeNull();
+
+      expect(formatCalendarDate(utcMidnight, "dd/MM/yyyy")).toBe("09/12/2026");
+      expect(formatCalendarDate(utcMidnight, "MMM d, yyyy")).toBe(
+        "Dec 9, 2026",
+      );
+      expect(formatCalendarDate("2026-12-09T00:00:00.000Z", "yyyy-MM-dd")).toBe(
+        "2026-12-09",
+      );
+      expect(formatCalendarDate(null)).toBe("—");
+
+      expect(formatCalendarDateInputValue(utcMidnight)).toBe("2026-12-09");
+      expect(formatCalendarDateInputValue(null)).toBe("");
     });
 
     it("converges accurately across DST transitions (America/New_York)", () => {

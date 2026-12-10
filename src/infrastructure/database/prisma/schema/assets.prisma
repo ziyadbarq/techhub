@@ -172,7 +172,7 @@ model Asset {
   contractId             String?
   lifecycleStateId       String?
   serialNumber           String?                @unique
-  purchaseDate           DateTime?
+  purchaseDate           DateTime?              @db.Date
   purchaseCost           Decimal?               @db.Decimal(12, 2)
   purchaseCostSar        Decimal?               @db.Decimal(12, 2) // Frozen SAR snapshot at create/update
   currency               String?
@@ -285,8 +285,8 @@ model Warranty {
   coverageDetails String?              @db.Text
   policyReference String?
   slaDetails      Json? // SLA terms, response times, coverage hours
-  startDate       DateTime
-  endDate         DateTime
+  startDate       DateTime             @db.Date
+  endDate         DateTime             @db.Date
   cost            Decimal?             @db.Decimal(12, 2)
   currency        String?
   note            String?              @db.Text

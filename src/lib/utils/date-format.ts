@@ -545,6 +545,38 @@ export function parseDateInput(
 }
 
 /**
+ * Convert a `YYYY-MM-DD` calendar date string to UTC midnight (`00:00:00.000Z`).
+ * Use when writing to PostgreSQL `@db.Date` columns so `pg.Pool` (`timezone=UTC`)
+ * stores the exact calendar day without shifting.
+ */
+export function toCalendarDateUtc(ymd: string | null | undefined): Date | null {
+  const parsed = parseDateInput(ymd);
+  if (!parsed) return null;
+  return new Date(Date.UTC(parsed.year, parsed.month - 1, parsed.day));
+}
+
+/**
+ * Format a `@db.Date` calendar-date value (UTC midnight instant) in `timeZone: "UTC"`
+ * using the user's `dateFormat`, so negative-UTC users never see a `-1 day` shift.
+ */
+export function formatCalendarDate(
+  date: unknown,
+  dateFormat: UserDateFormat = DEFAULT_DATE_FORMAT,
+): string {
+  const dateObj = toValidDate(date);
+  if (!dateObj) return "—";
+  return formatDate(dateObj, { timeZone: "UTC", dateFormat });
+}
+
+/**
+ * Format a `@db.Date` calendar-date value as `YYYY-MM-DD` in UTC for form inputs
+ * and `DatePicker`.
+ */
+export function formatCalendarDateInputValue(date: unknown): string {
+  return formatDateISO(date, "UTC");
+}
+
+/**
  * Convert a `YYYY-MM-DD` input string to the start of that calendar day
  * (`00:00:00.000`) in `timeZone` as a UTC `Date`.
  */

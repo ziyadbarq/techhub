@@ -6,7 +6,11 @@ import type { IAssetDisposalRepository } from "@/core/repositories/asset-disposa
 import type { IAssetRepository } from "@/core/repositories/asset.repository.interface";
 import { LogExecution } from "@/lib/decorators/log-execution.decorator";
 import { NotFoundError } from "@/core/domain/errors/not-found.error";
-import { formatDate, formatDateTimeWithTz } from "@/lib/utils/date-format";
+import {
+  formatCalendarDate,
+  formatDate,
+  formatDateTimeWithTz,
+} from "@/lib/utils/date-format";
 
 export interface GenerateDisposalCertificatePDFRequest {
   disposalId: string;
@@ -154,7 +158,7 @@ export class GenerateDisposalCertificatePDFUseCase {
 
     const disposalDetails = [
       `Disposal Type: ${disposal.disposalType}`,
-      `Disposal Date: ${disposal.disposalDate ? formatDate(disposal.disposalDate) : "N/A"}`,
+      `Disposal Date: ${disposal.disposalDate ? formatCalendarDate(disposal.disposalDate) : "N/A"}`,
       `Reason: ${disposal.reason ?? "N/A"}`,
       `Vendor: ${disposal.disposalVendorId ?? "N/A"}`,
       `Recipient: ${disposal.recipientInfo ?? "N/A"}`,

@@ -21,8 +21,10 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { DatePicker } from "@/components/ui/date-picker";
-import { useDateFormat } from "@/contexts/user-preferences-context";
-import { toZonedDayStart } from "@/lib/utils/date-format";
+import {
+  formatCalendarDateInputValue,
+  toCalendarDateUtc,
+} from "@/lib/utils/date-format";
 import {
   Select,
   SelectContent,
@@ -87,7 +89,6 @@ export function WarrantyForm({
   warranty,
   preselectedAssetId,
 }: WarrantyFormProps) {
-  const { timezone, formatDateInputValue } = useDateFormat();
   const isEditing = !!warranty;
   const [assets, setAssets] = useState<WarrantyAssetOptionDTO[]>([]);
   const [vendors, setVendors] = useState<VendorDTO[]>([]);
@@ -364,11 +365,12 @@ export function WarrantyForm({
                       </FormLabel>
                       <FormControl>
                         <DatePicker
-                          value={formatDateInputValue(field.value) || undefined}
+                          value={
+                            formatCalendarDateInputValue(field.value) ||
+                            undefined
+                          }
                           onChange={(ymd) =>
-                            field.onChange(
-                              toZonedDayStart(ymd, timezone) ?? undefined,
-                            )
+                            field.onChange(toCalendarDateUtc(ymd) ?? undefined)
                           }
                           clearable={false}
                         />
@@ -390,11 +392,12 @@ export function WarrantyForm({
                       </FormLabel>
                       <FormControl>
                         <DatePicker
-                          value={formatDateInputValue(field.value) || undefined}
+                          value={
+                            formatCalendarDateInputValue(field.value) ||
+                            undefined
+                          }
                           onChange={(ymd) =>
-                            field.onChange(
-                              toZonedDayStart(ymd, timezone) ?? undefined,
-                            )
+                            field.onChange(toCalendarDateUtc(ymd) ?? undefined)
                           }
                           clearable={false}
                         />

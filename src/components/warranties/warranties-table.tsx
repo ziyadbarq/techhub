@@ -10,7 +10,7 @@ import * as React from "react";
 import Link from "next/link";
 import { type ColumnDef } from "@tanstack/react-table";
 import { Shield } from "lucide-react";
-import { format } from "date-fns";
+import { DateCell } from "@/components/ui/data-table";
 
 import { DataTable, DataTableColumnHeader } from "@/components/ui/data-table";
 import { Badge } from "@/components/ui/badge";
@@ -142,14 +142,12 @@ export function WarrantiesTable({
         header: ({ column }) => (
           <DataTableColumnHeader column={column} title="Start Date" />
         ),
-        cell: ({ row }) => {
-          const date = new Date(row.getValue("startDate"));
-          return (
-            <span className="text-muted-foreground text-sm">
-              {format(date, "MMM d, yyyy")}
-            </span>
-          );
-        },
+        cell: ({ row }) => (
+          <DateCell
+            value={row.getValue("startDate") as string | null}
+            calendarDate
+          />
+        ),
         meta: {
           label: "Start Date",
         },
@@ -159,14 +157,12 @@ export function WarrantiesTable({
         header: ({ column }) => (
           <DataTableColumnHeader column={column} title="End Date" />
         ),
-        cell: ({ row }) => {
-          const date = new Date(row.getValue("endDate"));
-          return (
-            <span className="text-muted-foreground text-sm">
-              {format(date, "MMM d, yyyy")}
-            </span>
-          );
-        },
+        cell: ({ row }) => (
+          <DateCell
+            value={row.getValue("endDate") as string | null}
+            calendarDate
+          />
+        ),
         meta: {
           label: "End Date",
         },

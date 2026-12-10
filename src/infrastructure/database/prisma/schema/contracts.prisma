@@ -40,8 +40,8 @@ model Contract {
   vendorId       String
   name           String
   contractNumber String?   @unique
-  startDate      DateTime
-  endDate        DateTime?
+  startDate      DateTime  @db.Date
+  endDate        DateTime? @db.Date
   autoRenew      Boolean   @default(false)
   renewalTerms   String?   @db.Text
   slaDefinition  Json? // SLA rules

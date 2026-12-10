@@ -152,7 +152,7 @@ export function UnassignedAssetsReport() {
                   />
                 ),
                 cell: ({ row }) => (
-                  <DateCell value={row.original.purchaseDate} />
+                  <DateCell value={row.original.purchaseDate} calendarDate />
                 ),
               },
               {

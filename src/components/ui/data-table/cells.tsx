@@ -103,6 +103,8 @@ export interface DateCellProps {
   value: Date | string | null | undefined;
   includeTime?: boolean;
   relative?: boolean;
+  /** Treat `value` as a `@db.Date` calendar date (UTC midnight, no timezone shift). */
+  calendarDate?: boolean;
   className?: string;
 }
 
@@ -114,14 +116,24 @@ export function DateCell({
   value,
   includeTime = false,
   relative = false,
+  calendarDate = false,
   className,
 }: DateCellProps) {
-  const { formatDate, formatDateTime, formatDateTimeWithTz } = useDateFormat();
+  const {
+    formatCalendarDate,
+    formatDate,
+    formatDateTime,
+    formatDateTimeWithTz,
+  } = useDateFormat();
 
   const cellClassName = cn(
     "text-muted-foreground text-sm whitespace-nowrap tabular-nums",
     className,
   );
+
+  if (calendarDate) {
+    return <span className={cellClassName}>{formatCalendarDate(value)}</span>;
+  }
 
   if (relative) {
     return <RelativeTime value={value} className={cellClassName} />;

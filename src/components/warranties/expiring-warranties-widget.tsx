@@ -8,7 +8,7 @@
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { Shield, AlertTriangle, ArrowRight, Calendar } from "lucide-react";
-import { format } from "date-fns";
+import { formatCalendarDate } from "@/lib/utils/date-format";
 import { toast } from "sonner";
 
 import {
@@ -148,8 +148,7 @@ export function ExpiringWarrantiesWidget({
                     <div className="mt-2 flex items-center gap-2">
                       <Calendar className="text-muted-foreground h-3 w-3" />
                       <span className="text-muted-foreground text-xs">
-                        Expires{" "}
-                        {format(new Date(warranty.endDate), "MMM d, yyyy")}
+                        Expires {formatCalendarDate(warranty.endDate)}
                       </span>
                     </div>
                   </div>

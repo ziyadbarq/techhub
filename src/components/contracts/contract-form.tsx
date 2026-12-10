@@ -26,8 +26,10 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { DatePicker } from "@/components/ui/date-picker";
-import { useDateFormat } from "@/contexts/user-preferences-context";
-import { toZonedDayStart } from "@/lib/utils/date-format";
+import {
+  formatCalendarDateInputValue,
+  toCalendarDateUtc,
+} from "@/lib/utils/date-format";
 import {
   createContract,
   updateContract,
@@ -61,7 +63,6 @@ interface ContractFormProps {
 }
 
 export function ContractForm({ contract }: ContractFormProps) {
-  const { timezone, formatDateInputValue } = useDateFormat();
   const router = useRouter();
   const isEditing = !!contract;
   const [isSubmitting, setIsSubmitting] = React.useState(false);
@@ -254,11 +255,11 @@ export function ContractForm({ contract }: ContractFormProps) {
                 <FormLabel>Start Date *</FormLabel>
                 <FormControl>
                   <DatePicker
-                    value={formatDateInputValue(field.value) || undefined}
+                    value={
+                      formatCalendarDateInputValue(field.value) || undefined
+                    }
                     onChange={(ymd) =>
-                      field.onChange(
-                        toZonedDayStart(ymd, timezone) ?? undefined,
-                      )
+                      field.onChange(toCalendarDateUtc(ymd) ?? undefined)
                     }
                     placeholder="Select start date"
                     clearable={false}
@@ -277,11 +278,11 @@ export function ContractForm({ contract }: ContractFormProps) {
                 <FormLabel>End Date</FormLabel>
                 <FormControl>
                   <DatePicker
-                    value={formatDateInputValue(field.value) || undefined}
+                    value={
+                      formatCalendarDateInputValue(field.value) || undefined
+                    }
                     onChange={(ymd) =>
-                      field.onChange(
-                        toZonedDayStart(ymd, timezone) ?? undefined,
-                      )
+                      field.onChange(toCalendarDateUtc(ymd) ?? undefined)
                     }
                     placeholder="Select end date"
                   />

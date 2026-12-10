@@ -23,7 +23,7 @@ model AssetDisposal {
   actualProceeds        Decimal?           @db.Decimal(12, 2)
   currency              String?
   sanitizationChecklist Json?
-  disposalDate          DateTime?
+  disposalDate          DateTime?          @db.Date
   certificateNumber     String?            @unique
   certificateIssuedAt   DateTime?
   disposalVendorId      String?

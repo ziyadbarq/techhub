@@ -16,6 +16,7 @@ import {
   CopyableCodeCell,
   DataTable,
   DataTableColumnHeader,
+  DateCell,
 } from "@/components/ui/data-table";
 import { CurrencyDisplay } from "@/components/ui/currency-display";
 
@@ -270,17 +271,13 @@ export function AssetsTable({
         header: ({ column }) => (
           <DataTableColumnHeader column={column} title="Purchase Date" />
         ),
-        cell: ({ row }) => {
-          const purchaseDate = row.getValue("purchaseDate") as string | null;
-          if (!purchaseDate) {
-            return <span className="text-muted-foreground text-sm">—</span>;
-          }
-          return (
-            <span className="text-sm">
-              {format(new Date(purchaseDate), "MMM d, yyyy")}
-            </span>
-          );
-        },
+        cell: ({ row }) => (
+          <DateCell
+            value={row.getValue("purchaseDate") as string | null}
+            calendarDate
+            className="text-foreground"
+          />
+        ),
         meta: {
           label: "Purchase Date",
           hiddenByDefault: true,

@@ -163,7 +163,7 @@ export function AssetsNearingEOLReport() {
                   />
                 ),
                 cell: ({ row }) => (
-                  <DateCell value={row.original.purchaseDate} />
+                  <DateCell value={row.original.purchaseDate} calendarDate />
                 ),
               },
               {

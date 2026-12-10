@@ -2989,6 +2989,8 @@ All display functions safely handle `null`, `undefined`, and invalid dates (retu
 
 **Calendar-day inputs**: Use `DatePicker` from `@/components/ui/date-picker` for every date field. Its value is a `YYYY-MM-DD` string (`YYYY-MM-DDTHH:mm` with `withTime`), so the chosen day is never shifted by UTC. The day is displayed in the user's `dateFormat`. Forms that keep `Date` values convert at the binding: `formatDateInputValue(field.value)` going in, and `toZonedDayStart(ymd, timezone)` coming out. Restrict days with `disabled={(date) => ...}` and set `clearable={false}` on required fields.
 
+**Prisma `@db.Date` calendar columns**: Pure calendar-date columns (`Asset.purchaseDate`, `Warranty.startDate`/`endDate`, `Contract.startDate`/`endDate`, `Person.hireDate`/`terminationDate`, `AssetDisposal.disposalDate`) use PostgreSQL `DATE` (`@db.Date`) and are returned by Prisma as UTC midnight (`00:00:00.000Z`). Always write them via `toCalendarDateUtc(ymd)` and render them via `formatCalendarDate(date)` / `<DateCell value={...} calendarDate />` (which formats in `UTC` using the user's `dateFormat`, avoiding `-1 day` shifts in negative-UTC timezones). Populate inputs with `formatCalendarDateInputValue(date)`.
+
 #### Status Colors
 
 **ALWAYS use the centralized status color utilities** for consistent status badges:

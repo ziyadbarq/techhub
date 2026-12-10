@@ -14,7 +14,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { User, Building2, ExternalLink, Calendar, Hash } from "lucide-react";
 import Link from "next/link";
-import { formatDate } from "@/lib/utils/date-format";
+import { formatCalendarDate } from "@/lib/utils/date-format";
 
 export function ProfileCardWidget() {
   const { person, isLoading, hasLinkedPerson } = useCurrentPersonContext();
@@ -85,10 +85,10 @@ export function ProfileCardWidget() {
               <span>{person.department}</span>
             </div>
           )}
-          {person.hireDate && formatDate(person.hireDate) && (
+          {person.hireDate && formatCalendarDate(person.hireDate) && (
             <div className="text-muted-foreground flex items-center gap-2">
               <Calendar className="h-4 w-4" />
-              <span>Joined: {formatDate(person.hireDate)}</span>
+              <span>Joined: {formatCalendarDate(person.hireDate)}</span>
             </div>
           )}
         </div>

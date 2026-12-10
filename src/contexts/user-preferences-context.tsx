@@ -26,6 +26,8 @@ import {
 import {
   DEFAULT_DATE_FORMAT,
   DEFAULT_TIMEZONE,
+  formatCalendarDate as formatCalendarDateCore,
+  formatCalendarDateInputValue as formatCalendarDateInputValueCore,
   formatDate as formatDateCore,
   formatDateFull as formatDateFullCore,
   formatDateInputValue as formatDateInputValueCore,
@@ -186,6 +188,10 @@ export function useDateFormat() {
       ) => formatRelativeTimeCore(date, { compact }),
       formatDateInputValue: (date: unknown) =>
         formatDateInputValueCore(date, timezone),
+      formatCalendarDate: (date: unknown) =>
+        formatCalendarDateCore(date, dateFormat),
+      formatCalendarDateInputValue: (date: unknown) =>
+        formatCalendarDateInputValueCore(date),
       formatTimestampExport: (
         date: Date | string | number | null | undefined,
         exportOpts?: { withSeconds?: boolean; withTimezone?: boolean },

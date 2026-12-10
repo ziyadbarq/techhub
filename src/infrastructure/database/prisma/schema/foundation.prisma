@@ -71,8 +71,8 @@ model Person {
   office          String? // Office location from MS Graph (e.g., "Riyadh HQ", "India Office")
   locationId      String?
   department      String?
-  hireDate        DateTime?
-  terminationDate DateTime?
+  hireDate        DateTime? @db.Date
+  terminationDate DateTime? @db.Date
   isActive        Boolean   @default(true)
   isExcluded      Boolean   @default(false) // TechHub-specific: hide from app (service accounts)
   metadata        Json?

@@ -8,7 +8,7 @@
 import * as React from "react";
 import Link from "next/link";
 import type { ColumnDef } from "@tanstack/react-table";
-import { format } from "date-fns";
+import { DateCell } from "@/components/ui/data-table";
 
 import { DataTable, DataTableColumnHeader } from "@/components/ui/data-table";
 import { Badge } from "@/components/ui/badge";
@@ -92,14 +92,13 @@ export function ContractsTable({
         header: ({ column }) => (
           <DataTableColumnHeader column={column} title="Start Date" />
         ),
-        cell: ({ row }) => {
-          const date = row.getValue("startDate") as string;
-          return (
-            <span className="text-sm">
-              {format(new Date(date), "MMM d, yyyy")}
-            </span>
-          );
-        },
+        cell: ({ row }) => (
+          <DateCell
+            value={row.getValue("startDate") as string | null}
+            calendarDate
+            className="text-foreground"
+          />
+        ),
         meta: {
           label: "Start Date",
         },
@@ -109,15 +108,13 @@ export function ContractsTable({
         header: ({ column }) => (
           <DataTableColumnHeader column={column} title="End Date" />
         ),
-        cell: ({ row }) => {
-          const date = row.getValue("endDate") as string | null;
-          if (!date) return <span className="text-muted-foreground">—</span>;
-          return (
-            <span className="text-sm">
-              {format(new Date(date), "MMM d, yyyy")}
-            </span>
-          );
-        },
+        cell: ({ row }) => (
+          <DateCell
+            value={row.getValue("endDate") as string | null}
+            calendarDate
+            className="text-foreground"
+          />
+        ),
         meta: {
           label: "End Date",
         },

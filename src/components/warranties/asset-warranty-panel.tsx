@@ -7,7 +7,7 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { Plus, Shield, Calendar, DollarSign } from "lucide-react";
-import { format } from "date-fns";
+import { formatCalendarDate } from "@/lib/utils/date-format";
 import { toast } from "sonner";
 
 import {
@@ -151,15 +151,8 @@ export function AssetWarrantyPanel({
                       <div className="text-muted-foreground flex items-center gap-2">
                         <Calendar className="h-4 w-4" />
                         <span>
-                          {format(
-                            new Date(activeWarranty.startDate),
-                            "MMM d, yyyy",
-                          )}{" "}
-                          →{" "}
-                          {format(
-                            new Date(activeWarranty.endDate),
-                            "MMM d, yyyy",
-                          )}
+                          {formatCalendarDate(activeWarranty.startDate)} →{" "}
+                          {formatCalendarDate(activeWarranty.endDate)}
                         </span>
                       </div>
                       {activeWarranty.cost && (
@@ -202,10 +195,7 @@ export function AssetWarrantyPanel({
                                 {warranty.policyReference || "No reference"}
                               </span>
                               <span className="text-muted-foreground text-xs">
-                                {format(
-                                  new Date(warranty.endDate),
-                                  "MMM d, yyyy",
-                                )}
+                                {formatCalendarDate(warranty.endDate)}
                               </span>
                             </div>
                             <WarrantyStatusBadge

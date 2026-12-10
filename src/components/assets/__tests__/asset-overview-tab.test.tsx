@@ -171,7 +171,7 @@ describe("AssetOverviewTab", () => {
       render(<AssetOverviewTab asset={createMockAsset()} />);
 
       expect(screen.getByText("Purchase Date")).toBeInTheDocument();
-      expect(screen.getByText("January 15, 2024")).toBeInTheDocument();
+      expect(screen.getByText("15/01/2024")).toBeInTheDocument();
     });
 
     it("should display the purchase cost", () => {

@@ -6,6 +6,7 @@
 
 import * as React from "react";
 import { format } from "date-fns";
+import { formatCalendarDate } from "@/lib/utils/date-format";
 import {
   Card,
   CardContent,
@@ -191,7 +192,7 @@ export function AssetOverviewTab({
                 Purchase Date
               </p>
               <p className="text-sm">
-                {format(new Date(asset.purchaseDate), "MMMM d, yyyy")}
+                {formatCalendarDate(asset.purchaseDate)}
               </p>
             </div>
           )}

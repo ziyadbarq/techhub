@@ -21,7 +21,11 @@ import { Mail, Calendar, Clock, Shield, Settings } from "lucide-react";
 import Link from "next/link";
 import { EmailVerificationBadge } from "@/components/auth/EmailVerificationBadge";
 import { VerifyEmailButton } from "@/components/auth/VerifyEmailButton";
-import { formatDate, formatDateTime } from "@/lib/utils/date-format";
+import {
+  formatCalendarDate,
+  formatDate,
+  formatDateTime,
+} from "@/lib/utils/date-format";
 import { loadProfileSummary } from "../shared/profile-summary";
 
 export const dynamic = "force-dynamic";
@@ -179,7 +183,7 @@ export default async function ProfilePage() {
               )}
               {person.hireDate && (
                 <p className="text-muted-foreground text-sm">
-                  Hired: {formatDate(person.hireDate)}
+                  Hired: {formatCalendarDate(person.hireDate)}
                 </p>
               )}
             </div>
