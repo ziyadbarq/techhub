@@ -155,6 +155,7 @@ export const NavigationContent = React.memo(function NavigationContent({
       <ScrollArea
         ref={scrollAreaRef}
         className="flex-1 px-3 py-4"
+        thumbClassName="bg-sidebar-foreground/20 hover:bg-sidebar-foreground/40"
         role="region"
         aria-label="Navigation menu"
       >

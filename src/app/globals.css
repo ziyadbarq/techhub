@@ -65,7 +65,12 @@
     color: var(--color-barq-black);
   }
 
-  /* Scrollbar styling */
+  /* Scrollbar styling
+     - Root (html) viewport scrollbar uses the dark obsidian chrome palette in
+       both light and dark themes so it blends seamlessly with the sticky dark
+       header and sidebar instead of showing a light strip beside the header.
+     - Inner scroll containers keep a subtle theme-aware thumb on a transparent
+       track so light cards/tables/modals stay clean. */
   ::-webkit-scrollbar {
     width: 8px;
     height: 8px;
@@ -77,20 +82,59 @@
 
   ::-webkit-scrollbar-thumb {
     background-color: color-mix(in oklch, var(--foreground) 22%, transparent);
-    border-radius: 0.25rem;
+    border-radius: 9999px;
   }
 
   ::-webkit-scrollbar-thumb:hover {
     background-color: color-mix(in oklch, var(--foreground) 40%, transparent);
   }
 
-  /* Dark mode specific scrollbar for better visibility */
+  /* Dark mode inner scrollbars */
   .dark ::-webkit-scrollbar-thumb {
     background-color: color-mix(in oklch, var(--foreground) 28%, transparent);
   }
 
   .dark ::-webkit-scrollbar-thumb:hover {
     background-color: var(--color-barq-yellow);
+  }
+
+  /* Root viewport scrollbar: obsidian chrome in both light and dark modes */
+  html::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+
+  html::-webkit-scrollbar-track {
+    background: var(--header);
+  }
+
+  html::-webkit-scrollbar-thumb {
+    background-color: oklch(1 0 0 / 28%);
+    border-radius: 9999px;
+    border: 2px solid var(--header);
+  }
+
+  html::-webkit-scrollbar-thumb:hover {
+    background-color: var(--color-barq-yellow);
+  }
+
+  /* Firefox fallback (scoped so Chromium keeps ::-webkit-scrollbar styling) */
+  @supports not selector(::-webkit-scrollbar) {
+    html {
+      scrollbar-width: thin;
+      scrollbar-color: oklch(1 0 0 / 28%) var(--header);
+    }
+
+    * {
+      scrollbar-width: thin;
+      scrollbar-color: color-mix(in oklch, var(--foreground) 22%, transparent)
+        transparent;
+    }
+
+    .dark * {
+      scrollbar-color: color-mix(in oklch, var(--foreground) 28%, transparent)
+        transparent;
+    }
   }
 }
 
