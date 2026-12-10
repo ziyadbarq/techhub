@@ -43,6 +43,11 @@ import type { ResetDatabaseResult } from "@/core/use-cases/system-setup";
 
 const SYSTEM_ADMIN_ROLE_NAME = "system-administrator";
 
+type SystemHealthStatus = Pick<
+  SystemHealthCheckDto,
+  "coreServicesHealthy" | "overall"
+>;
+
 async function ensureSystemHealthIntegrationModulesLoaded(): Promise<void> {
   getContainer();
 
@@ -507,6 +512,63 @@ export async function checkSystemHealthAction(): Promise<
     return handleControllerError(
       error,
       { function: "checkSystemHealthAction" },
+      "Failed to check system health",
+    );
+  }
+}
+
+const PUBLIC_HEALTH_STATUS_CACHE_MS = 15_000;
+let publicHealthStatusCache: {
+  expiresAt: number;
+  result: Promise<ActionResponse<SystemHealthStatus>>;
+} | null = null;
+
+/**
+ * Overall health status for callers without USERS_MANAGE.
+ * Runs the same checks as checkSystemHealthAction but returns only the
+ * status flags. Results are cached briefly so anonymous polling of the
+ * public health page does not run the probes on every request.
+ */
+export async function checkSystemHealthStatusAction(): Promise<
+  ActionResponse<SystemHealthStatus>
+> {
+  const now = Date.now();
+  if (publicHealthStatusCache && publicHealthStatusCache.expiresAt > now) {
+    return publicHealthStatusCache.result;
+  }
+
+  const result = runSystemHealthStatusCheck();
+  publicHealthStatusCache = {
+    expiresAt: now + PUBLIC_HEALTH_STATUS_CACHE_MS,
+    result,
+  };
+  return result;
+}
+
+async function runSystemHealthStatusCheck(): Promise<
+  ActionResponse<SystemHealthStatus>
+> {
+  try {
+    await ensureSystemHealthIntegrationModulesLoaded();
+
+    const container = getContainer();
+    const checkSystemHealth = container.get<CheckSystemHealthUseCase>(
+      DI_TOKENS.CheckSystemHealthUseCase,
+    );
+
+    const result = await checkSystemHealth.execute();
+
+    return {
+      success: true,
+      data: {
+        coreServicesHealthy: result.coreServicesHealthy,
+        overall: result.overall,
+      },
+    };
+  } catch (error) {
+    return handleControllerError(
+      error,
+      { function: "checkSystemHealthStatusAction" },
       "Failed to check system health",
     );
   }

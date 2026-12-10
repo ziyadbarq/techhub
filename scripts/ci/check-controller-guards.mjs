@@ -39,6 +39,10 @@ const ALLOWLIST = new Map([
     "first-run setup status check, no users exist yet",
   ],
   [
+    "setup.controller.ts:checkSystemHealthStatusAction",
+    "public overall health status only (flags, no details); callers needing details go through checkSystemHealthAction with USERS_MANAGE",
+  ],
+  [
     "setup.controller.ts:runSetupSeedAction",
     "first-run setup seed, guarded by zero-user check",
   ],

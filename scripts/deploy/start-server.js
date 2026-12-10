@@ -31,6 +31,7 @@ import { loadScriptEnv } from "../utils/load-env.js";
 
 const require = createRequire(import.meta.url);
 const fs = require("fs");
+const path = require("path");
 const { Pool } = pg;
 
 // Preserve shell env vars, then apply file precedence: .env < .env.production < .env.local
@@ -443,14 +444,39 @@ function startServer() {
     logWarning(`Killed previous process on port ${port} (PID: ${pid})`);
   }
 
-  serverProcess = spawn("npx", ["next", "start"], {
-    stdio: "inherit",
-    env: {
-      ...process.env,
-      NODE_ENV: process.env.NODE_ENV || "production",
-      PORT: port,
-    },
-  });
+  const rootDir = process.cwd();
+  const standaloneServer = path.join(rootDir, ".next", "standalone", "server.js");
+  if (fs.existsSync(standaloneServer)) {
+    const standaloneStatic = path.join(rootDir, ".next", "standalone", ".next", "static");
+    const rootStatic = path.join(rootDir, ".next", "static");
+    if (fs.existsSync(rootStatic) && !fs.existsSync(standaloneStatic)) {
+      fs.symlinkSync(rootStatic, standaloneStatic, "dir");
+    }
+    const standalonePublic = path.join(rootDir, ".next", "standalone", "public");
+    const rootPublic = path.join(rootDir, "public");
+    if (fs.existsSync(rootPublic) && !fs.existsSync(standalonePublic)) {
+      fs.symlinkSync(rootPublic, standalonePublic, "dir");
+    }
+
+    serverProcess = spawn(process.execPath, [standaloneServer], {
+      stdio: "inherit",
+      env: {
+        ...process.env,
+        NODE_ENV: process.env.NODE_ENV || "production",
+        PORT: port,
+        HOSTNAME: process.env.HOSTNAME || "0.0.0.0",
+      },
+    });
+  } else {
+    serverProcess = spawn("npx", ["next", "start"], {
+      stdio: "inherit",
+      env: {
+        ...process.env,
+        NODE_ENV: process.env.NODE_ENV || "production",
+        PORT: port,
+      },
+    });
+  }
 
   serverProcess.on("error", (error) => {
     logError(`Server failed to start: ${error.message}`);

@@ -214,7 +214,7 @@ export function SystemHealthPage() {
           return;
         }
 
-        if (!payload.success || !payload.data) {
+        if (!payload.success) {
           setHealth({
             status: payload.status ?? "error",
             checkedAt: payload.checkedAt,
@@ -223,6 +223,7 @@ export function SystemHealthPage() {
           return;
         }
 
+        // Callers without USERS_MANAGE get the overall status only (data undefined)
         setHealth({
           status: payload.status,
           checkedAt: payload.checkedAt,
@@ -547,6 +548,16 @@ export function SystemHealthPage() {
             <AlertCircle className="h-4 w-4" />
             <AlertTitle>Unable to load health status</AlertTitle>
             <AlertDescription>{health.error}</AlertDescription>
+          </Alert>
+        ) : null}
+
+        {!health.error && health.status !== "checking" && !health.data ? (
+          <Alert>
+            <ShieldCheck className="h-4 w-4" />
+            <AlertTitle>Overall status only</AlertTitle>
+            <AlertDescription>
+              Detailed diagnostics are available to signed-in administrators.
+            </AlertDescription>
           </Alert>
         ) : null}
 

@@ -391,7 +391,7 @@ import { PERMISSIONS } from "@/core/domain/value-objects/permission-key";
 
 ### Layer 2: Route Proxy (Optional)
 
-**Location**: `proxy.ts`, `src/config/protected-routes.ts`
+**Location**: `src/proxy.ts`, `src/config/protected-routes.ts`
 
 Next.js proxy (formerly middleware) can check basic authentication, but full permission checks should happen in server actions/use cases for performance.
 

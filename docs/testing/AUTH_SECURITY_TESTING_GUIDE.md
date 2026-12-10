@@ -535,7 +535,7 @@ DELETE FROM "accounts";
 
 **Solution**:
 
-1. Verify `proxy.ts` is at project root (not in `src/`)
+1. Verify `proxy.ts` is in `src/` (beside `app/`). A root-level file is ignored; check `.next/server/functions-config-manifest.json` for `/_middleware`
 2. Check matcher configuration
 3. Restart dev server
 4. Clear Next.js cache: `rm -rf .next`

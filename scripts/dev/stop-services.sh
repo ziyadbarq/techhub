@@ -1,15 +1,15 @@
-#!/bin/bash
+#!/usr/bin/env bash
 # Master stop switch for techhub services
-# Usage: ./scripts/stop-services.sh [--force] [--debug]
-#
-# The nuclear option: fuser -k is the only reliable way to kill processes
-# on the port when aaPanel or other managers are involved.
+# Usage: ./scripts/dev/stop-services.sh [--force] [--debug]
 
 set +e  # Don't exit on error - we want to try all stop methods
 
-# Load environment variables from .env.local (for PORT)
+# Load PORT from .env.local safely (never run bare `export` which prints all env vars/secrets)
 if [ -f .env.local ]; then
-    export $(grep -E '^PORT=' .env.local | xargs 2>/dev/null) 2>/dev/null
+    PORT_LINE=$(grep -E '^PORT=' .env.local | tail -n 1 || true)
+    if [ -n "$PORT_LINE" ]; then
+        export "$PORT_LINE"
+    fi
 fi
 
 # Parse flags
@@ -42,26 +42,29 @@ echo "Target port: $APP_PORT"
 echo ""
 
 # ========================================
-# Step 1: NUCLEAR OPTION - fuser -k (most reliable)
+# Step 1: Kill processes listening on target port (lsof)
 # ========================================
-echo "Step 1: Killing processes on port $APP_PORT (fuser)..."
+echo "Step 1: Killing processes on port $APP_PORT..."
 
-if command -v fuser &> /dev/null; then
-    # Try without sudo first
-    fuser -k "$APP_PORT/tcp" 2>/dev/null && echo "  - Killed processes on port $APP_PORT"
-
-    # Small delay to let processes die
-    sleep 1
-
-    # Check if port is still in use, try with sudo
-    if fuser "$APP_PORT/tcp" 2>/dev/null; then
-        echo "  - Port still in use, trying with sudo..."
-        sudo fuser -k "$APP_PORT/tcp" 2>/dev/null && echo "  - Killed processes with sudo"
+if command -v lsof &> /dev/null; then
+    PORT_PIDS=$(lsof -ti :"$APP_PORT" 2>/dev/null || true)
+    if [ -n "$PORT_PIDS" ]; then
+        SIGNAL="-TERM"
+        if [ "$FORCE_MODE" = true ]; then
+            SIGNAL="-9"
+        fi
+        for PID in $PORT_PIDS; do
+            kill "$SIGNAL" "$PID" 2>/dev/null && echo "  - Killed process on port $APP_PORT (PID: $PID)"
+        done
+        sleep 1
+    fi
+    if lsof -ti :"$APP_PORT" >/dev/null 2>&1; then
+        echo "  - Port $APP_PORT still in use after initial signal"
     else
         echo "  - Port $APP_PORT is now free"
     fi
 else
-    echo "  - fuser not available, skipping"
+    echo "  - lsof not available, skipping"
 fi
 
 # ========================================
@@ -114,31 +117,18 @@ done
 echo "  - Process cleanup done"
 
 # ========================================
-# Step 4: Final verification with fuser again
+# Step 4: Final verification
 # ========================================
 echo ""
 echo "Step 4: Final verification..."
 sleep 1
 
-if command -v fuser &> /dev/null; then
-    if fuser "$APP_PORT/tcp" 2>/dev/null; then
-        echo "  WARNING: Port $APP_PORT still in use!"
-        echo "  Attempting final kill with sudo..."
-        sudo fuser -k "$APP_PORT/tcp" 2>/dev/null
-        sleep 1
-
-        if fuser "$APP_PORT/tcp" 2>/dev/null; then
-            echo ""
-            echo "ERROR: Could not free port $APP_PORT"
-            echo "Manual intervention required: sudo fuser -k $APP_PORT/tcp"
-            exit 1
-        fi
-    fi
-fi
-
-# Final check with ss/netstat
 PORT_FREE=true
-if command -v ss &> /dev/null; then
+if command -v lsof &> /dev/null; then
+    if lsof -ti :"$APP_PORT" >/dev/null 2>&1; then
+        PORT_FREE=false
+    fi
+elif command -v ss &> /dev/null; then
     if ss -tlnp 2>/dev/null | grep -q ":$APP_PORT "; then
         PORT_FREE=false
     fi
@@ -154,6 +144,6 @@ if [ "$PORT_FREE" = true ]; then
     exit 0
 else
     echo "WARNING: Port $APP_PORT may still be in use"
-    echo "Try manually: sudo fuser -k $APP_PORT/tcp"
+    echo "Inspect with: lsof -i :$APP_PORT"
     exit 1
 fi

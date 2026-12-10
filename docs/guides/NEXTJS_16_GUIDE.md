@@ -24,7 +24,7 @@ This project uses **Next.js 16.0** with major changes:
 - **Turbopack is now default**: No `--turbopack` flag needed
 - **React 19.2 integrated**: Latest React features built-in
 - **Async Request APIs fully enforced**: Breaking change for `params`, `searchParams`, `cookies()`, `headers()`, `draftMode()`
-- **Proxy Convention**: New `proxy.ts` replaces `middleware.ts`
+- **Proxy Convention**: New `proxy.ts` replaces `middleware.ts`. Place it in `src/` next to `app/`; a root-level file is not registered
 - **Improved build performance**: Faster builds and better tree-shaking
 
 ### Tech Stack Integration

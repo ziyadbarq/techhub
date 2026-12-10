@@ -669,6 +669,13 @@ export const PUBLIC_ROUTES = [
   "/register",
   "/setup",
   "/unauthorized",
+  "/forgot-password",
+  "/reset-password",
+  "/verify-email",
+  "/auth/two-factor",
+  "/auth/blocked",
+  "/maintenance",
+  "/feature-disabled",
   "/api/auth",
   "/api/health",
   "/health",
@@ -683,8 +690,8 @@ export function isPublicRoute(pathname: string): boolean {
     if (route === "/") {
       return pathname === "/";
     }
-    // For other routes, require exact match or path segment boundary
-    return pathname === route || pathname.startsWith(`${route}/`);
+    // For other routes, match exact or startsWith pattern
+    return pathname === route || pathname.startsWith(route);
   });
 }
 

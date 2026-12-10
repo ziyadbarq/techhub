@@ -8,12 +8,14 @@ service IDs are:
 
 | Service | ID | Ownership |
 | --- | --- | --- |
-| Local application | `techhub-local` | User-managed, monitor only |
+| Local application | `techhub-local` | User-managed or controlled via `scripts/dev/switchboard-local-app.sh` |
 | PostgreSQL | `postgres` | Shared Postgres.app instance, start/stop controls |
 | Redis | `techhub-redis` | Shared local instance, start/stop controls |
 | Queue worker | `techhub-worker` | On-demand user LaunchAgent, start/stop controls |
 
-The local application is not controlled by Switchboard. The PostgreSQL probe
+To let Switchboard start, stop, restart, or rebuild the local production build (`next start` via `scripts/deploy/start-server.js --skip-worker`), point `techhub-local` actions at `scripts/dev/switchboard-local-app.sh` with args `["start"]`, `["stop"]`, `["restart"]`, and `["rebuild"]` (for the `update` action, which runs `npm run build:fast` then restarts; logs to `local/logs/web.log`).
+
+The PostgreSQL probe
 uses Postgres.app 17's `pg_isready`; update the probes and controls if the
 Postgres.app major version or data directory changes. Redis is checked with
 `redis-cli -e ping`. Use application readiness to verify the configured
@@ -27,9 +29,10 @@ automation: it is managed by the user.
 ## Health and triage
 
 - `/api/health` is liveness; `/api/health?mode=ready` checks core readiness.
-- `/api/system-health` also reports optional components and the maintenance
-  worker. A `degraded` response can still have HTTP 200; inspect the `status`
-  field as well as the HTTP status.
+- `/api/system-health` covers optional components and the maintenance worker.
+  Anonymous callers receive only the overall `status`; component details
+  require the `USERS_MANAGE` permission. A `degraded` response can still have
+  HTTP 200; inspect the `status` field as well as the HTTP status.
 - Open `/setup` or the authenticated system health page to identify a failing
   component. Run `npm run worker:health` to inspect queue and worker status.
   The command reports diagnostics but a successful exit does not guarantee a

@@ -9,7 +9,7 @@ import { logger } from "@/lib/logger";
 import { getContainer } from "@/di/container";
 import { DI_TOKENS } from "@/di/types";
 import type { IFeatureFlagRepository } from "@/core/repositories/feature-flag.repository.interface";
-import { getRedis } from "@/lib/redis";
+import { getRedis, isRedisReady } from "@/lib/redis";
 import type { FeatureFlagKey } from "./feature-flag-keys";
 
 const moduleLogger = logger.scope("FeatureFlags");
@@ -27,6 +27,15 @@ async function getCachedFeatureState(featureName: string): Promise<boolean> {
 
   try {
     const redis = await getRedis();
+
+    // If Redis is still connecting (e.g. during worker startup), fall back to DB without logging a cache error
+    if (!isRedisReady(redis)) {
+      const container = getContainer();
+      const repo = container.get<IFeatureFlagRepository>(
+        DI_TOKENS.IFeatureFlagRepository,
+      );
+      return await repo.isFeatureEnabled(upperName);
+    }
 
     // Try to get from cache
     const cached = await redis.get(cacheKey);
@@ -156,6 +165,15 @@ export async function getEnabledFeatures(): Promise<Set<string>> {
 
   try {
     const redis = await getRedis();
+
+    // Redis not ready yet (or down): read from the database without logging a cache error
+    if (!isRedisReady(redis)) {
+      const container = getContainer();
+      const repo = container.get<IFeatureFlagRepository>(
+        DI_TOKENS.IFeatureFlagRepository,
+      );
+      return await repo.getEnabledFeatureNames();
+    }
 
     // Try to get from cache
     const cached = await redis.get(cacheKey);

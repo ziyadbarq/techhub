@@ -147,7 +147,7 @@ See **[docs/README.md](docs/README.md)** for full documentation index (Architect
 - ALWAYS await: `params`, `searchParams`, `cookies()`, `headers()`, `draftMode()`
 - Server: `const params = await props.params;` | Client: `useParams()` (no await)
 - Set `dynamic = "force-dynamic"` for pages using auth/session
-- Use `proxy.ts` at project root (NOT `middleware.ts`)
+- Use `src/proxy.ts` (NOT `middleware.ts`). It must live in `src/` beside `app/`; a root-level `proxy.ts` is silently ignored by the build. API routes bypass the cookie redirect and enforce their own auth
 - See [NEXTJS_16_GUIDE.md](docs/guides/NEXTJS_16_GUIDE.md)
 
 **Type Safety & UI**:

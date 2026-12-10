@@ -121,6 +121,7 @@ export function Logo({
         priority={priority}
         loading={priority ? "eager" : undefined}
         onError={() => useFallback && setError(true)}
+        unoptimized
         className="object-contain"
         style={{ width: "auto", height: "auto" }}
       />
@@ -148,6 +149,7 @@ export function SimpleLogoBlack({
       alt="barq logo"
       width={width}
       height={height}
+      unoptimized
       className={cn("object-contain", className)}
       style={{ width: "auto", height: "auto" }}
     />
@@ -165,6 +167,7 @@ export function SimpleLogoWhite({
       alt="barq logo"
       width={width}
       height={height}
+      unoptimized
       className={cn("object-contain", className)}
       style={{ width: "auto", height: "auto" }}
     />

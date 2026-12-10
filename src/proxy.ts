@@ -33,6 +33,10 @@ import { withRequestContext, generateRequestId } from "@/lib/request-context";
  * Check if user has a Better Auth session cookie
  * (Lightweight check for proxy routing - full validation happens in server components)
  */
+// Static assets in public/ and metadata files (not dynamic page routes like /users/a@barq.com)
+const STATIC_FILE_PATH =
+  /\.(?:png|jpe?g|gif|svg|webp|ico|avif|bmp|css|js|mjs|map|woff2?|ttf|eot|otf|txt|xml|json|webmanifest)$/i;
+
 function hasSessionCookie(request: NextRequest): boolean {
   // Cookie name depends on the deployment scheme (see cookie-names.ts)
   return SESSION_COOKIE_NAMES.some(
@@ -62,6 +66,14 @@ export async function proxy(request: NextRequest) {
       // userId will be added later via updateRequestContext() after session check
     },
     async () => {
+      // API routes enforce their own auth (session, permission, or token secret).
+      // A page-style login redirect would break token callers such as cron and events.
+      // Static files (public/, e.g. /logos/*) must stay reachable without a session;
+      // the image optimizer fetches them over HTTP without cookies.
+      if (pathname.startsWith("/api/") || STATIC_FILE_PATH.test(pathname)) {
+        return NextResponse.next();
+      }
+
       // Redirect authenticated users from landing page to dashboard
       if (pathname === "/" && hasSessionCookie(request)) {
         return NextResponse.redirect(new URL("/dashboard", request.url));

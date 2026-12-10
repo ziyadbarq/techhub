@@ -14,6 +14,7 @@ import {
   checkFirstAdminAction,
   assignFirstAdminAction,
   checkSystemHealthAction,
+  checkSystemHealthStatusAction,
 } from "../setup.controller";
 
 const {
@@ -502,6 +503,44 @@ describe("Setup Controller", () => {
       if (!result.success) {
         expect(result.error).toBe("Admin role already assigned");
       }
+    });
+  });
+
+  describe("checkSystemHealthStatusAction", () => {
+    it("returns only overall flags and reuses a recent result", async () => {
+      mockCheckSystemHealthUseCase.execute.mockResolvedValue({
+        database: { connected: true, message: "Connected" },
+        redis: { connected: true, message: "Connected" },
+        environment: { valid: true, missing: [] },
+        migrations: { applied: true, pending: 0, message: "ok" },
+        seeding: {
+          initialized: true,
+          organizationUnits: 1,
+          locations: 1,
+          vendors: 1,
+          featureFlags: 1,
+          services: 0,
+        },
+        worker: { active: true, queue: "maintenance" },
+        msGraphSSO: { configured: false, connected: false },
+        intune: { configured: false, connected: false },
+        email: { configured: false, connected: false },
+        buildInfo: { version: "dev" },
+        overall: false,
+        coreServicesHealthy: true,
+        integrationsHealthy: true,
+      });
+
+      const first = await checkSystemHealthStatusAction();
+      const second = await checkSystemHealthStatusAction();
+
+      expect(first).toEqual({
+        success: true,
+        data: { coreServicesHealthy: true, overall: false },
+      });
+      expect(second).toEqual(first);
+      expect(mockCheckSystemHealthUseCase.execute).toHaveBeenCalledTimes(1);
+      expect(mockRequirePermission).not.toHaveBeenCalled();
     });
   });
 
