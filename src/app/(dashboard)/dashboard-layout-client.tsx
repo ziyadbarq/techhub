@@ -23,8 +23,7 @@ export function DashboardLayoutClient({
   initialEnabledFeatures?: string[];
 }) {
   const pathname = usePathname();
-  const hideSidebar =
-    pathname?.startsWith("/settings") || pathname?.startsWith("/docs");
+  const hideSidebar = pathname?.startsWith("/docs");
 
   const isDocsPage = pathname?.startsWith("/docs");
 

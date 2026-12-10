@@ -10,14 +10,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import {
-  User,
-  Settings,
-  LogOut,
-  Search,
-  House,
-  ChevronRight,
-} from "lucide-react";
+import { User, LogOut, Search, House, ChevronRight } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import { authClient } from "@/lib/auth/client";
 import Link from "next/link";
@@ -33,6 +26,7 @@ export function Header() {
 
   // Memoize breadcrumb calculation - only recalculate when pathname changes
   const isDocsRoute = pathname?.startsWith("/docs");
+  const isSidebarHidden = isDocsRoute;
 
   const breadcrumbs = useMemo(() => {
     // Filter out "dashboard" since we always add it as the first breadcrumb
@@ -191,7 +185,7 @@ export function Header() {
         )}
       </nav>
 
-      {/* User Actions */}
+      {/* Header Actions: Search & Notifications always here; Theme & User Menu only when Sidebar is hidden */}
       <div className="flex items-center gap-2">
         {/* Search Button */}
         <Button
@@ -213,40 +207,43 @@ export function Header() {
         {/* Central notification bell for TechHub's workflow messages. */}
         <NotificationBell />
 
-        {/* Theme Toggle */}
-        <ThemeToggle className="text-header-muted hover:text-header-foreground hover:bg-header-accent h-12 w-12 md:h-9 md:w-9" />
+        {isSidebarHidden && (
+          <>
+            {/* Theme Toggle */}
+            <ThemeToggle className="text-header-muted hover:text-header-foreground hover:bg-header-accent h-12 w-12 md:h-9 md:w-9" />
 
-        {/* User Menu */}
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild suppressHydrationWarning>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="text-header-muted hover:text-header-foreground hover:bg-header-accent h-12 w-12 rounded-full md:h-9 md:w-9"
-              aria-label="Open user menu"
-            >
-              <User className="h-5 w-5" />
-              <span className="sr-only">User menu</span>
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-56">
-            <DropdownMenuLabel>My Account</DropdownMenuLabel>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem onClick={() => router.push("/profile")}>
-              <User className="mr-2 h-4 w-4" />
-              <span>Profile</span>
-            </DropdownMenuItem>
-            <DropdownMenuItem onClick={() => router.push("/settings")}>
-              <Settings className="mr-2 h-4 w-4" />
-              <span>Settings</span>
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem onClick={handleSignOut}>
-              <LogOut className="mr-2 h-4 w-4" />
-              <span>Log out</span>
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+            {/* User Menu */}
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild suppressHydrationWarning>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="text-header-muted hover:text-header-foreground hover:bg-header-accent h-12 w-12 rounded-full md:h-9 md:w-9"
+                  aria-label="Open user menu"
+                >
+                  <User className="h-5 w-5" />
+                  <span className="sr-only">User menu</span>
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-56">
+                <DropdownMenuLabel>My Account</DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onClick={() => router.push("/profile")}>
+                  <User className="mr-2 h-4 w-4" />
+                  <span>Profile &amp; Settings</span>
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  onClick={handleSignOut}
+                  className="hover:bg-destructive/10 hover:text-destructive focus:bg-destructive/10 focus:text-destructive"
+                >
+                  <LogOut className="mr-2 h-4 w-4" />
+                  <span>Log out</span>
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </>
+        )}
       </div>
     </header>
   );

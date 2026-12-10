@@ -293,48 +293,87 @@ export function SettingsForm({ user }: SettingsFormProps) {
                   </div>
                 ) : attachmentsEnabled ? (
                   /* Case 2: Email/Password User + ATTACHMENTS Enabled */
-                  <div className="space-y-4">
-                    <div className="space-y-2">
-                      <Label>Upload Photo</Label>
-                      <div className="flex gap-2">
-                        <input
-                          ref={fileInputRef}
-                          type="file"
-                          accept="image/jpeg,image/jpg,image/png,image/webp"
-                          onChange={handleFileUpload}
-                          disabled={isUploadingPhoto}
-                          className="hidden"
-                          id="photo-upload"
-                        />
-                        <Button
-                          type="button"
-                          variant="outline"
-                          onClick={() => fileInputRef.current?.click()}
-                          disabled={isUploadingPhoto}
-                          className="w-full sm:w-auto"
-                        >
-                          {isUploadingPhoto ? (
-                            <>
-                              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                              Uploading...
-                            </>
-                          ) : (
-                            <>
-                              <Upload className="mr-2 h-4 w-4" />
-                              Choose File
-                            </>
-                          )}
-                        </Button>
-                      </div>
-                      <p className="text-muted-foreground text-sm">
-                        Upload a custom photo (JPEG, PNG, WebP - max 5MB)
-                      </p>
-                    </div>
+                  <div className="space-y-3">
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      accept="image/jpeg,image/jpg,image/png,image/webp"
+                      onChange={handleFileUpload}
+                      disabled={isUploadingPhoto}
+                      className="hidden"
+                      id="photo-upload"
+                    />
 
-                    {/* Show current upload status if user has uploaded avatar */}
-                    {user.image?.includes("/avatars/") && (
-                      <div className="space-y-2">
-                        <Label>Current Avatar</Label>
+                    {!user.image?.includes("/avatars/") ? (
+                      <FormField
+                        control={form.control}
+                        name="image"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Profile Photo or Image URL</FormLabel>
+                            <div className="flex items-center gap-2">
+                              <FormControl>
+                                <Input
+                                  placeholder="https://example.com/avatar.jpg"
+                                  disabled={isLoading || isUploadingPhoto}
+                                  className="flex-1"
+                                  {...field}
+                                />
+                              </FormControl>
+                              <Button
+                                type="button"
+                                variant="outline"
+                                onClick={() => fileInputRef.current?.click()}
+                                disabled={isUploadingPhoto}
+                                className="shrink-0"
+                              >
+                                {isUploadingPhoto ? (
+                                  <>
+                                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                    Uploading...
+                                  </>
+                                ) : (
+                                  <>
+                                    <Upload className="mr-2 h-4 w-4" />
+                                    Upload
+                                  </>
+                                )}
+                              </Button>
+                            </div>
+                            <FormDescription>
+                              Paste a direct image URL or upload a photo (JPEG,
+                              PNG, WebP - max 5MB)
+                            </FormDescription>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                    ) : (
+                      <div className="space-y-3">
+                        <div className="flex items-center gap-2">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            onClick={() => fileInputRef.current?.click()}
+                            disabled={isUploadingPhoto}
+                          >
+                            {isUploadingPhoto ? (
+                              <>
+                                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                Uploading...
+                              </>
+                            ) : (
+                              <>
+                                <Upload className="mr-2 h-4 w-4" />
+                                Change Photo
+                              </>
+                            )}
+                          </Button>
+                          <p className="text-muted-foreground text-sm">
+                            JPEG, PNG, WebP - max 5MB
+                          </p>
+                        </div>
+
                         <Alert>
                           <CheckCircle2 className="h-4 w-4" />
                           <AlertDescription className="flex items-center justify-between">
@@ -390,30 +429,6 @@ export function SettingsForm({ user }: SettingsFormProps) {
                           </AlertDescription>
                         </Alert>
                       </div>
-                    )}
-
-                    {/* Optional: URL input (hidden when using uploaded avatar) */}
-                    {!user.image?.includes("/avatars/") && (
-                      <FormField
-                        control={form.control}
-                        name="image"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>Or use Image URL</FormLabel>
-                            <FormControl>
-                              <Input
-                                placeholder="https://example.com/avatar.jpg"
-                                disabled={isLoading || isUploadingPhoto}
-                                {...field}
-                              />
-                            </FormControl>
-                            <FormDescription>
-                              Alternatively, provide a direct image URL
-                            </FormDescription>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
                     )}
                   </div>
                 ) : (
