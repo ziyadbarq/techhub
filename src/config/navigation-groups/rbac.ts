@@ -13,6 +13,7 @@
 import {
   AlertCircle,
   BarChart3,
+  BellRing,
   Shield,
   ShieldCheck,
   UserPlus,
@@ -64,6 +65,14 @@ export const rbacNavGroup: NavGroup = {
       icon: AlertCircle,
       description: "View audit logs of all RBAC changes",
       permission: PERMISSIONS.AUDIT_LOGS_VIEW,
+      featureFlag: "RBAC",
+    },
+    {
+      title: "System Alerts",
+      href: "/admin/alerts",
+      icon: BellRing,
+      description: "Review system warnings and errors and acknowledge them",
+      permission: PERMISSIONS.SYSTEM_ALERTS_VIEW,
       featureFlag: "RBAC",
     },
     {

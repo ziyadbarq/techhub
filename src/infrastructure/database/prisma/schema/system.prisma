@@ -109,3 +109,39 @@ model SystemSetting {
   @@index([key])
   @@map("system_settings")
 }
+
+// ============================================
+// ADMIN ALERTS (system errors and warnings for administrators)
+// ============================================
+// Written by the logger sink for every warn/error that is not an expected
+// client error. Rows are deduplicated by fingerprint: each recurrence bumps
+// occurrenceCount and replaces the stored context with the latest one.
+
+model AdminAlert {
+  id               String           @id @default(cuid())
+  fingerprint      String           @unique
+  level            AdminAlertLevel
+  source           String
+  message          String           @db.Text
+  context          Json?
+  status           AdminAlertStatus @default(OPEN)
+  occurrenceCount  Int              @default(1)
+  firstSeenAt      DateTime         @default(now())
+  lastSeenAt       DateTime         @default(now())
+  acknowledgedAt   DateTime?
+  acknowledgedById String?
+
+  @@index([status, lastSeenAt])
+  @@index([level])
+  @@map("admin_alerts")
+}
+
+enum AdminAlertLevel {
+  WARN
+  ERROR
+}
+
+enum AdminAlertStatus {
+  OPEN
+  ACKNOWLEDGED
+}

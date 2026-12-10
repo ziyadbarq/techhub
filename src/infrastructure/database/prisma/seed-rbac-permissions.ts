@@ -184,6 +184,18 @@ const BASE_PERMISSIONS: PermissionDefinition[] = [
   }),
 
   // ==========================================
+  // System Alerts
+  // ==========================================
+  createPermission("system-alerts", "view", {
+    displayName: "View System Alerts",
+    description: "View warnings and errors recorded for administrators",
+  }),
+  createPermission("system-alerts", "manage", {
+    displayName: "Manage System Alerts",
+    description: "Acknowledge system alerts",
+  }),
+
+  // ==========================================
   // Settings
   // ==========================================
   createPermission("settings", "view", {

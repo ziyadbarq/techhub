@@ -526,7 +526,7 @@ The application follows **Clean Architecture** (Robert C. Martin) with 5 distinc
 
 **Dependencies point inward.** Outer layers may depend on inner layers; inner layers never depend on outer ones.
 
-The boundaries are enforced by `no-restricted-imports` in `eslint.config.mjs`. `error` fails `npm run lint`; `warn` marks violations still being migrated.
+The boundaries are enforced by `no-restricted-imports` in `eslint.config.mjs`. `error` fails `npm run lint`; `warn` reports a violation without failing the lint run.
 
 | Files                       | May import                                                                                       | Must not import                                                                                                                                                    | Severity                           |
 | --------------------------- | ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------- |
@@ -535,7 +535,7 @@ The boundaries are enforced by `no-restricted-imports` in `eslint.config.mjs`. `
 | `src/interface-adapters/**` | Use cases, domain, `@/lib`, `@/di`                                                               | `@/infrastructure`, `@/app`                                                                                                                                        | error                              |
 | `src/infrastructure/**`     | Domain, use-case contracts                                                                       | `@/interface-adapters`, `@/app`                                                                                                                                    | error                              |
 | `src/lib/**`                | Shared helpers, domain value objects                                                             | `@/interface-adapters`, `@/infrastructure`, `@/app`                                                                                                                | warn                               |
-| `src/app/**`                | Controllers, queries, commands, `@/lib`, domain value objects and enums, `*.interface` contracts | `@/core/use-cases`, `@/core/repositories`, `@/core/services` (except `*.interface`), entities and events, `@/infrastructure`                                       | warn                               |
+| `src/app/**`                | Controllers, queries, commands, `@/lib`, domain value objects and enums, `*.interface` contracts | `@/core/use-cases`, `@/core/repositories`, `@/core/services` (except `*.interface`), entities and events, `@/infrastructure`                                       | error                              |
 
 Rules of thumb:
 
@@ -2755,6 +2755,10 @@ export async function createTaskAction(
 - Domain errors (ValidationError, NotFoundError)
 - Prisma errors
 - Unknown errors
+
+### Admin Alerts
+
+Warnings and errors are persisted to the admin alerts inbox at `/admin/alerts`. The controller error handler marks expected client errors (validation, domain, foreign key and authorization) with `skipAdminAlert: true`, so they stay out of the inbox. Recording is deduplicated by level, source and message, so keep log messages constant and put dynamic values in the context. Full rules are in [LOGGING.md](LOGGING.md#admin-alerts).
 
 ### UI Error Handling
 

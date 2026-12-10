@@ -484,6 +484,7 @@ export const ModelName = {
   FeatureFlag: 'FeatureFlag',
   FeatureFlagAuditLog: 'FeatureFlagAuditLog',
   SystemSetting: 'SystemSetting',
+  AdminAlert: 'AdminAlert',
   AuditEntry: 'AuditEntry',
   FieldHistoryEntry: 'FieldHistoryEntry',
   AssigneeSnapshot: 'AssigneeSnapshot',
@@ -526,7 +527,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "accessService" | "accessServiceAssignee" | "accessServiceRequestSnapshot" | "accessServiceSnapshotAssignee" | "requesterIdentitySnapshot" | "assetCategory" | "assetCategoryField" | "assetModel" | "stockLocation" | "stockMovement" | "asset" | "assetAssignment" | "warranty" | "attachmentType" | "attachment" | "user" | "account" | "session" | "verification" | "twoFactor" | "userPreferences" | "databaseBackup" | "cIClass" | "cIClassField" | "configurationItem" | "relationshipType" | "relationshipTypeScope" | "cIRelationship" | "ociSyncLog" | "contractType" | "contract" | "contractLinkedObject" | "assetDisposal" | "disposalApproval" | "disposalDocument" | "organizationUnit" | "person" | "location" | "vendor" | "vendorContact" | "exchangeRate" | "lifecycleModel" | "lifecycleState" | "lifecycleTransition" | "fieldDefinition" | "fieldTemplate" | "fieldTemplateItem" | "dataDomain" | "dataOwnership" | "verificationCampaign" | "verificationItem" | "auditLogEntry" | "intuneDevice" | "intuneComplianceHistory" | "intuneSyncLog" | "assetKit" | "assetKitItem" | "assetKitCheckout" | "assetKitCheckoutItem" | "knowledgeArticle" | "knowledgeRevision" | "knowledgeAcknowledgement" | "knowledgeFolder" | "knowledgeFolderOwner" | "licenseProduct" | "licenseProductField" | "licenseEntitlement" | "licenseAllocation" | "licenseAddon" | "licenseEntitlementAddon" | "maintenanceSchedule" | "maintenanceRecord" | "role" | "permission" | "rolePermission" | "userRole" | "auditLog" | "codeSequence" | "reportSchedule" | "request" | "requestFieldValue" | "stepInstance" | "requestLink" | "requestComment" | "requestAttachment" | "savedFilter" | "assetReservation" | "assetReservationConflict" | "businessProcess" | "service" | "serviceOwnership" | "serviceInfrastructure" | "serviceAsset" | "serviceRelationship" | "serviceHealthHistory" | "serviceSlaMetric" | "task" | "featureFlag" | "featureFlagAuditLog" | "systemSetting" | "auditEntry" | "fieldHistoryEntry" | "assigneeSnapshot" | "sLAEvent" | "sLAEscalationLog" | "notification" | "workflowEmailSetting" | "emailActionToken" | "calendar" | "maintenanceWindow" | "blackoutPeriod" | "holdReason" | "outcomeCode" | "delegation" | "watcher" | "watcherSubscription" | "watcherChannelPreference" | "form" | "formNotificationBinding" | "formVersion" | "formField" | "workflowDefinition" | "workflowVersion" | "workflowStep" | "rejectionPolicy" | "emailTemplate" | "formMember"
+    modelProps: "accessService" | "accessServiceAssignee" | "accessServiceRequestSnapshot" | "accessServiceSnapshotAssignee" | "requesterIdentitySnapshot" | "assetCategory" | "assetCategoryField" | "assetModel" | "stockLocation" | "stockMovement" | "asset" | "assetAssignment" | "warranty" | "attachmentType" | "attachment" | "user" | "account" | "session" | "verification" | "twoFactor" | "userPreferences" | "databaseBackup" | "cIClass" | "cIClassField" | "configurationItem" | "relationshipType" | "relationshipTypeScope" | "cIRelationship" | "ociSyncLog" | "contractType" | "contract" | "contractLinkedObject" | "assetDisposal" | "disposalApproval" | "disposalDocument" | "organizationUnit" | "person" | "location" | "vendor" | "vendorContact" | "exchangeRate" | "lifecycleModel" | "lifecycleState" | "lifecycleTransition" | "fieldDefinition" | "fieldTemplate" | "fieldTemplateItem" | "dataDomain" | "dataOwnership" | "verificationCampaign" | "verificationItem" | "auditLogEntry" | "intuneDevice" | "intuneComplianceHistory" | "intuneSyncLog" | "assetKit" | "assetKitItem" | "assetKitCheckout" | "assetKitCheckoutItem" | "knowledgeArticle" | "knowledgeRevision" | "knowledgeAcknowledgement" | "knowledgeFolder" | "knowledgeFolderOwner" | "licenseProduct" | "licenseProductField" | "licenseEntitlement" | "licenseAllocation" | "licenseAddon" | "licenseEntitlementAddon" | "maintenanceSchedule" | "maintenanceRecord" | "role" | "permission" | "rolePermission" | "userRole" | "auditLog" | "codeSequence" | "reportSchedule" | "request" | "requestFieldValue" | "stepInstance" | "requestLink" | "requestComment" | "requestAttachment" | "savedFilter" | "assetReservation" | "assetReservationConflict" | "businessProcess" | "service" | "serviceOwnership" | "serviceInfrastructure" | "serviceAsset" | "serviceRelationship" | "serviceHealthHistory" | "serviceSlaMetric" | "task" | "featureFlag" | "featureFlagAuditLog" | "systemSetting" | "adminAlert" | "auditEntry" | "fieldHistoryEntry" | "assigneeSnapshot" | "sLAEvent" | "sLAEscalationLog" | "notification" | "workflowEmailSetting" | "emailActionToken" | "calendar" | "maintenanceWindow" | "blackoutPeriod" | "holdReason" | "outcomeCode" | "delegation" | "watcher" | "watcherSubscription" | "watcherChannelPreference" | "form" | "formNotificationBinding" | "formVersion" | "formField" | "workflowDefinition" | "workflowVersion" | "workflowStep" | "rejectionPolicy" | "emailTemplate" | "formMember"
     txIsolationLevel: TransactionIsolationLevel
   }
   model: {
@@ -7930,6 +7931,80 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         }
       }
     }
+    AdminAlert: {
+      payload: Prisma.$AdminAlertPayload<ExtArgs>
+      fields: Prisma.AdminAlertFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.AdminAlertFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AdminAlertPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.AdminAlertFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AdminAlertPayload>
+        }
+        findFirst: {
+          args: Prisma.AdminAlertFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AdminAlertPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.AdminAlertFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AdminAlertPayload>
+        }
+        findMany: {
+          args: Prisma.AdminAlertFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AdminAlertPayload>[]
+        }
+        create: {
+          args: Prisma.AdminAlertCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AdminAlertPayload>
+        }
+        createMany: {
+          args: Prisma.AdminAlertCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.AdminAlertCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AdminAlertPayload>[]
+        }
+        delete: {
+          args: Prisma.AdminAlertDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AdminAlertPayload>
+        }
+        update: {
+          args: Prisma.AdminAlertUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AdminAlertPayload>
+        }
+        deleteMany: {
+          args: Prisma.AdminAlertDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.AdminAlertUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.AdminAlertUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AdminAlertPayload>[]
+        }
+        upsert: {
+          args: Prisma.AdminAlertUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AdminAlertPayload>
+        }
+        aggregate: {
+          args: Prisma.AdminAlertAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateAdminAlert>
+        }
+        groupBy: {
+          args: Prisma.AdminAlertGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AdminAlertGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.AdminAlertCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AdminAlertCountAggregateOutputType> | number
+        }
+      }
+    }
     AuditEntry: {
       payload: Prisma.$AuditEntryPayload<ExtArgs>
       fields: Prisma.AuditEntryFieldRefs
@@ -11806,6 +11881,24 @@ export const SystemSettingScalarFieldEnum = {
 export type SystemSettingScalarFieldEnum = (typeof SystemSettingScalarFieldEnum)[keyof typeof SystemSettingScalarFieldEnum]
 
 
+export const AdminAlertScalarFieldEnum = {
+  id: 'id',
+  fingerprint: 'fingerprint',
+  level: 'level',
+  source: 'source',
+  message: 'message',
+  context: 'context',
+  status: 'status',
+  occurrenceCount: 'occurrenceCount',
+  firstSeenAt: 'firstSeenAt',
+  lastSeenAt: 'lastSeenAt',
+  acknowledgedAt: 'acknowledgedAt',
+  acknowledgedById: 'acknowledgedById'
+} as const
+
+export type AdminAlertScalarFieldEnum = (typeof AdminAlertScalarFieldEnum)[keyof typeof AdminAlertScalarFieldEnum]
+
+
 export const AuditEntryScalarFieldEnum = {
   id: 'id',
   requestId: 'requestId',
@@ -13136,6 +13229,34 @@ export type ListEnumFeatureFlagActionFieldRefInput<$PrismaModel> = FieldRefInput
 
 
 /**
+ * Reference to a field of type 'AdminAlertLevel'
+ */
+export type EnumAdminAlertLevelFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'AdminAlertLevel'>
+
+
+
+/**
+ * Reference to a field of type 'AdminAlertLevel[]'
+ */
+export type ListEnumAdminAlertLevelFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'AdminAlertLevel[]'>
+
+
+
+/**
+ * Reference to a field of type 'AdminAlertStatus'
+ */
+export type EnumAdminAlertStatusFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'AdminAlertStatus'>
+
+
+
+/**
+ * Reference to a field of type 'AdminAlertStatus[]'
+ */
+export type ListEnumAdminAlertStatusFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'AdminAlertStatus[]'>
+
+
+
+/**
  * Reference to a field of type 'SLAEventType'
  */
 export type EnumSLAEventTypeFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'SLAEventType'>
@@ -13526,6 +13647,7 @@ export type GlobalOmitConfig = {
   featureFlag?: Prisma.FeatureFlagOmit
   featureFlagAuditLog?: Prisma.FeatureFlagAuditLogOmit
   systemSetting?: Prisma.SystemSettingOmit
+  adminAlert?: Prisma.AdminAlertOmit
   auditEntry?: Prisma.AuditEntryOmit
   fieldHistoryEntry?: Prisma.FieldHistoryEntryOmit
   assigneeSnapshot?: Prisma.AssigneeSnapshotOmit

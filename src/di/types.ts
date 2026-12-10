@@ -135,6 +135,12 @@ export const DI_TOKENS = {
   ILoggerService: Symbol.for("ILoggerService"),
 
   /**
+   * Token for IAdminAlertRecorder
+   * Persists warnings and errors for the admin alerts inbox
+   */
+  IAdminAlertRecorder: Symbol.for("IAdminAlertRecorder"),
+
+  /**
    * Token for IUnitOfWork
    * Runs multi-write use case work inside a single database transaction
    */

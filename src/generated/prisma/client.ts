@@ -563,6 +563,11 @@ export type FeatureFlagAuditLog = Prisma.FeatureFlagAuditLogModel
  */
 export type SystemSetting = Prisma.SystemSettingModel
 /**
+ * Model AdminAlert
+ *
+ */
+export type AdminAlert = Prisma.AdminAlertModel
+/**
  * Model AuditEntry
  *
  */

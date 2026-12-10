@@ -1428,6 +1428,40 @@ export type EnumFeatureFlagActionWithAggregatesFilter<$PrismaModel = never> = {
   _max?: Prisma.NestedEnumFeatureFlagActionFilter<$PrismaModel>
 }
 
+export type EnumAdminAlertLevelFilter<$PrismaModel = never> = {
+  equals?: $Enums.AdminAlertLevel | Prisma.EnumAdminAlertLevelFieldRefInput<$PrismaModel>
+  in?: $Enums.AdminAlertLevel[] | Prisma.ListEnumAdminAlertLevelFieldRefInput<$PrismaModel>
+  notIn?: $Enums.AdminAlertLevel[] | Prisma.ListEnumAdminAlertLevelFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumAdminAlertLevelFilter<$PrismaModel> | $Enums.AdminAlertLevel
+}
+
+export type EnumAdminAlertStatusFilter<$PrismaModel = never> = {
+  equals?: $Enums.AdminAlertStatus | Prisma.EnumAdminAlertStatusFieldRefInput<$PrismaModel>
+  in?: $Enums.AdminAlertStatus[] | Prisma.ListEnumAdminAlertStatusFieldRefInput<$PrismaModel>
+  notIn?: $Enums.AdminAlertStatus[] | Prisma.ListEnumAdminAlertStatusFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumAdminAlertStatusFilter<$PrismaModel> | $Enums.AdminAlertStatus
+}
+
+export type EnumAdminAlertLevelWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.AdminAlertLevel | Prisma.EnumAdminAlertLevelFieldRefInput<$PrismaModel>
+  in?: $Enums.AdminAlertLevel[] | Prisma.ListEnumAdminAlertLevelFieldRefInput<$PrismaModel>
+  notIn?: $Enums.AdminAlertLevel[] | Prisma.ListEnumAdminAlertLevelFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumAdminAlertLevelWithAggregatesFilter<$PrismaModel> | $Enums.AdminAlertLevel
+  _count?: Prisma.NestedIntFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumAdminAlertLevelFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumAdminAlertLevelFilter<$PrismaModel>
+}
+
+export type EnumAdminAlertStatusWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.AdminAlertStatus | Prisma.EnumAdminAlertStatusFieldRefInput<$PrismaModel>
+  in?: $Enums.AdminAlertStatus[] | Prisma.ListEnumAdminAlertStatusFieldRefInput<$PrismaModel>
+  notIn?: $Enums.AdminAlertStatus[] | Prisma.ListEnumAdminAlertStatusFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumAdminAlertStatusWithAggregatesFilter<$PrismaModel> | $Enums.AdminAlertStatus
+  _count?: Prisma.NestedIntFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumAdminAlertStatusFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumAdminAlertStatusFilter<$PrismaModel>
+}
+
 export type EnumSLAEventTypeFilter<$PrismaModel = never> = {
   equals?: $Enums.SLAEventType | Prisma.EnumSLAEventTypeFieldRefInput<$PrismaModel>
   in?: $Enums.SLAEventType[] | Prisma.ListEnumSLAEventTypeFieldRefInput<$PrismaModel>
@@ -3020,6 +3054,40 @@ export type NestedEnumFeatureFlagActionWithAggregatesFilter<$PrismaModel = never
   _count?: Prisma.NestedIntFilter<$PrismaModel>
   _min?: Prisma.NestedEnumFeatureFlagActionFilter<$PrismaModel>
   _max?: Prisma.NestedEnumFeatureFlagActionFilter<$PrismaModel>
+}
+
+export type NestedEnumAdminAlertLevelFilter<$PrismaModel = never> = {
+  equals?: $Enums.AdminAlertLevel | Prisma.EnumAdminAlertLevelFieldRefInput<$PrismaModel>
+  in?: $Enums.AdminAlertLevel[] | Prisma.ListEnumAdminAlertLevelFieldRefInput<$PrismaModel>
+  notIn?: $Enums.AdminAlertLevel[] | Prisma.ListEnumAdminAlertLevelFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumAdminAlertLevelFilter<$PrismaModel> | $Enums.AdminAlertLevel
+}
+
+export type NestedEnumAdminAlertStatusFilter<$PrismaModel = never> = {
+  equals?: $Enums.AdminAlertStatus | Prisma.EnumAdminAlertStatusFieldRefInput<$PrismaModel>
+  in?: $Enums.AdminAlertStatus[] | Prisma.ListEnumAdminAlertStatusFieldRefInput<$PrismaModel>
+  notIn?: $Enums.AdminAlertStatus[] | Prisma.ListEnumAdminAlertStatusFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumAdminAlertStatusFilter<$PrismaModel> | $Enums.AdminAlertStatus
+}
+
+export type NestedEnumAdminAlertLevelWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.AdminAlertLevel | Prisma.EnumAdminAlertLevelFieldRefInput<$PrismaModel>
+  in?: $Enums.AdminAlertLevel[] | Prisma.ListEnumAdminAlertLevelFieldRefInput<$PrismaModel>
+  notIn?: $Enums.AdminAlertLevel[] | Prisma.ListEnumAdminAlertLevelFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumAdminAlertLevelWithAggregatesFilter<$PrismaModel> | $Enums.AdminAlertLevel
+  _count?: Prisma.NestedIntFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumAdminAlertLevelFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumAdminAlertLevelFilter<$PrismaModel>
+}
+
+export type NestedEnumAdminAlertStatusWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.AdminAlertStatus | Prisma.EnumAdminAlertStatusFieldRefInput<$PrismaModel>
+  in?: $Enums.AdminAlertStatus[] | Prisma.ListEnumAdminAlertStatusFieldRefInput<$PrismaModel>
+  notIn?: $Enums.AdminAlertStatus[] | Prisma.ListEnumAdminAlertStatusFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumAdminAlertStatusWithAggregatesFilter<$PrismaModel> | $Enums.AdminAlertStatus
+  _count?: Prisma.NestedIntFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumAdminAlertStatusFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumAdminAlertStatusFilter<$PrismaModel>
 }
 
 export type NestedEnumSLAEventTypeFilter<$PrismaModel = never> = {

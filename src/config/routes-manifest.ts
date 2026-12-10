@@ -36,6 +36,7 @@ import {
   FileKey,
   ShoppingCart,
   AlertCircle,
+  BellRing,
   BarChart3,
   BookOpen,
   Gauge,
@@ -1246,6 +1247,17 @@ export const ROUTES_MANIFEST: RouteDefinition[] = [
     navOrder: 5,
   },
   {
+    path: "/admin/alerts",
+    label: "System Alerts",
+    icon: BellRing,
+    description: "Review system warnings and errors and acknowledge them",
+    requiredPermissions: ["SYSTEM_ALERTS_VIEW"],
+    featureFlag: "RBAC",
+    visibleInNav: true,
+    navGroup: "rbac",
+    navOrder: 6,
+  },
+  {
     path: "/rbac-analytics",
     label: "RBAC Analytics",
     icon: BarChart3,
@@ -1374,6 +1386,16 @@ export const ROUTES_MANIFEST: RouteDefinition[] = [
     navGroup: "workflows",
     navOrder: 1,
     badge: "dynamic",
+  },
+  {
+    // Signed-in confirmation page for email action links. No role gate: the
+    // token's owner is enforced by the page and its server actions.
+    path: "/workflows/email-action/[token]",
+    label: "Email Action",
+    icon: Mail,
+    description: "Email action confirmation page (token ownership enforced)",
+    requiredPermissions: [],
+    visibleInNav: false,
   },
   {
     path: "/workflows/requests",

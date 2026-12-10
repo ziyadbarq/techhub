@@ -94,6 +94,7 @@ export function handleControllerError<T = unknown>(
 
     logger.warn("Validation error in controller", {
       ...context,
+      skipAdminAlert: true,
       validationErrors: error.issues,
       errorCount: error.issues.length,
     });
@@ -108,6 +109,7 @@ export function handleControllerError<T = unknown>(
   if (isDomainError(error)) {
     logger.warn("Domain error occurred in controller", {
       ...context,
+      skipAdminAlert: true,
       errorType: error.name,
       errorMessage: error.message,
     });
@@ -138,6 +140,7 @@ export function handleControllerError<T = unknown>(
   ) {
     logger.warn("Foreign key constraint violation in controller", {
       ...context,
+      skipAdminAlert: true,
       prismaCode: "P2003",
       errorMessage: error.message,
     });
@@ -158,6 +161,7 @@ export function handleControllerError<T = unknown>(
     ) {
       logger.warn("Authorization error in controller", {
         ...context,
+        skipAdminAlert: true,
         errorType: error.name,
         errorMessage: error.message,
       });

@@ -17,8 +17,9 @@
 import type { Container } from "inversify";
 import { logger } from "@/lib/logger";
 import { DI_TOKENS } from "../types";
-import type { ILoggerService } from "@/core/services";
+import type { ILoggerService, IAdminAlertRecorder } from "@/core/services";
 import { PinoLoggerService } from "@/infrastructure/services/logger/pino-logger.service";
+import { AdminAlertRecorderService } from "@/infrastructure/services/logger/admin-alert-recorder.service";
 
 /**
  * Binds logger service dependencies to the container
@@ -47,6 +48,13 @@ export function bindLoggerDependencies(container: Container): void {
   container
     .bind<ILoggerService>(DI_TOKENS.ILoggerService)
     .to(PinoLoggerService)
+    .inSingletonScope();
+
+  // Admin alerts: warnings and errors the logger sink persists for administrators.
+  // Resolved lazily by the sink, so binding order does not matter.
+  container
+    .bind<IAdminAlertRecorder>(DI_TOKENS.IAdminAlertRecorder)
+    .to(AdminAlertRecorderService)
     .inSingletonScope();
 
   // Only log during development to avoid cluttering build output

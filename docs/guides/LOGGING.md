@@ -638,6 +638,26 @@ if (isOperationalError(error)) {
 }
 ```
 
+### Admin Alerts
+
+Every `warn` and `error` logged on the server is also stored in `admin_alerts` and shown to administrators at `/admin/alerts` (permission `system-alerts:view`; acknowledging needs `system-alerts:manage`).
+
+- **Recorded**: all `logger.error` calls and `logger.warn` calls, except those marked `skipAdminAlert: true`.
+- **Skipped**: expected client errors (validation, domain, foreign key and authorization errors in `handleControllerError`) and performance telemetry. Their messages carry durations or are routine, so they would flood the inbox.
+- **Deduplicated**: the fingerprint is the level, source (`module.function`) and message. Keep messages constant and put dynamic values in the context. A repeat increments `occurrenceCount`, keeps the latest context, and reopens an acknowledged alert.
+- **Redacted**: keys matching password, secret, token, API key, authorization, cookie or session are replaced before storage. Context is capped at depth 5, with long strings and arrays truncated.
+- **Never blocking**: recording is fire-and-forget, with at most 50 writes in flight. A database failure drops the alert and does not affect the request or job.
+
+```typescript
+// Expected client error: keep out of the admin inbox
+logger.warn("Validation error in controller", {
+  ...context,
+  skipAdminAlert: true,
+});
+```
+
+Implementation: `src/infrastructure/services/logger/admin-alert-sink.ts` (called by `PinoLoggerService`), `admin-alert-recorder.service.ts` (Prisma upsert), and `admin-alerts.controller.ts` for the inbox.
+
 ## Audit Logging
 
 ### Security Events

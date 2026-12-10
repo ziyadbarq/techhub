@@ -25,6 +25,7 @@ import type {
 import { serializeError } from "./error-serializer";
 import { calculateTiming, formatTimingMessage } from "./timing-utils";
 import { getRequestContext } from "@/lib/request-context";
+import { captureAdminAlert } from "./admin-alert-sink";
 
 @injectable()
 export class PinoLoggerService implements ILoggerService {
@@ -155,6 +156,7 @@ export class PinoLoggerService implements ILoggerService {
     } else {
       this.logger.warn(message);
     }
+    captureAdminAlert("WARN", message, enriched);
   }
 
   /**
@@ -178,6 +180,7 @@ export class PinoLoggerService implements ILoggerService {
     } else {
       this.logger.error(message);
     }
+    captureAdminAlert("ERROR", message, enriched);
   }
 
   /**
@@ -347,6 +350,7 @@ class PinoLoggerChildService implements ILoggerService {
     } else {
       this.logger.warn(message);
     }
+    captureAdminAlert("WARN", message, enriched);
   }
 
   error(
@@ -365,6 +369,7 @@ class PinoLoggerChildService implements ILoggerService {
     } else {
       this.logger.error(message);
     }
+    captureAdminAlert("ERROR", message, enriched);
   }
 
   child(context: Record<string, unknown>): ILoggerService {

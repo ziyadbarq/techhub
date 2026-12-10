@@ -22,6 +22,13 @@ export type {
   AuditLogEntry,
 } from "./logger.service.interface";
 
+// Admin Alerts (system warnings and errors for administrators)
+export type {
+  AdminAlertLevel,
+  AdminAlertRecord,
+  IAdminAlertRecorder,
+} from "./admin-alert-recorder.service.interface";
+
 // CSV Service
 export type {
   ICSVService,

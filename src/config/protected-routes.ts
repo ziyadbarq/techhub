@@ -398,6 +398,10 @@ export const PROTECTED_ROUTES: Record<string, RouteProtection> = {
     requiredPermissions: [PERMISSIONS.AUDIT_LOGS_VIEW],
     description: "View audit logs of all RBAC changes",
   },
+  "/admin/alerts": {
+    requiredPermissions: [PERMISSIONS.SYSTEM_ALERTS_VIEW],
+    description: "Review system warnings and errors and acknowledge them",
+  },
   "/rbac-analytics": {
     requiredPermissions: [PERMISSIONS.ROLES_VIEW],
     description: "RBAC analytics dashboard",
@@ -559,6 +563,9 @@ export const PROTECTED_ROUTES: Record<string, RouteProtection> = {
     description:
       "Pending step actions, watched requests, and submitted requests",
   },
+  "/workflows/email-action/[token]": {
+    description: "Email action confirmation page (token ownership enforced)",
+  },
   "/workflows/requests": {
     requiredPermissions: [PERMISSIONS.WORKFLOWS_REQUESTS_VIEW_OWN],
     description: "Requests submitted by the current user",
@@ -591,10 +598,6 @@ export const PROTECTED_ROUTES: Record<string, RouteProtection> = {
     requiredPermissions: [PERMISSIONS.WORKFLOWS_NOTIFICATIONS_VIEW],
     description:
       "Legacy workflow notifications link (redirects to TechHub notifications)",
-  },
-  "/workflows/email-action/[token]": {
-    requiredPermissions: [],
-    description: "Email action confirmation page (token ownership enforced)",
   },
   "/workflows/analytics": {
     requiredPermissions: [PERMISSIONS.WORKFLOWS_ANALYTICS_VIEW],

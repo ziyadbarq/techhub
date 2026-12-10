@@ -277,7 +277,7 @@ export default [
     files: ["src/app/**/*.{ts,tsx}"],
     rules: {
       "@typescript-eslint/no-restricted-imports": [
-        "warn",
+        "error",
         {
           patterns: [
             {

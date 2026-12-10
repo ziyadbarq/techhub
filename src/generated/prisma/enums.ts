@@ -748,6 +748,22 @@ export const FeatureFlagAction = {
 export type FeatureFlagAction = (typeof FeatureFlagAction)[keyof typeof FeatureFlagAction]
 
 
+export const AdminAlertLevel = {
+  WARN: 'WARN',
+  ERROR: 'ERROR'
+} as const
+
+export type AdminAlertLevel = (typeof AdminAlertLevel)[keyof typeof AdminAlertLevel]
+
+
+export const AdminAlertStatus = {
+  OPEN: 'OPEN',
+  ACKNOWLEDGED: 'ACKNOWLEDGED'
+} as const
+
+export type AdminAlertStatus = (typeof AdminAlertStatus)[keyof typeof AdminAlertStatus]
+
+
 export const SLAEventType = {
   START: 'START',
   PAUSE: 'PAUSE',

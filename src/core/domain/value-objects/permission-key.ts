@@ -37,6 +37,10 @@ export const PERMISSIONS = {
   AUDIT_LOGS_VIEW: "audit-logs:view",
   AUDIT_LOGS_EXPORT: "audit-logs:export",
 
+  // System Alerts (warnings and errors recorded for administrators)
+  SYSTEM_ALERTS_VIEW: "system-alerts:view",
+  SYSTEM_ALERTS_MANAGE: "system-alerts:manage",
+
   // Settings
   SETTINGS_VIEW: "settings:view",
   SETTINGS_MANAGE: "settings:manage",

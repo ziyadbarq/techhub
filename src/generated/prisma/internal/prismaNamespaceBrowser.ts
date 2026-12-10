@@ -151,6 +151,7 @@ export const ModelName = {
   FeatureFlag: 'FeatureFlag',
   FeatureFlagAuditLog: 'FeatureFlagAuditLog',
   SystemSetting: 'SystemSetting',
+  AdminAlert: 'AdminAlert',
   AuditEntry: 'AuditEntry',
   FieldHistoryEntry: 'FieldHistoryEntry',
   AssigneeSnapshot: 'AssigneeSnapshot',
@@ -2033,6 +2034,24 @@ export const SystemSettingScalarFieldEnum = {
 } as const
 
 export type SystemSettingScalarFieldEnum = (typeof SystemSettingScalarFieldEnum)[keyof typeof SystemSettingScalarFieldEnum]
+
+
+export const AdminAlertScalarFieldEnum = {
+  id: 'id',
+  fingerprint: 'fingerprint',
+  level: 'level',
+  source: 'source',
+  message: 'message',
+  context: 'context',
+  status: 'status',
+  occurrenceCount: 'occurrenceCount',
+  firstSeenAt: 'firstSeenAt',
+  lastSeenAt: 'lastSeenAt',
+  acknowledgedAt: 'acknowledgedAt',
+  acknowledgedById: 'acknowledgedById'
+} as const
+
+export type AdminAlertScalarFieldEnum = (typeof AdminAlertScalarFieldEnum)[keyof typeof AdminAlertScalarFieldEnum]
 
 
 export const AuditEntryScalarFieldEnum = {
