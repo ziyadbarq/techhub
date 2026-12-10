@@ -1,11 +1,10 @@
 import { NextResponse, type NextRequest } from "next/server";
 
 import { prisma } from "@/infrastructure/database/prisma/client";
-import { FEATURE_FLAGS } from "@/lib/features/feature-flag-keys";
-import { requireFeature } from "@/lib/features/server";
 import { PERMISSIONS } from "@/core/domain/value-objects/permission-key";
-import { requirePermission } from "@/lib/permissions/server";
 import { MAX_EXPORT_LIMIT, parseLimitParam } from "@/lib/pagination";
+import { requireWorkflowApi } from "@/lib/workflows/api-guard";
+import { formatCsvCell, sanitizeFilenameSegment } from "@/lib/workflows/csv";
 
 export const dynamic = "force-dynamic";
 
@@ -17,8 +16,8 @@ export const dynamic = "force-dynamic";
  *   created_at, request_reference, action, actor, actor_system, payload_json
  */
 export async function GET(request: NextRequest) {
-  await requireFeature(FEATURE_FLAGS.WORKFLOW_ENGINE);
-  await requirePermission(PERMISSIONS.WORKFLOWS_AUDIT_EXPORT);
+  const guard = await requireWorkflowApi(PERMISSIONS.WORKFLOWS_AUDIT_EXPORT);
+  if (!guard.ok) return guard.response;
 
   const url = new URL(request.url);
   const requestId = url.searchParams.get("requestId");
@@ -49,31 +48,25 @@ export async function GET(request: NextRequest) {
 
   const rows = entries.map((e) =>
     [
-      csv(e.createdAt.toISOString()),
-      csv(e.request?.referenceNumber ?? ""),
-      csv(e.action),
-      csv(e.actor?.email ?? ""),
-      csv(e.actorSystem ?? ""),
-      csv(JSON.stringify(e.payloadJson ?? {})),
+      formatCsvCell(e.createdAt.toISOString()),
+      formatCsvCell(e.request?.referenceNumber ?? ""),
+      formatCsvCell(e.action),
+      formatCsvCell(e.actor?.email ?? ""),
+      formatCsvCell(e.actorSystem ?? ""),
+      formatCsvCell(JSON.stringify(e.payloadJson ?? {})),
     ].join(","),
   );
 
   const body = [header, ...rows].join("\n");
-  const filename = `audit-${requestId ?? "all"}-${new Date()
-    .toISOString()
-    .slice(0, 10)}.csv`;
+  const safeId = requestId ? sanitizeFilenameSegment(requestId) : "all";
+  const filename = `audit-${safeId}-${new Date().toISOString().slice(0, 10)}.csv`;
 
   return new NextResponse(body, {
     status: 200,
     headers: {
       "content-type": "text/csv; charset=utf-8",
       "content-disposition": `attachment; filename="${filename}"`,
+      "x-content-type-options": "nosniff",
     },
   });
-}
-
-function csv(s: string): string {
-  if (!s) return "";
-  if (/[",\n]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
-  return s;
 }

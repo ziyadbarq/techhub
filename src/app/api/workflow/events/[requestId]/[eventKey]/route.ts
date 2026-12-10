@@ -113,29 +113,11 @@ export async function POST(
     }
   }
 
-  if (Object.keys(fieldUpdates).length > 0) {
-    for (const [k, v] of Object.entries(fieldUpdates)) {
-      await prisma.requestFieldValue.upsert({
-        where: { requestId_fieldKey: { requestId: req.id, fieldKey: k } },
-        update: {
-          valueJson: { value: v } as object,
-          formVersionId: req.formVersionId,
-        },
-        create: {
-          requestId: req.id,
-          fieldKey: k,
-          formVersionId: req.formVersionId,
-          valueJson: { value: v } as object,
-        },
-      });
-    }
-  }
-
   try {
     const engine = getContainer().get<IWorkflowEngine>(
       DI_TOKENS.IWorkflowEngine,
     );
-    await engine.forceAdvance(stepInstance.id, {
+    await engine.completeWaitForEvent(stepInstance.id, fieldUpdates, {
       userId: null,
       system: "wait_for_event",
     });
@@ -151,9 +133,12 @@ export async function POST(
   }
 }
 
+const UNSAFE_PATH_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+
 function readPath(obj: unknown, path: string): unknown {
   return path.split(".").reduce<unknown>((acc, part) => {
-    if (acc && typeof acc === "object")
+    if (UNSAFE_PATH_KEYS.has(part)) return undefined;
+    if (acc && typeof acc === "object" && Object.hasOwn(acc, part))
       return (acc as Record<string, unknown>)[part];
     return undefined;
   }, obj);

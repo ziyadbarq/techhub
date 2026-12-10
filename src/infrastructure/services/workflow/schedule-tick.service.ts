@@ -15,9 +15,9 @@ export interface ScheduleTickResult {
 /**
  * Schedule tick service interface.
  *
- * Scans ACTIVE SCHEDULE steps and auto-completes any whose `scheduledFor`
- * (persisted in StepInstance.outcomeJson by the schedule executor at
- * activation) has arrived. Run from cron (every minute is fine).
+ * Scans ACTIVE `SCHEDULE` and `DELAY` steps on non-held, non-terminal requests
+ * and auto-completes any whose `scheduledFor` (persisted in
+ * `StepInstance.outcomeJson` at activation) has arrived.
  */
 export interface IScheduleTickService {
   tick(now?: Date): Promise<ScheduleTickResult>;
@@ -40,10 +40,16 @@ export class ScheduleTickService implements IScheduleTickService {
     const result: ScheduleTickResult = { scanned: 0, fired: 0, errors: [] };
 
     const candidates = await this.db.stepInstance.findMany({
-      where: { status: "ACTIVE" },
+      where: {
+        status: "ACTIVE",
+        request: {
+          status: { notIn: ["ON_HOLD", "CLOSED", "CANCELLED"] },
+        },
+      },
       select: {
         id: true,
         stepKey: true,
+        activatedAt: true,
         outcomeJson: true,
         workflowVersion: { select: { graphJson: true } },
       },
@@ -52,18 +58,33 @@ export class ScheduleTickService implements IScheduleTickService {
     for (const c of candidates) {
       const graph = c.workflowVersion.graphJson as unknown as WorkflowGraph;
       const def = graph.steps.find((s) => s.key === c.stepKey);
-      if (!def || def.config.type !== "SCHEDULE") continue;
+      if (
+        !def ||
+        (def.config.type !== "SCHEDULE" && def.config.type !== "DELAY")
+      ) {
+        continue;
+      }
       result.scanned++;
 
       const meta = c.outcomeJson as { scheduledFor?: string } | null;
-      if (!meta?.scheduledFor) continue;
-      const scheduledFor = new Date(meta.scheduledFor);
+      let scheduledFor: Date | null = meta?.scheduledFor
+        ? new Date(meta.scheduledFor)
+        : null;
+
+      // Fallback for legacy DELAY steps activated before scheduledFor was persisted.
+      if (!scheduledFor && def.config.type === "DELAY" && c.activatedAt) {
+        const durationMs =
+          (def.config as { durationMs?: number }).durationMs ?? 0;
+        scheduledFor = new Date(c.activatedAt.getTime() + durationMs);
+      }
+
+      if (!scheduledFor || Number.isNaN(scheduledFor.getTime())) continue;
       if (scheduledFor.getTime() > now.getTime()) continue;
 
       try {
         await this.engine.forceAdvance(c.id, {
           userId: null,
-          system: "schedule_tick",
+          system: def.config.type === "DELAY" ? "delay_tick" : "schedule_tick",
         });
         result.fired++;
       } catch (error) {

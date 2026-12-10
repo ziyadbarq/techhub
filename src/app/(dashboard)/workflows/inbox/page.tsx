@@ -1,83 +1,131 @@
 import { Inbox as InboxIcon } from "lucide-react";
-import { stepName } from "@/lib/workflows/builder/graph";
 import Link from "next/link";
-import { redirect } from "next/navigation";
 
 import { AnimatedCount, Badge, Card, LinkButton } from "@/components/design";
 import { AutoRefresh } from "@/components/workflows/auto-refresh";
 import { InboxQuickActions } from "@/components/workflows/inbox-quick-actions";
 import { UserQuickCard } from "@/components/workflows/user-quick-card";
 import { RequestSearchInput } from "@/app/(dashboard)/workflows/requests/request-search-input";
-import { prisma } from "@/infrastructure/database/prisma/client";
-import { getCurrentUserId } from "@/lib/auth/session";
-import { FEATURE_FLAGS } from "@/lib/features/feature-flag-keys";
-import { requireFeature } from "@/lib/features/server";
 import { PERMISSIONS } from "@/core/domain/value-objects/permission-key";
-import { requirePermission } from "@/lib/permissions/server";
+import { prisma } from "@/infrastructure/database/prisma/client";
 import { formatDateTimeWithTz } from "@/lib/utils/date-format";
+import { stepName } from "@/lib/workflows/builder/graph";
+import { requireWorkflowPage } from "@/lib/workflows/page-guard";
 
 export const dynamic = "force-dynamic";
 
-export default async function InboxPage(props: {
-  searchParams: Promise<{ q?: string }>;
-}) {
-  await requireFeature(FEATURE_FLAGS.WORKFLOW_ENGINE);
-  await requirePermission(PERMISSIONS.WORKFLOWS_INBOX_VIEW);
+const PAGE_SIZE = 50;
 
-  const userId = await getCurrentUserId();
-  if (!userId) redirect("/login");
+function computeSlaState(
+  activatedAt: Date | null,
+  durationMin: number | undefined,
+): "breached" | "warning" | null {
+  if (!durationMin || durationMin <= 0 || !activatedAt) return null;
+  const elapsedMin = (Date.now() - activatedAt.getTime()) / 60_000;
+  if (elapsedMin >= durationMin) return "breached";
+  if (elapsedMin >= durationMin * 0.8) return "warning";
+  return null;
+}
+
+export default async function InboxPage(props: {
+  searchParams: Promise<{ q?: string; page?: string }>;
+}) {
+  const { userId } = await requireWorkflowPage(
+    PERMISSIONS.WORKFLOWS_INBOX_VIEW,
+  );
 
   const params = await props.searchParams;
   const q = (params.q ?? "").trim().slice(0, 200);
+  const rawPage = Number.parseInt(params.page ?? "1", 10);
+  const page = Number.isFinite(rawPage) && rawPage > 0 ? rawPage : 1;
 
-  const steps = await prisma.stepInstance.findMany({
-    where: {
-      status: "ACTIVE",
-      snapshots: { some: { userId } },
+  const where = {
+    status: "ACTIVE" as const,
+    snapshots: { some: { userId } },
+    request: {
+      status: {
+        notIn: ["ON_HOLD", "CLOSED", "CANCELLED"] as Array<
+          "ON_HOLD" | "CLOSED" | "CANCELLED"
+        >,
+      },
       ...(q
         ? {
-            request: {
-              OR: [
-                { referenceNumber: { contains: q, mode: "insensitive" } },
-                { form: { name: { contains: q, mode: "insensitive" } } },
-                { requester: { name: { contains: q, mode: "insensitive" } } },
-                { requester: { email: { contains: q, mode: "insensitive" } } },
-              ],
-            },
+            OR: [
+              {
+                referenceNumber: { contains: q, mode: "insensitive" as const },
+              },
+              { form: { name: { contains: q, mode: "insensitive" as const } } },
+              {
+                requester: {
+                  name: { contains: q, mode: "insensitive" as const },
+                },
+              },
+              {
+                requester: {
+                  email: { contains: q, mode: "insensitive" as const },
+                },
+              },
+            ],
           }
         : {}),
     },
-    include: {
-      request: {
-        select: {
-          id: true,
-          referenceNumber: true,
-          status: true,
-          createdAt: true,
-          submittedAt: true,
-          form: { select: { name: true } },
-          requester: { select: { id: true, name: true, email: true } },
-        },
-      },
-      workflowVersion: { select: { graphJson: true } },
-    },
-    orderBy: { activatedAt: "desc" },
-  });
+  };
 
-  // Resolve each step's type from the workflow graph so the quick-action
-  // panel knows which buttons to surface.
+  const [totalCount, steps] = await Promise.all([
+    prisma.stepInstance.count({ where }),
+    prisma.stepInstance.findMany({
+      where,
+      include: {
+        request: {
+          select: {
+            id: true,
+            referenceNumber: true,
+            status: true,
+            createdAt: true,
+            submittedAt: true,
+            form: { select: { name: true } },
+            requester: { select: { id: true, name: true, email: true } },
+          },
+        },
+        workflowVersion: { select: { graphJson: true } },
+      },
+      orderBy: { activatedAt: "desc" },
+      skip: (page - 1) * PAGE_SIZE,
+      take: PAGE_SIZE,
+    }),
+  ]);
+
+  const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
+
+  // Resolve each step's type, display name, and optional SLA warning state.
   const stepTypeByInstance = new Map<string, string>();
-  // …and its readable name, so the card says "Line manager approval" rather
-  // than the internal key.
   const stepNameByInstance = new Map<string, string>();
+  const slaStateByInstance = new Map<string, "breached" | "warning" | null>();
   for (const s of steps) {
     const graph = s.workflowVersion.graphJson as {
-      steps?: Array<{ key: string; type: string; name?: string }>;
+      steps?: Array<{
+        key: string;
+        type: string;
+        name?: string;
+        config?: { sla?: { durationMinutes?: number } };
+      }>;
     } | null;
     const def = graph?.steps?.find((g) => g.key === s.stepKey);
     stepTypeByInstance.set(s.id, def?.type ?? "");
     stepNameByInstance.set(s.id, stepName({ key: s.stepKey, name: def?.name }));
+    slaStateByInstance.set(
+      s.id,
+      computeSlaState(s.activatedAt, def?.config?.sla?.durationMinutes),
+    );
   }
+
+  const pageHref = (targetPage: number) => {
+    const sp = new URLSearchParams();
+    if (q) sp.set("q", q);
+    if (targetPage > 1) sp.set("page", String(targetPage));
+    const qs = sp.toString();
+    return qs ? `/workflows/inbox?${qs}` : "/workflows/inbox";
+  };
 
   return (
     <div className="space-y-8">
@@ -86,7 +134,7 @@ export default async function InboxPage(props: {
         <header className="space-y-1">
           <h1 className="text-h2">Inbox</h1>
           <p className="text-subtitle text-slate max-w-2xl">
-            {steps.length === 0 ? (
+            {totalCount === 0 ? (
               q ? (
                 `No pending approvals match "${q}".`
               ) : (
@@ -94,8 +142,8 @@ export default async function InboxPage(props: {
               )
             ) : (
               <>
-                <AnimatedCount value={steps.length} /> request
-                {steps.length === 1 ? "" : "s"} waiting for your action.
+                <AnimatedCount value={totalCount} /> request
+                {totalCount === 1 ? "" : "s"} waiting for your action.
               </>
             )}
           </p>
@@ -129,6 +177,7 @@ export default async function InboxPage(props: {
         <div className="space-y-3">
           {steps.map((s) => {
             const stepType = stepTypeByInstance.get(s.id) ?? "";
+            const slaState = slaStateByInstance.get(s.id);
             return (
               <Card
                 key={s.id}
@@ -167,7 +216,14 @@ export default async function InboxPage(props: {
                     </p>
                   </div>
                   <div className="flex shrink-0 flex-col items-end gap-2">
-                    <Badge tone="purple">Action needed</Badge>
+                    <div className="flex items-center gap-1.5">
+                      {slaState === "breached" ? (
+                        <Badge tone="danger">SLA breached</Badge>
+                      ) : slaState === "warning" ? (
+                        <Badge tone="yellow">SLA due soon</Badge>
+                      ) : null}
+                      <Badge tone="purple">Action needed</Badge>
+                    </div>
                     <InboxQuickActions
                       stepInstanceId={s.id}
                       stepType={stepType}
@@ -179,6 +235,34 @@ export default async function InboxPage(props: {
               </Card>
             );
           })}
+
+          {totalPages > 1 ? (
+            <div className="flex items-center justify-between pt-2">
+              <p className="text-muted-foreground text-sm">
+                Page {page} of {totalPages}
+              </p>
+              <div className="flex items-center gap-2">
+                {page > 1 ? (
+                  <LinkButton
+                    href={pageHref(page - 1)}
+                    variant="secondary"
+                    size="sm"
+                  >
+                    Previous
+                  </LinkButton>
+                ) : null}
+                {page < totalPages ? (
+                  <LinkButton
+                    href={pageHref(page + 1)}
+                    variant="secondary"
+                    size="sm"
+                  >
+                    Next
+                  </LinkButton>
+                ) : null}
+              </div>
+            </div>
+          ) : null}
         </div>
       )}
     </div>

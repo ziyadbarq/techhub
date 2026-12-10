@@ -2,10 +2,8 @@ import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 
 import { prisma } from "@/infrastructure/database/prisma/client";
-import { FEATURE_FLAGS } from "@/lib/features/feature-flag-keys";
-import { requireFeature } from "@/lib/features/server";
 import { PERMISSIONS } from "@/core/domain/value-objects/permission-key";
-import { requirePermission } from "@/lib/permissions/server";
+import { requireWorkflowApi } from "@/lib/workflows/api-guard";
 
 export const dynamic = "force-dynamic";
 
@@ -17,8 +15,10 @@ const createSchema = z.object({
 });
 
 export async function GET() {
-  await requireFeature(FEATURE_FLAGS.WORKFLOW_ENGINE);
-  await requirePermission(PERMISSIONS.WORKFLOWS_DELEGATIONS_MANAGE);
+  const guard = await requireWorkflowApi(
+    PERMISSIONS.WORKFLOWS_DELEGATIONS_MANAGE,
+  );
+  if (!guard.ok) return guard.response;
 
   const delegations = await prisma.delegation.findMany({
     include: {
@@ -31,8 +31,10 @@ export async function GET() {
 }
 
 export async function POST(request: NextRequest) {
-  await requireFeature(FEATURE_FLAGS.WORKFLOW_ENGINE);
-  await requirePermission(PERMISSIONS.WORKFLOWS_DELEGATIONS_MANAGE);
+  const guard = await requireWorkflowApi(
+    PERMISSIONS.WORKFLOWS_DELEGATIONS_MANAGE,
+  );
+  if (!guard.ok) return guard.response;
 
   const parsed = createSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {
@@ -43,17 +45,57 @@ export async function POST(request: NextRequest) {
   }
 
   if (parsed.data.fromUserId === parsed.data.toUserId) {
-    return NextResponse.json({ error: "FROM_TO_SAME" }, { status: 400 });
+    return NextResponse.json(
+      {
+        error: "FROM_TO_SAME",
+        message: "A user cannot delegate to themselves.",
+      },
+      { status: 400 },
+    );
+  }
+
+  const startsAt = new Date(parsed.data.startsAt);
+  const endsAt = parsed.data.endsAt ? new Date(parsed.data.endsAt) : null;
+  if (Number.isNaN(startsAt.getTime())) {
+    return NextResponse.json(
+      { error: "INVALID_DATE", message: "Start date is invalid." },
+      { status: 400 },
+    );
+  }
+  if (endsAt && (Number.isNaN(endsAt.getTime()) || endsAt <= startsAt)) {
+    return NextResponse.json(
+      {
+        error: "INVALID_DATE_RANGE",
+        message: "End date must be after the start date.",
+      },
+      { status: 400 },
+    );
   }
 
   const created = await prisma.delegation.create({
     data: {
       fromUserId: parsed.data.fromUserId,
       toUserId: parsed.data.toUserId,
-      startsAt: new Date(parsed.data.startsAt),
-      endsAt: parsed.data.endsAt ? new Date(parsed.data.endsAt) : null,
+      startsAt,
+      endsAt,
       isActive: true,
     },
+    include: {
+      fromUser: { select: { id: true, name: true, email: true } },
+      toUser: { select: { id: true, name: true, email: true } },
+    },
   });
-  return NextResponse.json({ delegation: created }, { status: 201 });
+  return NextResponse.json(
+    {
+      delegation: {
+        id: created.id,
+        isActive: created.isActive,
+        startsAt: created.startsAt.toISOString(),
+        endsAt: created.endsAt?.toISOString() ?? null,
+        fromUser: created.fromUser,
+        toUser: created.toUser,
+      },
+    },
+    { status: 201 },
+  );
 }

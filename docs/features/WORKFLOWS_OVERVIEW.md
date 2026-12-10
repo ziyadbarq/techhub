@@ -53,7 +53,7 @@ A **File** field uses the same uploader as asset attachments (`components/ui/fil
 - Allowed: PDF, Word, Excel, PowerPoint (new and legacy), PNG/JPEG/GIF/WebP, Outlook `.msg`, TXT, CSV; up to 10 MB each, 10 per field. The content (magic number) must match the extension; HTML, SVG, scripts and archives are refused (`lib/workflows/attachments/upload-check.ts`).
 - Storage is private: GCS when configured, `.workflow-uploads-dev/` under `next dev`, otherwise uploads are refused (`lib/storage/private-file-storage.ts`).
 - Download (`GET /api/workflow/attachments/[id]`) and the request's file list are for the requester, anyone assigned to one of its steps, or holders of `workflows-requests:view`; others get 404. Files are served with `nosniff` and a sandbox CSP; only PDF, images and plain text open inline.
-- Pending uploads that are never submitted stay in storage; cleaning them up is not automated yet.
+- Pending uploads that are never submitted are purged automatically after 48 hours by `EntryAutomationService.cleanupOrphanedUploads()` during the entry-automation tick.
 
 ## Append-only audit
 
@@ -233,4 +233,4 @@ HTTP cron endpoints (`/api/workflow/cron/*`) remain as manual triggers protected
 
 ## Tests
 
-5 Vitest files cover expression evaluator, outcome enum handling, reference number formatting, SLA calendar math, and template rendering: `src/core/use-cases/workflow/__tests__/` and `src/infrastructure/services/workflow/__tests__/`. **29/29 pass.**
+Vitest unit suites cover the expression evaluator, outcome enum handling, reference number formatting, SLA calendar math, template rendering, approval multi-assignee/double-voting rules, delay & schedule ticks, maintenance-window alignment, delegation chains, workflow publish validation, CSV export sanitization, resolvers, and analytics under `src/core/**/workflow/**/__tests__/`, `src/infrastructure/services/workflow/__tests__/`, and `src/lib/workflows/**/__tests__/`.

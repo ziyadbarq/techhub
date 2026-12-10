@@ -51,9 +51,8 @@ export async function handleWorkflowEntryAutomationTick(
     ruleCount: rules.length,
   });
 
-  if (rules.length === 0) return {};
-
-  const result = await entryAutomation.runAll(rules);
+  const result = rules.length > 0 ? await entryAutomation.runAll(rules) : {};
+  await entryAutomation.cleanupOrphanedUploads();
 
   logger.info("workflow.entry-automation-tick.completed", {
     jobId: job.id,

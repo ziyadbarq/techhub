@@ -84,6 +84,7 @@ import { LogExecution } from "@/lib/decorators/log-execution.decorator";
 import type { IDelegationResolver } from "@/infrastructure/services/workflow/delegation-resolver.service";
 import type { IExpressionEvaluator } from "@/infrastructure/services/workflow/expression-evaluator.service";
 import type { INotificationService } from "@/infrastructure/services/workflow/notification.service";
+import { runWithPostCommit } from "@/infrastructure/services/workflow/post-commit";
 import type { IReferenceNumberService } from "@/infrastructure/services/workflow/reference-numbers.service";
 import type {
   IAccessServiceRepository,
@@ -130,6 +131,14 @@ export class WorkflowEngine implements IWorkflowEngine {
     private readonly requesterIdentitySnapshots: IRequesterIdentitySnapshotRepository,
   ) {}
 
+  /**
+   * Executes a Prisma interactive transaction and flushes any post-commit
+   * hooks (such as outbound email delivery) only after the transaction commits.
+   */
+  private runTx<T>(fn: (tx: Tx) => Promise<T>): Promise<T> {
+    return runWithPostCommit(() => this.prisma.$transaction(fn));
+  }
+
   // --------------------------------------------------------------------------
   // submit
   // --------------------------------------------------------------------------
@@ -138,291 +147,287 @@ export class WorkflowEngine implements IWorkflowEngine {
     input: SubmitInput,
     ctx: ActorContext,
   ): Promise<{ requestId: string; referenceNumber: string }> {
-    return this.prisma.$transaction(async (tx) => {
-      const form = await this.forms.findById(tx, input.formId);
-      if (!form) throw new NotFoundError("Form", input.formId);
-      if (!form.isActive) throw new InvalidStateError("Form is inactive");
+    return this.runTx((tx) => this.submitInTx(tx, input, ctx));
+  }
 
-      const formVersion = await this.forms.findPublishedVersion(tx, form.id);
-      if (!formVersion) {
-        throw new ConfigurationError("Form has no published version");
-      }
+  async submitInTx(
+    tx: Tx,
+    input: SubmitInput,
+    ctx: ActorContext,
+  ): Promise<{ requestId: string; referenceNumber: string }> {
+    const form = await this.forms.findById(tx, input.formId);
+    if (!form) throw new NotFoundError("Form", input.formId);
+    if (!form.isActive) throw new InvalidStateError("Form is inactive");
 
-      // Strip SYSTEM_FIELD / COMPUTED / SECTION_HEADER / _sys_* keys submitted by client.
-      const schema = formVersion.schemaJson as unknown as {
-        fields?: Array<{
-          key: string;
-          label?: string;
-          type: string;
-          required?: boolean;
-          config?: Record<string, unknown>;
-          visibility?: string;
-          visibilityRules?: Expression;
-        }>;
-      };
-      const STRIP_TYPES = new Set([
-        "SYSTEM_FIELD",
-        "COMPUTED",
-        "SECTION_HEADER",
-      ]);
-      const schemaWithStates = schema as unknown as Pick<
-        FormSchema,
-        "perStepFieldState"
-      >;
-      const schemaFieldTypes = new Map(
-        (schema.fields ?? []).map((f) => [f.key, f.type]),
-      );
-      const sanitizedFieldValues: Record<string, unknown> = {};
-      for (const [key, val] of Object.entries(
-        input.fieldValues as Record<string, unknown>,
-      )) {
-        const fieldType = schemaFieldTypes.get(key);
-        if (!fieldType) {
-          // Unknown field — skip silently (defense-in-depth strip)
-          this.logger.warn("workflow.submit: unknown field key stripped", {
-            key,
-          });
-          continue;
-        }
-        if (STRIP_TYPES.has(fieldType) || key.startsWith("_sys_")) {
-          this.logger.warn("workflow.submit: protected field stripped", {
-            key,
-            type: fieldType,
-          });
-          continue;
-        }
-        // A field the submission can't edit (perStepFieldState.SUBMIT) is
-        // filled later in the workflow, not by the requester.
-        if (
-          fieldStateAt(schemaWithStates, SUBMIT_STEP_KEY, {
-            key,
-            type: fieldType,
-          }) !== "EDITABLE"
-        ) {
-          continue;
-        }
-        sanitizedFieldValues[key] = val;
-      }
+    const formVersion = await this.forms.findPublishedVersion(tx, form.id);
+    if (!formVersion) {
+      throw new ConfigurationError("Form has no published version");
+    }
 
-      // Conditions see the submitted values plus, for each access-service
-      // field, the chosen service's slug ("service#slug"), exactly as the
-      // form did. A field hidden by its condition is neither required nor
-      // kept (the form doesn't send it either).
-      const conditionFields = await this.withServiceSlugs(
-        tx,
-        schema.fields ?? [],
-        sanitizedFieldValues,
-      );
-      const hiddenByCondition = new Set<string>();
-      for (const f of schema.fields ?? []) {
-        if (!f.visibilityRules) continue;
-        try {
-          const shown = this.expressionEvaluator.evaluateBoolean(
-            f.visibilityRules,
-            { fields: conditionFields },
-          );
-          if (!shown) hiddenByCondition.add(f.key);
-        } catch {
-          // Same as the form: a rule that can't be evaluated leaves it shown.
-        }
-      }
-      for (const key of hiddenByCondition) delete sanitizedFieldValues[key];
-
-      const requiredSystemFields = (schema.fields ?? []).filter(
-        (f) =>
-          f.type === "SYSTEM_FIELD" &&
-          f.required &&
-          f.visibility !== "HIDDEN" &&
-          f.visibility !== "ADMINISTRATIVE" &&
-          !hiddenByCondition.has(f.key) &&
-          fieldStateAt(schemaWithStates, SUBMIT_STEP_KEY, f) !== "HIDDEN",
-      );
-      if (requiredSystemFields.length > 0) {
-        const systemValues = ctx.userId
-          ? await resolveRequesterSystemFields(tx, ctx.userId)
-          : {};
-        const missingSystemFields = requiredSystemFields.filter((f) => {
-          const systemKey = f.config?.systemField;
-          return (
-            typeof systemKey !== "string" || !systemValues[systemKey]?.trim()
-          );
+    // Strip SYSTEM_FIELD / COMPUTED / SECTION_HEADER / _sys_* keys submitted by client.
+    const schema = formVersion.schemaJson as unknown as {
+      fields?: Array<{
+        key: string;
+        label?: string;
+        type: string;
+        required?: boolean;
+        config?: Record<string, unknown>;
+        visibility?: string;
+        visibilityRules?: Expression;
+      }>;
+    };
+    const STRIP_TYPES = new Set(["SYSTEM_FIELD", "COMPUTED", "SECTION_HEADER"]);
+    const schemaWithStates = schema as unknown as Pick<
+      FormSchema,
+      "perStepFieldState"
+    >;
+    const schemaFieldTypes = new Map(
+      (schema.fields ?? []).map((f) => [f.key, f.type]),
+    );
+    const sanitizedFieldValues: Record<string, unknown> = {};
+    for (const [key, val] of Object.entries(
+      input.fieldValues as Record<string, unknown>,
+    )) {
+      const fieldType = schemaFieldTypes.get(key);
+      if (!fieldType) {
+        // Unknown field — skip silently (defense-in-depth strip)
+        this.logger.warn("workflow.submit: unknown field key stripped", {
+          key,
         });
-        if (missingSystemFields.length > 0) {
-          throw new InvalidStateError(
-            `Required requester information is unavailable: ${missingSystemFields.map((f) => f.label ?? f.key).join(", ")}. Contact your administrator.`,
-          );
-        }
+        continue;
       }
+      if (STRIP_TYPES.has(fieldType) || key.startsWith("_sys_")) {
+        this.logger.warn("workflow.submit: protected field stripped", {
+          key,
+          type: fieldType,
+        });
+        continue;
+      }
+      // A field the submission can't edit (perStepFieldState.SUBMIT) is
+      // filled later in the workflow, not by the requester.
+      if (
+        fieldStateAt(schemaWithStates, SUBMIT_STEP_KEY, {
+          key,
+          type: fieldType,
+        }) !== "EDITABLE"
+      ) {
+        continue;
+      }
+      sanitizedFieldValues[key] = val;
+    }
 
-      // Required-field guard (defense-in-depth — UI also validates).
-      const missing: string[] = [];
-      for (const f of schema.fields ?? []) {
-        if (!f.required) continue;
-        if (STRIP_TYPES.has(f.type)) continue;
-        if (hiddenByCondition.has(f.key)) continue;
-        if (fieldStateAt(schemaWithStates, SUBMIT_STEP_KEY, f) !== "EDITABLE")
-          continue;
-        const v = sanitizedFieldValues[f.key];
-        if (
-          v === null ||
-          v === undefined ||
-          (typeof v === "string" && v.trim() === "") ||
-          (Array.isArray(v) && v.length === 0)
-        ) {
-          missing.push(f.label ?? f.key);
-        }
-      }
-      if (missing.length > 0) {
-        throw new InvalidStateError(
-          `Required fields are missing: ${missing.join(", ")}`,
+    // Conditions see the submitted values plus, for each access-service
+    // field, the chosen service's slug ("service#slug"), exactly as the
+    // form did. A field hidden by its condition is neither required nor
+    // kept (the form doesn't send it either).
+    const conditionFields = await this.withServiceSlugs(
+      tx,
+      schema.fields ?? [],
+      sanitizedFieldValues,
+    );
+    const hiddenByCondition = new Set<string>();
+    for (const f of schema.fields ?? []) {
+      if (!f.visibilityRules) continue;
+      try {
+        const shown = this.expressionEvaluator.evaluateBoolean(
+          f.visibilityRules,
+          { fields: conditionFields },
         );
+        if (!shown) hiddenByCondition.add(f.key);
+      } catch {
+        // Same as the form: a rule that can't be evaluated leaves it shown.
       }
+    }
+    for (const key of hiddenByCondition) delete sanitizedFieldValues[key];
 
-      const wfDef = await this.workflows.findById(
-        tx,
-        form.workflowDefinitionId,
-      );
-      if (!wfDef)
-        throw new NotFoundError(
-          "WorkflowDefinition",
-          form.workflowDefinitionId,
+    const requiredSystemFields = (schema.fields ?? []).filter(
+      (f) =>
+        f.type === "SYSTEM_FIELD" &&
+        f.required &&
+        f.visibility !== "HIDDEN" &&
+        f.visibility !== "ADMINISTRATIVE" &&
+        !hiddenByCondition.has(f.key) &&
+        fieldStateAt(schemaWithStates, SUBMIT_STEP_KEY, f) !== "HIDDEN",
+    );
+    if (requiredSystemFields.length > 0) {
+      const systemValues = ctx.userId
+        ? await resolveRequesterSystemFields(tx, ctx.userId)
+        : {};
+      const missingSystemFields = requiredSystemFields.filter((f) => {
+        const systemKey = f.config?.systemField;
+        return (
+          typeof systemKey !== "string" || !systemValues[systemKey]?.trim()
         );
-
-      const wfVersion = await this.workflows.findPublishedVersion(tx, wfDef.id);
-      if (!wfVersion) {
-        throw new ConfigurationError("Workflow has no published version");
-      }
-
-      const graph = wfVersion.graphJson as unknown as WorkflowGraph;
-      await this.assertLineManagerAvailable(
-        tx,
-        ctx.userId ?? "",
-        graph,
-        sanitizedFieldValues,
-      );
-
-      const referenceNumber = await this.referenceNumbers.generate(form.id, tx);
-
-      const request = await this.requests.create(tx, {
-        referenceNumber,
-        formId: form.id,
-        formVersionId: formVersion.id,
-        workflowVersionId: wfVersion.id,
-        requesterId: ctx.userId ?? "",
-        status: "SUBMITTED",
-        submittedAt: new Date(),
       });
+      if (missingSystemFields.length > 0) {
+        throw new InvalidStateError(
+          `Required requester information is unavailable: ${missingSystemFields.map((f) => f.label ?? f.key).join(", ")}. Contact your administrator.`,
+        );
+      }
+    }
 
-      // --- Create RequesterIdentitySnapshot ---
-      await this.createRequesterIdentitySnapshot(
-        tx,
-        request.id,
-        request.requesterId,
+    // Required-field guard (defense-in-depth — UI also validates).
+    const missing: string[] = [];
+    for (const f of schema.fields ?? []) {
+      if (!f.required) continue;
+      if (STRIP_TYPES.has(f.type)) continue;
+      if (hiddenByCondition.has(f.key)) continue;
+      if (fieldStateAt(schemaWithStates, SUBMIT_STEP_KEY, f) !== "EDITABLE")
+        continue;
+      const v = sanitizedFieldValues[f.key];
+      if (
+        v === null ||
+        v === undefined ||
+        (typeof v === "string" && v.trim() === "") ||
+        (Array.isArray(v) && v.length === 0)
+      ) {
+        missing.push(f.label ?? f.key);
+      }
+    }
+    if (missing.length > 0) {
+      throw new InvalidStateError(
+        `Required fields are missing: ${missing.join(", ")}`,
       );
+    }
 
-      // --- Create AccessServiceRequestSnapshots for each LOOKUP[ACCESS_SERVICES] field ---
-      await this.createAccessServiceSnapshots(
-        tx,
-        request.id,
-        schema.fields ?? [],
-        sanitizedFieldValues,
-      );
+    const wfDef = await this.workflows.findById(tx, form.workflowDefinitionId);
+    if (!wfDef)
+      throw new NotFoundError("WorkflowDefinition", form.workflowDefinitionId);
 
-      await this.bindFileFields(
-        tx,
-        request.id,
-        schema.fields ?? [],
-        sanitizedFieldValues,
-        ctx.userId ?? "",
-      );
+    const wfVersion = await this.workflows.findPublishedVersion(tx, wfDef.id);
+    if (!wfVersion) {
+      throw new ConfigurationError("Workflow has no published version");
+    }
 
-      await this.requests.setFieldValues(
-        tx,
-        request.id,
-        formVersion.id,
-        sanitizedFieldValues,
-      );
+    const graph = wfVersion.graphJson as unknown as WorkflowGraph;
+    await this.assertLineManagerAvailable(
+      tx,
+      ctx.userId ?? "",
+      graph,
+      sanitizedFieldValues,
+    );
 
-      // Materialise REQUEST_LINK fields as RequestLink rows. The field
-      // value is the target request id; we use the field key as linkType
-      // so cancel-cascade and parent-gating can identify the relation.
-      for (const f of schema.fields ?? []) {
-        if (f.type !== "REQUEST_LINK") continue;
-        const targetId = sanitizedFieldValues[f.key];
-        if (typeof targetId !== "string" || targetId.trim() === "") continue;
-        const target = await tx.request.findFirst({
-          where: { id: targetId },
-          select: { id: true },
-        });
-        if (!target) continue;
-        await tx.requestLink.upsert({
-          where: {
-            sourceRequestId_targetRequestId_sourceFieldKey: {
-              sourceRequestId: request.id,
-              targetRequestId: target.id,
-              sourceFieldKey: f.key,
-            },
-          },
-          update: {},
-          create: {
+    const referenceNumber = await this.referenceNumbers.generate(form.id, tx);
+
+    const request = await this.requests.create(tx, {
+      referenceNumber,
+      formId: form.id,
+      formVersionId: formVersion.id,
+      workflowVersionId: wfVersion.id,
+      requesterId: ctx.userId ?? "",
+      status: "SUBMITTED",
+      submittedAt: new Date(),
+    });
+
+    // --- Create RequesterIdentitySnapshot ---
+    await this.createRequesterIdentitySnapshot(
+      tx,
+      request.id,
+      request.requesterId,
+    );
+
+    // --- Create AccessServiceRequestSnapshots for each LOOKUP[ACCESS_SERVICES] field ---
+    await this.createAccessServiceSnapshots(
+      tx,
+      request.id,
+      schema.fields ?? [],
+      sanitizedFieldValues,
+    );
+
+    await this.bindFileFields(
+      tx,
+      request.id,
+      schema.fields ?? [],
+      sanitizedFieldValues,
+      ctx.userId ?? "",
+    );
+
+    await this.requests.setFieldValues(
+      tx,
+      request.id,
+      formVersion.id,
+      sanitizedFieldValues,
+    );
+
+    // Materialise REQUEST_LINK fields as RequestLink rows. The field
+    // value is the target request id; we use the field key as linkType
+    // so cancel-cascade and parent-gating can identify the relation.
+    for (const f of schema.fields ?? []) {
+      if (f.type !== "REQUEST_LINK") continue;
+      const targetId = sanitizedFieldValues[f.key];
+      if (typeof targetId !== "string" || targetId.trim() === "") continue;
+      const target = await tx.request.findFirst({
+        where: { id: targetId },
+        select: { id: true },
+      });
+      if (!target) continue;
+      await tx.requestLink.upsert({
+        where: {
+          sourceRequestId_targetRequestId_sourceFieldKey: {
             sourceRequestId: request.id,
             targetRequestId: target.id,
             sourceFieldKey: f.key,
-            linkType: "request_link",
           },
-        });
-      }
-
-      // Snapshot computed fields against the submitted values.
-      const computed = await this.recomputeComputedFields(
-        tx,
-        request.id,
-        formVersion.id,
-        sanitizedFieldValues,
-      );
-
-      const submitAudit = await this.audit.append(tx, {
-        ctx,
-        requestId: request.id,
-        action: "request.submit",
-        payload: { fieldKeys: Object.keys(sanitizedFieldValues) },
+        },
+        update: {},
+        create: {
+          sourceRequestId: request.id,
+          targetRequestId: target.id,
+          sourceFieldKey: f.key,
+          linkType: "request_link",
+        },
       });
-      await this.audit.appendFieldHistory(tx, {
-        requestId: request.id,
-        formVersionId: formVersion.id,
-        values: { ...sanitizedFieldValues, ...computed },
-        computedValues: computed,
-        auditEntryId: submitAudit.id,
-      });
+    }
 
-      // Resolve watchers (PRD §13.4): requester (implicit) + form-level
-      // role subscriptions. Resolved once at submit time and frozen.
-      await this.resolveWatchers(tx, request.id, form.id, request.requesterId);
+    // Snapshot computed fields against the submitted values.
+    const computed = await this.recomputeComputedFields(
+      tx,
+      request.id,
+      formVersion.id,
+      sanitizedFieldValues,
+    );
 
-      await this.activateStep(tx, ctx, request.id, graph, graph.start);
-
-      // Built-in "we received your request" to the requester (admin can
-      // turn this email off from Workflow Admin → Emails).
-      if (request.requesterId) {
-        await this.notifications.sendToUsers(tx, {
-          userIds: [request.requesterId],
-          formId: form.id,
-          requestId: request.id,
-          subject: `We received ${referenceNumber}`,
-          body: "Thanks — your request is in and moving through the workflow.",
-          templateKey: "request.submitted",
-        });
-      }
-
-      await this.dispatchEventNotifications(
-        tx,
-        ctx,
-        "request.submitted",
-        request.id,
-      );
-
-      return { requestId: request.id, referenceNumber };
+    const submitAudit = await this.audit.append(tx, {
+      ctx,
+      requestId: request.id,
+      action: "request.submit",
+      payload: { fieldKeys: Object.keys(sanitizedFieldValues) },
     });
+    await this.audit.appendFieldHistory(tx, {
+      requestId: request.id,
+      formVersionId: formVersion.id,
+      values: { ...sanitizedFieldValues, ...computed },
+      computedValues: computed,
+      auditEntryId: submitAudit.id,
+    });
+
+    // Resolve watchers (PRD §13.4): requester (implicit) + form-level
+    // role subscriptions. Resolved once at submit time and frozen.
+    await this.resolveWatchers(tx, request.id, form.id, request.requesterId);
+
+    await this.activateStep(tx, ctx, request.id, graph, graph.start);
+
+    // Built-in "we received your request" to the requester (admin can
+    // turn this email off from Workflow Admin → Emails).
+    if (request.requesterId) {
+      await this.notifications.sendToUsers(tx, {
+        userIds: [request.requesterId],
+        formId: form.id,
+        requestId: request.id,
+        subject: `We received ${referenceNumber}`,
+        body: "Thanks — your request is in and moving through the workflow.",
+        templateKey: "request.submitted",
+      });
+    }
+
+    await this.dispatchEventNotifications(
+      tx,
+      ctx,
+      "request.submitted",
+      request.id,
+    );
+
+    return { requestId: request.id, referenceNumber };
   }
 
   /**
@@ -503,7 +508,7 @@ export class WorkflowEngine implements IWorkflowEngine {
   // --------------------------------------------------------------------------
   @LogExecution("workflow.take-action")
   async takeAction(input: TakeActionInput, ctx: ActorContext): Promise<void> {
-    await this.prisma.$transaction(async (tx) => {
+    await this.runTx(async (tx) => {
       const stepInstance = await this.steps.findById(tx, input.stepInstanceId);
       if (!stepInstance)
         throw new NotFoundError("StepInstance", input.stepInstanceId);
@@ -699,7 +704,7 @@ export class WorkflowEngine implements IWorkflowEngine {
     updates: Record<string, unknown>,
     ctx: ActorContext,
   ): Promise<void> {
-    await this.prisma.$transaction(async (tx) => {
+    await this.runTx(async (tx) => {
       const request = await this.requests.findById(tx, requestId);
       if (!request) throw new NotFoundError("Request", requestId);
       if (!ctx.userId) {
@@ -809,9 +814,14 @@ export class WorkflowEngine implements IWorkflowEngine {
     requestedUpdates: Record<string, unknown>,
     ctx: ActorContext,
   ): Promise<void> {
-    await this.prisma.$transaction(async (tx) => {
+    await this.runTx(async (tx) => {
       const req = await this.requests.findById(tx, requestId);
       if (!req) throw new NotFoundError("Request", requestId);
+      if (ctx.userId && req.requesterId !== ctx.userId) {
+        throw new InvalidStateError(
+          "Only the requester can resubmit this request",
+        );
+      }
       if (req.status !== "DRAFT") {
         throw new InvalidStateError(
           `Cannot resubmit from ${req.status}; must be DRAFT`,
@@ -824,6 +834,111 @@ export class WorkflowEngine implements IWorkflowEngine {
         req.formVersionId,
         requestedUpdates,
       );
+
+      // Validate merged field values against the pinned form schema (visibility,
+      // required editable fields, and required requester system fields).
+      const fv = await tx.formVersion.findUnique({
+        where: { id: req.formVersionId },
+        select: { schemaJson: true },
+      });
+      const schema = (fv?.schemaJson ?? {}) as unknown as {
+        fields?: Array<{
+          key: string;
+          label?: string;
+          type: string;
+          required?: boolean;
+          config?: Record<string, unknown>;
+          visibility?: string;
+          visibilityRules?: Expression;
+        }>;
+      };
+      const schemaWithStates = schema as unknown as Pick<
+        FormSchema,
+        "perStepFieldState"
+      >;
+      const STRIP_TYPES = new Set([
+        "SYSTEM_FIELD",
+        "COMPUTED",
+        "SECTION_HEADER",
+      ]);
+
+      const existingValues = await this.requests.getFieldValues(tx, req.id);
+      const mergedValues: Record<string, unknown> = {
+        ...existingValues,
+        ...fieldUpdates,
+      };
+      const conditionFields = await this.withServiceSlugs(
+        tx,
+        schema.fields ?? [],
+        mergedValues,
+      );
+      const hiddenByCondition = new Set<string>();
+      for (const f of schema.fields ?? []) {
+        if (!f.visibilityRules) continue;
+        try {
+          const shown = this.expressionEvaluator.evaluateBoolean(
+            f.visibilityRules,
+            { fields: conditionFields },
+          );
+          if (!shown) hiddenByCondition.add(f.key);
+        } catch {
+          // Same as submit: unevaluable rule leaves field shown.
+        }
+      }
+      for (const key of hiddenByCondition) {
+        delete fieldUpdates[key];
+        delete mergedValues[key];
+      }
+
+      const requiredSystemFields = (schema.fields ?? []).filter(
+        (f) =>
+          f.type === "SYSTEM_FIELD" &&
+          f.required &&
+          f.visibility !== "HIDDEN" &&
+          f.visibility !== "ADMINISTRATIVE" &&
+          !hiddenByCondition.has(f.key) &&
+          fieldStateAt(schemaWithStates, SUBMIT_STEP_KEY, f) !== "HIDDEN",
+      );
+      if (requiredSystemFields.length > 0 && req.requesterId) {
+        const systemValues = await resolveRequesterSystemFields(
+          tx,
+          req.requesterId,
+        );
+        const missingSystemFields = requiredSystemFields.filter((f) => {
+          const systemKey = f.config?.systemField;
+          return (
+            typeof systemKey !== "string" || !systemValues[systemKey]?.trim()
+          );
+        });
+        if (missingSystemFields.length > 0) {
+          throw new InvalidStateError(
+            `Required requester information is unavailable: ${missingSystemFields.map((f) => f.label ?? f.key).join(", ")}. Contact your administrator.`,
+          );
+        }
+      }
+
+      const missing: string[] = [];
+      for (const f of schema.fields ?? []) {
+        if (!f.required) continue;
+        if (STRIP_TYPES.has(f.type)) continue;
+        if (hiddenByCondition.has(f.key)) continue;
+        if (fieldStateAt(schemaWithStates, SUBMIT_STEP_KEY, f) !== "EDITABLE")
+          continue;
+        const v = mergedValues[f.key];
+        if (
+          v === null ||
+          v === undefined ||
+          (typeof v === "string" && v.trim() === "") ||
+          (Array.isArray(v) && v.length === 0)
+        ) {
+          missing.push(f.label ?? f.key);
+        }
+      }
+      if (missing.length > 0) {
+        throw new InvalidStateError(
+          `Required fields are missing: ${missing.join(", ")}`,
+        );
+      }
 
       let resubmitComputed: Record<string, unknown> = {};
       if (Object.keys(fieldUpdates).length > 0) {
@@ -881,12 +996,35 @@ export class WorkflowEngine implements IWorkflowEngine {
         currentFieldValues,
       );
 
+      // Determine restart step per configured RejectionPolicy:
+      // if a policy uses RESUME_FROM_REJECTION_STEP and we have a prior FAILED
+      // step on this request that still exists in the graph, resume from it.
+      let startStepKey = graph.start;
+      const resumePolicy = await tx.rejectionPolicy.findFirst({
+        where: { restartMode: "RESUME_FROM_REJECTION_STEP" },
+        orderBy: { updatedAt: "desc" },
+        select: { id: true },
+      });
+      if (resumePolicy) {
+        const lastFailed = await tx.stepInstance.findFirst({
+          where: { requestId: req.id, status: "FAILED" },
+          orderBy: { completedAt: "desc" },
+          select: { stepKey: true },
+        });
+        if (
+          lastFailed &&
+          graph.steps.some((s) => s.key === lastFailed.stepKey)
+        ) {
+          startStepKey = lastFailed.stepKey;
+        }
+      }
+
       await this.requests.update(tx, req.id, {
         status: "SUBMITTED",
         submittedAt: new Date(),
       });
 
-      await this.activateStep(tx, ctx, req.id, graph, graph.start);
+      await this.activateStep(tx, ctx, req.id, graph, startStepKey);
     });
   }
 
@@ -931,7 +1069,7 @@ export class WorkflowEngine implements IWorkflowEngine {
     holdReasonId: string,
     ctx: ActorContext,
   ): Promise<void> {
-    await this.prisma.$transaction(async (tx) => {
+    await this.runTx(async (tx) => {
       const req = await this.requests.findById(tx, requestId);
       if (!req) throw new NotFoundError("Request", requestId);
       if (req.status === "ON_HOLD") {
@@ -973,7 +1111,7 @@ export class WorkflowEngine implements IWorkflowEngine {
 
   @LogExecution("workflow.resume")
   async resume(requestId: string, ctx: ActorContext): Promise<void> {
-    await this.prisma.$transaction(async (tx) => {
+    await this.runTx(async (tx) => {
       const req = await this.requests.findById(tx, requestId);
       if (!req) throw new NotFoundError("Request", requestId);
       if (req.status !== "ON_HOLD") {
@@ -1033,7 +1171,7 @@ export class WorkflowEngine implements IWorkflowEngine {
         "Cancel requires a non-empty note (outcome ≠ SUCCESSFUL)",
       );
     }
-    await this.prisma.$transaction(async (tx) => {
+    await this.runTx(async (tx) => {
       await this.cancelRecursive(
         tx,
         requestId,
@@ -1086,14 +1224,25 @@ export class WorkflowEngine implements IWorkflowEngine {
       currentStepInstanceId: null,
     });
 
-    // Mark any non-terminal step instances as CANCELLED.
-    await tx.stepInstance.updateMany({
+    // Mark any non-terminal step instances as CANCELLED and revoke email action tokens.
+    const openSteps = await tx.stepInstance.findMany({
       where: {
         requestId,
         status: { in: ["PENDING", "ACTIVE"] },
       },
-      data: { status: "CANCELLED", completedAt: new Date() },
+      select: { id: true },
     });
+    if (openSteps.length > 0) {
+      const openStepIds = openSteps.map((s) => s.id);
+      await tx.stepInstance.updateMany({
+        where: { id: { in: openStepIds } },
+        data: { status: "CANCELLED", completedAt: new Date() },
+      });
+      await tx.emailActionToken.updateMany({
+        where: { stepInstanceId: { in: openStepIds }, status: "ACTIVE" },
+        data: { status: "REVOKED" },
+      });
+    }
 
     await this.audit.append(tx, {
       ctx,
@@ -1124,11 +1273,40 @@ export class WorkflowEngine implements IWorkflowEngine {
     reason: string,
     ctx: ActorContext,
   ): Promise<void> {
-    await this.prisma.$transaction(async (tx) => {
+    await this.runTx(async (tx) => {
       const step = await this.steps.findById(tx, stepInstanceId);
       if (!step) throw new NotFoundError("StepInstance", stepInstanceId);
+      if (step.status !== "ACTIVE") {
+        throw new InvalidStateError(
+          `Only an ACTIVE step can be rejected (current status: ${step.status})`,
+        );
+      }
       await this.completeStep(tx, stepInstanceId, "FAILED");
-      await this.closeRequest(tx, ctx, step.requestId, "UNSUCCESSFUL");
+      const otherOpenSteps = await tx.stepInstance.findMany({
+        where: {
+          requestId: step.requestId,
+          id: { not: stepInstanceId },
+          status: { in: ["PENDING", "ACTIVE"] },
+        },
+        select: { id: true },
+      });
+      const stepIdsToRevoke = [
+        stepInstanceId,
+        ...otherOpenSteps.map((s) => s.id),
+      ];
+      if (otherOpenSteps.length > 0) {
+        await tx.stepInstance.updateMany({
+          where: { id: { in: otherOpenSteps.map((s) => s.id) } },
+          data: { status: "CANCELLED", completedAt: new Date() },
+        });
+      }
+      await tx.emailActionToken.updateMany({
+        where: { stepInstanceId: { in: stepIdsToRevoke }, status: "ACTIVE" },
+        data: { status: "REVOKED" },
+      });
+      await this.closeRequest(tx, ctx, step.requestId, "UNSUCCESSFUL", {
+        notes: reason,
+      });
       await this.audit.append(tx, {
         ctx,
         requestId: step.requestId,
@@ -1153,7 +1331,7 @@ export class WorkflowEngine implements IWorkflowEngine {
     toUserId: string,
     ctx: ActorContext,
   ): Promise<void> {
-    await this.prisma.$transaction(async (tx) => {
+    await this.runTx(async (tx) => {
       const step = await this.steps.findById(tx, stepInstanceId);
       if (!step) throw new NotFoundError("StepInstance", stepInstanceId);
       if (step.status !== "ACTIVE") {
@@ -1247,15 +1425,31 @@ export class WorkflowEngine implements IWorkflowEngine {
 
   @LogExecution("workflow.force-advance")
   async forceAdvance(stepInstanceId: string, ctx: ActorContext): Promise<void> {
-    await this.prisma.$transaction(async (tx) => {
+    await this.runTx(async (tx) => {
       const step = await this.steps.findById(tx, stepInstanceId);
       if (!step) throw new NotFoundError("StepInstance", stepInstanceId);
+      if (step.status !== "ACTIVE") {
+        throw new InvalidStateError(
+          `Only an ACTIVE step can be force-advanced (current status: ${step.status})`,
+        );
+      }
+      const req = await this.requests.findById(tx, step.requestId);
+      if (!req) throw new NotFoundError("Request", step.requestId);
+      if (req.status === "CLOSED" || req.status === "CANCELLED") {
+        throw new InvalidStateError(
+          `Request is ${req.status}; cannot force-advance step`,
+        );
+      }
       const wfv = await this.workflows.findVersion(tx, step.workflowVersionId);
       if (!wfv)
         throw new NotFoundError("WorkflowVersion", step.workflowVersionId);
       const graph = wfv.graphJson as unknown as WorkflowGraph;
       const def = findStep(graph, step.stepKey);
       await this.completeStep(tx, step.id, "COMPLETED");
+      await tx.emailActionToken.updateMany({
+        where: { stepInstanceId: step.id, status: "ACTIVE" },
+        data: { status: "REVOKED" },
+      });
       await this.audit.append(tx, {
         ctx,
         requestId: step.requestId,
@@ -1272,6 +1466,72 @@ export class WorkflowEngine implements IWorkflowEngine {
         null,
         undefined,
       );
+    });
+  }
+
+  @LogExecution("workflow.complete-wait-for-event")
+  async completeWaitForEvent(
+    stepInstanceId: string,
+    fieldUpdates: Record<string, unknown>,
+    ctx: ActorContext,
+  ): Promise<void> {
+    await this.runTx(async (tx) => {
+      const step = await this.steps.findById(tx, stepInstanceId);
+      if (!step) throw new NotFoundError("StepInstance", stepInstanceId);
+      if (step.status !== "ACTIVE") {
+        throw new InvalidStateError(
+          `Wait-for-event step is not ACTIVE (current status: ${step.status})`,
+        );
+      }
+      const req = await this.requests.findById(tx, step.requestId);
+      if (!req) throw new NotFoundError("Request", step.requestId);
+      if (req.status === "CLOSED" || req.status === "CANCELLED") {
+        throw new InvalidStateError(
+          `Request is ${req.status}; cannot complete event step`,
+        );
+      }
+      const wfv = await this.workflows.findVersion(tx, step.workflowVersionId);
+      if (!wfv)
+        throw new NotFoundError("WorkflowVersion", step.workflowVersionId);
+      const graph = wfv.graphJson as unknown as WorkflowGraph;
+      const def = findStep(graph, step.stepKey);
+
+      let computed: Record<string, unknown> = {};
+      if (Object.keys(fieldUpdates).length > 0) {
+        await this.requests.setFieldValues(
+          tx,
+          req.id,
+          req.formVersionId,
+          fieldUpdates,
+        );
+        const merged = await this.requests.getFieldValues(tx, req.id);
+        computed = await this.recomputeComputedFields(
+          tx,
+          req.id,
+          req.formVersionId,
+          merged,
+        );
+      }
+
+      const eventAudit = await this.audit.append(tx, {
+        ctx,
+        requestId: req.id,
+        stepInstanceId: step.id,
+        action: "step.event_received",
+        payload: { fieldUpdateKeys: Object.keys(fieldUpdates) },
+      });
+      if (Object.keys(fieldUpdates).length > 0) {
+        await this.audit.appendFieldHistory(tx, {
+          requestId: req.id,
+          formVersionId: req.formVersionId,
+          values: { ...fieldUpdates, ...computed },
+          computedValues: computed,
+          auditEntryId: eventAudit.id,
+        });
+      }
+
+      await this.completeStep(tx, step.id, "COMPLETED");
+      await this.advanceFromStep(tx, ctx, req.id, graph, def, null, undefined);
     });
   }
 
@@ -1294,9 +1554,27 @@ export class WorkflowEngine implements IWorkflowEngine {
       outcome === "SUPERSEDED" ||
       outcome === "ABANDONED" ||
       outcome === "EXPIRED";
-    await this.prisma.$transaction(async (tx) => {
+    await this.runTx(async (tx) => {
       const req = await this.requests.findById(tx, requestId);
       if (!req) throw new NotFoundError("Request", requestId);
+
+      // Cancel any open steps so they don't remain orphaned in inboxes or cron scans.
+      const openSteps = await tx.stepInstance.findMany({
+        where: { requestId, status: { in: ["PENDING", "ACTIVE"] } },
+        select: { id: true },
+      });
+      if (openSteps.length > 0) {
+        const openStepIds = openSteps.map((s) => s.id);
+        await tx.stepInstance.updateMany({
+          where: { id: { in: openStepIds } },
+          data: { status: "CANCELLED", completedAt: new Date() },
+        });
+        await tx.emailActionToken.updateMany({
+          where: { stepInstanceId: { in: openStepIds }, status: "ACTIVE" },
+          data: { status: "REVOKED" },
+        });
+      }
+
       await this.requests.update(tx, requestId, {
         status: isCancellation ? "CANCELLED" : "CLOSED",
         outcome,

@@ -145,5 +145,61 @@ export function validateWorkflowForPublish(
     }
   }
 
+  // Detect cycles among auto-completing steps (which would infinite-loop inside
+  // a single activateStep transaction).
+  const AUTO_STEP_TYPES = new Set([
+    "AUTOMATION",
+    "NOTIFICATION",
+    "CONDITIONAL_BRANCH",
+    "WEBHOOK",
+  ]);
+  const autoAdj = new Map<string, string[]>();
+  for (const step of graph.steps) {
+    if (!AUTO_STEP_TYPES.has(step.type)) continue;
+    const targets: string[] = [];
+    if (step.next) {
+      if ("default" in step.next && step.next.default) {
+        targets.push(step.next.default);
+      } else if ("onAction" in step.next && step.next.onAction) {
+        targets.push(...Object.values(step.next.onAction));
+      }
+    }
+    const cfg = step.config as {
+      branches?: Array<{ goTo: string }>;
+      default?: string;
+    };
+    if (cfg.branches) {
+      for (const b of cfg.branches) targets.push(b.goTo);
+    }
+    if (cfg.default) targets.push(cfg.default);
+    autoAdj.set(
+      step.key,
+      targets.filter(
+        (t) =>
+          autoAdj.has(t) ||
+          graph.steps.some((s) => s.key === t && AUTO_STEP_TYPES.has(s.type)),
+      ),
+    );
+  }
+  const visitState = new Map<string, 1 | 2>(); // 1 = visiting, 2 = visited
+  const hasAutoCycle = (node: string): boolean => {
+    visitState.set(node, 1);
+    for (const next of autoAdj.get(node) ?? []) {
+      const state = visitState.get(next);
+      if (state === 1) return true;
+      if (!state && hasAutoCycle(next)) return true;
+    }
+    visitState.set(node, 2);
+    return false;
+  };
+  for (const key of autoAdj.keys()) {
+    if (!visitState.has(key) && hasAutoCycle(key)) {
+      errors.push(
+        `Workflow contains an automatic-step cycle involving "${key}" that would loop infinitely.`,
+      );
+      break;
+    }
+  }
+
   return { isValid: errors.length === 0, errors };
 }

@@ -162,6 +162,27 @@ export class SLAEscalatorService implements ISLAEscalator {
       );
 
       const elapsedMinutes = status.totalElapsedMs / 60_000;
+
+      // Record a single BREACH SLAEvent once a step crosses its SLA duration.
+      if (status.hasBreached) {
+        const existingBreach = await this.db.sLAEvent.findFirst({
+          where: { stepInstanceId: step.id, eventType: "BREACH" },
+          select: { id: true },
+        });
+        if (!existingBreach) {
+          await this.db.sLAEvent.create({
+            data: {
+              stepInstanceId: step.id,
+              eventType: "BREACH",
+              payloadJson: {
+                durationMinutes: sla.durationMinutes,
+                elapsedMinutes: Math.round(elapsedMinutes),
+              },
+            },
+          });
+        }
+      }
+
       const firedKeys = firedKeysByStep.get(step.id) ?? new Set<string>();
 
       for (const rule of sla.escalations) {
@@ -190,98 +211,126 @@ export class SLAEscalatorService implements ISLAEscalator {
     rule: SLAEscalationRule,
   ): Promise<void> {
     // Reserve the slot first to make ourselves idempotent against concurrent ticks.
+    let logId: string;
     try {
-      await this.db.sLAEscalationLog.create({
+      const created = await this.db.sLAEscalationLog.create({
         data: {
           stepInstanceId,
           ruleKey: rule.key,
           thresholdMs: rule.thresholdMinutes * 60_000,
           payloadJson: rule as unknown as object,
         },
+        select: { id: true },
       });
+      logId = created.id;
     } catch {
       // Unique constraint hit → another worker fired this rule first; bail out cleanly.
       return;
     }
-
-    // Record every fired escalation in the audit trail (PRD §13.2)
-    await this.db.auditEntry.create({
-      data: {
-        requestId,
-        stepInstanceId,
-        actorSystem: "sla_escalation",
-        action: "step.sla_escalation",
-        payloadJson: {
-          ruleKey: rule.key,
-          thresholdMinutes: rule.thresholdMinutes,
-          actionKind: rule.action.kind,
-        },
-      },
-    });
 
     const systemActor = {
       userId: null,
       system: "sla_escalation",
     };
 
-    switch (rule.action.kind) {
-      case "REMINDER": {
-        const snapshot = await this.db.assigneeSnapshot.findMany({
-          where: { stepInstanceId },
-          select: { userId: true },
-        });
-        if (snapshot.length === 0) return;
-        const formId = (
-          await this.db.request.findUnique({
+    try {
+      switch (rule.action.kind) {
+        case "REMINDER": {
+          const snapshot = await this.db.assigneeSnapshot.findMany({
+            where: { stepInstanceId },
+            select: { userId: true },
+          });
+          if (snapshot.length > 0) {
+            const formId = (
+              await this.db.request.findUnique({
+                where: { id: requestId },
+                select: { formId: true },
+              })
+            )?.formId;
+            await this.notifications.sendToUsers(this.db, {
+              userIds: snapshot.map((s) => s.userId),
+              formId: formId ?? undefined,
+              requestId,
+              stepInstanceId,
+              subject: `Reminder: SLA threshold crossed`,
+              body: `Action still pending (rule: ${rule.key})`,
+              payload: { rule: rule.key },
+              templateKey: "sla.reminder",
+            });
+          }
+          break;
+        }
+        case "ADD_ASSIGNEE": {
+          await this.db.assigneeSnapshot.upsert({
+            where: {
+              stepInstanceId_userId: {
+                stepInstanceId,
+                userId: rule.action.userId,
+              },
+            },
+            update: {},
+            create: { stepInstanceId, userId: rule.action.userId },
+          });
+          const req = await this.db.request.findUnique({
             where: { id: requestId },
-            select: { formId: true },
-          })
-        )?.formId;
-        await this.notifications.sendToUsers(this.db, {
-          userIds: snapshot.map((s) => s.userId),
-          formId: formId ?? undefined,
+            select: { formId: true, referenceNumber: true },
+          });
+          if (req) {
+            await this.notifications.sendToUsers(this.db, {
+              userIds: [rule.action.userId],
+              formId: req.formId,
+              requestId,
+              stepInstanceId,
+              subject: `Escalation: action needed on ${req.referenceNumber}`,
+              body: `You were added as an assignee due to SLA escalation (${rule.key}).`,
+              payload: { rule: rule.key },
+              templateKey: "step.action_needed",
+            });
+          }
+          break;
+        }
+        case "REASSIGN": {
+          await this.engine.reassign(
+            stepInstanceId,
+            rule.action.toUserId,
+            systemActor,
+          );
+          break;
+        }
+        case "AUTO_ADVANCE": {
+          await this.engine.forceAdvance(stepInstanceId, systemActor);
+          break;
+        }
+        case "AUTO_REJECT": {
+          await this.engine.reject(
+            stepInstanceId,
+            `SLA auto-reject (${rule.key})`,
+            systemActor,
+          );
+          break;
+        }
+      }
+
+      // Record every fired escalation in the audit trail (PRD §13.2)
+      await this.db.auditEntry.create({
+        data: {
           requestId,
           stepInstanceId,
-          subject: `Reminder: SLA threshold crossed`,
-          body: `Action still pending (rule: ${rule.key})`,
-          payload: { rule: rule.key },
-          templateKey: "sla.reminder",
-        });
-        return;
-      }
-      case "ADD_ASSIGNEE": {
-        await this.db.assigneeSnapshot.upsert({
-          where: {
-            stepInstanceId_userId: {
-              stepInstanceId,
-              userId: rule.action.userId,
-            },
+          actorSystem: "sla_escalation",
+          action: "step.sla_escalation",
+          payloadJson: {
+            ruleKey: rule.key,
+            thresholdMinutes: rule.thresholdMinutes,
+            actionKind: rule.action.kind,
           },
-          update: {},
-          create: { stepInstanceId, userId: rule.action.userId },
-        });
-        return;
-      }
-      case "REASSIGN": {
-        await this.engine.reassign(
-          stepInstanceId,
-          rule.action.toUserId,
-          systemActor,
-        );
-        return;
-      }
-      case "AUTO_ADVANCE": {
-        await this.engine.forceAdvance(stepInstanceId, systemActor);
-        return;
-      }
-      case "AUTO_REJECT": {
-        await this.engine.reject(
-          stepInstanceId,
-          `SLA auto-reject (${rule.key})`,
-          systemActor,
-        );
-        return;
-      }
+        },
+      });
+    } catch (error) {
+      // Release the reservation so the next tick can retry the failed action.
+      await this.db.sLAEscalationLog
+        .delete({ where: { id: logId } })
+        .catch(() => undefined);
+      throw error;
     }
   }
 }

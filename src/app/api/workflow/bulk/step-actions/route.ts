@@ -3,11 +3,8 @@ import { z } from "zod";
 
 import { getContainer } from "@/di/container";
 import { DI_TOKENS } from "@/di/types";
-import { FEATURE_FLAGS } from "@/lib/features/feature-flag-keys";
-import { requireFeature } from "@/lib/features/server";
 import { PERMISSIONS } from "@/core/domain/value-objects/permission-key";
-import { requirePermission } from "@/lib/permissions/server";
-import { getCurrentUserId } from "@/lib/auth/session";
+import { requireWorkflowApi } from "@/lib/workflows/api-guard";
 import type { IWorkflowEngine } from "@/core/repositories/workflow";
 import { WorkflowEngineError, type ActorContext } from "@/core/domain/workflow";
 
@@ -25,13 +22,9 @@ const schema = z.object({
  * it). Returns per-id success/failure so partial outcomes are visible.
  */
 export async function POST(request: NextRequest) {
-  await requireFeature(FEATURE_FLAGS.WORKFLOW_ENGINE);
-  await requirePermission(PERMISSIONS.WORKFLOWS_REQUESTS_ACT);
-
-  const userId = await getCurrentUserId();
-  if (!userId) {
-    return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
-  }
+  const guard = await requireWorkflowApi(PERMISSIONS.WORKFLOWS_REQUESTS_ACT);
+  if (!guard.ok) return guard.response;
+  const { userId } = guard;
 
   const parsed = schema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {

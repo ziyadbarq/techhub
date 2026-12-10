@@ -201,9 +201,12 @@ function renderTemplate(
   return value;
 }
 
+const UNSAFE_PATH_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+
 function readJsonPath(obj: unknown, path: string): unknown {
   return path.split(".").reduce<unknown>((acc, part) => {
-    if (acc && typeof acc === "object") {
+    if (UNSAFE_PATH_KEYS.has(part)) return undefined;
+    if (acc && typeof acc === "object" && Object.hasOwn(acc, part)) {
       return (acc as Record<string, unknown>)[part];
     }
     return undefined;

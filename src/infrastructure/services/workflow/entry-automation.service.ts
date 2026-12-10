@@ -31,6 +31,12 @@ export interface RunResult {
   errors: Array<{ requestId: string; error: string }>;
 }
 
+export interface OrphanedUploadCleanupResult {
+  scanned: number;
+  deleted: number;
+  errors: Array<{ attachmentId: string; error: string }>;
+}
+
 /**
  * Entry automation runner interface.
  *
@@ -41,6 +47,9 @@ export interface RunResult {
 export interface IEntryAutomationService {
   runRule(rule: EntryAutomationRule): Promise<RunResult>;
   runAll(rules: EntryAutomationRule[]): Promise<Record<string, RunResult>>;
+  cleanupOrphanedUploads(
+    olderThanHours?: number,
+  ): Promise<OrphanedUploadCleanupResult>;
 }
 
 @injectable()
@@ -67,11 +76,13 @@ export class EntryAutomationService implements IEntryAutomationService {
     const where: {
       status?: RequestStatus;
       formId?: string;
-      createdAt?: { lt: Date };
+      updatedAt?: { lt: Date };
     } = {};
     if (rule.matcher.status) where.status = rule.matcher.status;
     if (rule.matcher.formId) where.formId = rule.matcher.formId;
-    if (olderThan) where.createdAt = { lt: olderThan };
+    // Use updatedAt (not createdAt) so requests recently rejected back to DRAFT
+    // are not immediately cancelled.
+    if (olderThan) where.updatedAt = { lt: olderThan };
 
     const matches = await this.db.request.findMany({
       where,
@@ -142,5 +153,60 @@ export class EntryAutomationService implements IEntryAutomationService {
       out[rule.key] = await this.runRule(rule);
     }
     return out;
+  }
+
+  async cleanupOrphanedUploads(
+    olderThanHours = 48,
+  ): Promise<OrphanedUploadCleanupResult> {
+    const result: OrphanedUploadCleanupResult = {
+      scanned: 0,
+      deleted: 0,
+      errors: [],
+    };
+    const cutoff = new Date(Date.now() - olderThanHours * 3600_000);
+    const orphans = await this.db.requestAttachment.findMany({
+      where: {
+        requestId: null,
+        createdAt: { lt: cutoff },
+      },
+      select: { id: true, storageRef: true },
+      take: 200,
+    });
+    result.scanned = orphans.length;
+    if (orphans.length === 0) return result;
+
+    const { workflowFileStorage } =
+      await import("@/lib/workflows/attachments/server");
+
+    let storage: ReturnType<typeof workflowFileStorage> | null = null;
+    try {
+      storage = workflowFileStorage();
+    } catch {
+      storage = null;
+    }
+
+    for (const orphan of orphans) {
+      try {
+        if (storage) {
+          await storage.remove(orphan.storageRef).catch(() => undefined);
+        }
+        await this.db.requestAttachment.delete({ where: { id: orphan.id } });
+        result.deleted++;
+      } catch (error) {
+        result.errors.push({
+          attachmentId: orphan.id,
+          error: error instanceof Error ? error.message : String(error),
+        });
+      }
+    }
+
+    if (result.deleted > 0 || result.errors.length > 0) {
+      this.logger.info("orphaned workflow uploads cleanup completed", {
+        scanned: result.scanned,
+        deleted: result.deleted,
+        errorCount: result.errors.length,
+      });
+    }
+    return result;
   }
 }

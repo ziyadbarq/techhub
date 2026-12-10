@@ -2,23 +2,18 @@
 "use no memo";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { ColumnDef } from "@tanstack/react-table";
+import { toast } from "sonner";
 
-import {
-  Badge,
-  Button,
-  Card,
-  confirm,
-  FieldLabel,
-  Select,
-} from "@/components/design";
+import { Badge, Button, Card, confirm, FieldLabel } from "@/components/design";
 import {
   DataTable,
   DataTableColumnHeader,
   DateCell,
 } from "@/components/ui/data-table";
 import { DatePicker } from "@/components/ui/date-picker";
+import { UserCombobox } from "@/components/workflows/user-combobox";
 import { UserQuickCard } from "@/components/workflows/user-quick-card";
 
 interface User {
@@ -35,6 +30,12 @@ interface Delegation {
   toUser: User;
 }
 
+function localDateTimeNow(): string {
+  const now = new Date();
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}T${pad(now.getHours())}:${pad(now.getMinutes())}`;
+}
+
 export function DelegationsClient({
   initial,
   users,
@@ -44,17 +45,24 @@ export function DelegationsClient({
 }) {
   const router = useRouter();
   const [list, setList] = useState(initial);
-  const [from, setFrom] = useState(users[0]?.id ?? "");
-  const [to, setTo] = useState(users[1]?.id ?? users[0]?.id ?? "");
-  const [startsAt, setStartsAt] = useState(
-    new Date().toISOString().slice(0, 16),
-  );
+  const [from, setFrom] = useState<string | null>(null);
+  const [to, setTo] = useState<string | null>(null);
+  const [startsAt, setStartsAt] = useState("");
   const [endsAt, setEndsAt] = useState("");
   const [hasEndDate, setHasEndDate] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  useEffect(() => {
+    setList(initial);
+  }, [initial]);
+
+  useEffect(() => {
+    setStartsAt((prev) => prev || localDateTimeNow());
+  }, []);
+
   async function add() {
+    if (!from || !to || !startsAt) return;
     setBusy(true);
     setError(null);
     try {
@@ -69,13 +77,29 @@ export function DelegationsClient({
             hasEndDate && endsAt ? new Date(endsAt).toISOString() : undefined,
         }),
       });
+      const body = (await response.json().catch(() => ({}))) as {
+        delegation?: Delegation;
+        message?: string;
+        error?: string;
+      };
       if (!response.ok) {
-        const body = await response.json().catch(() => ({}));
-        throw new Error(body.message || body.error || "Failed");
+        throw new Error(
+          body.message || body.error || "Failed to add delegation",
+        );
       }
+      if (body.delegation) {
+        setList((prev) => [body.delegation!, ...prev]);
+      }
+      setFrom(null);
+      setTo(null);
+      setHasEndDate(false);
+      setEndsAt("");
+      toast.success("Delegation added");
       router.refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      const message = err instanceof Error ? err.message : String(err);
+      setError(message);
+      toast.error(message);
     } finally {
       setBusy(false);
     }
@@ -91,8 +115,28 @@ export function DelegationsClient({
       }))
     )
       return;
-    await fetch(`/api/workflow/admin/delegations/${id}`, { method: "DELETE" });
-    setList(list.map((d) => (d.id === id ? { ...d, isActive: false } : d)));
+
+    try {
+      const response = await fetch(`/api/workflow/admin/delegations/${id}`, {
+        method: "DELETE",
+      });
+      if (!response.ok) {
+        const body = (await response.json().catch(() => ({}))) as {
+          message?: string;
+          error?: string;
+        };
+        throw new Error(
+          body.message || body.error || "Failed to deactivate delegation",
+        );
+      }
+      setList((prev) =>
+        prev.map((d) => (d.id === id ? { ...d, isActive: false } : d)),
+      );
+      toast.success("Delegation deactivated");
+      router.refresh();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : String(err));
+    }
   }
 
   return (
@@ -107,23 +151,21 @@ export function DelegationsClient({
         <div className="mt-4 grid gap-3 md:grid-cols-2">
           <div className="space-y-2">
             <FieldLabel required>From</FieldLabel>
-            <Select value={from} onChange={(e) => setFrom(e.target.value)}>
-              {users.map((u) => (
-                <option key={u.id} value={u.id}>
-                  {u.name || u.email}
-                </option>
-              ))}
-            </Select>
+            <UserCombobox
+              users={users}
+              value={from}
+              onChange={setFrom}
+              placeholder="Select person going out of office"
+            />
           </div>
           <div className="space-y-2">
             <FieldLabel required>To</FieldLabel>
-            <Select value={to} onChange={(e) => setTo(e.target.value)}>
-              {users.map((u) => (
-                <option key={u.id} value={u.id}>
-                  {u.name || u.email}
-                </option>
-              ))}
-            </Select>
+            <UserCombobox
+              users={users}
+              value={to}
+              onChange={setTo}
+              placeholder="Select delegate"
+            />
           </div>
           <div className="space-y-2">
             <FieldLabel required>Starts</FieldLabel>
@@ -161,7 +203,7 @@ export function DelegationsClient({
         <div className="mt-4">
           <Button
             onClick={add}
-            disabled={!from || !to || busy}
+            disabled={!from || !to || !startsAt || busy}
             variant="primary"
           >
             {busy ? "Adding…" : "Add delegation"}

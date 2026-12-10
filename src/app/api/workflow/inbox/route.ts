@@ -1,27 +1,23 @@
 import { NextResponse } from "next/server";
 
 import { prisma } from "@/infrastructure/database/prisma/client";
-import { FEATURE_FLAGS } from "@/lib/features/feature-flag-keys";
-import { requireFeature } from "@/lib/features/server";
 import { PERMISSIONS } from "@/core/domain/value-objects/permission-key";
-import { requirePermission } from "@/lib/permissions/server";
-import { getCurrentUserId } from "@/lib/auth/session";
+import { requireWorkflowApi } from "@/lib/workflows/api-guard";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  await requireFeature(FEATURE_FLAGS.WORKFLOW_ENGINE);
-  await requirePermission(PERMISSIONS.WORKFLOWS_INBOX_VIEW);
-
-  const userId = await getCurrentUserId();
-  if (!userId) {
-    return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
-  }
+  const guard = await requireWorkflowApi(PERMISSIONS.WORKFLOWS_INBOX_VIEW);
+  if (!guard.ok) return guard.response;
+  const { userId } = guard;
 
   const steps = await prisma.stepInstance.findMany({
     where: {
       status: "ACTIVE",
       snapshots: { some: { userId } },
+      request: {
+        status: { notIn: ["ON_HOLD", "CLOSED", "CANCELLED"] },
+      },
     },
     include: {
       request: {

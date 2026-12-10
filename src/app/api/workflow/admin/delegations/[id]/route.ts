@@ -1,10 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
 
 import { prisma } from "@/infrastructure/database/prisma/client";
-import { FEATURE_FLAGS } from "@/lib/features/feature-flag-keys";
-import { requireFeature } from "@/lib/features/server";
 import { PERMISSIONS } from "@/core/domain/value-objects/permission-key";
-import { requirePermission } from "@/lib/permissions/server";
+import { requireWorkflowApi } from "@/lib/workflows/api-guard";
 
 export const dynamic = "force-dynamic";
 
@@ -12,8 +10,10 @@ export async function DELETE(
   _request: NextRequest,
   context: { params: Promise<{ id: string }> },
 ) {
-  await requireFeature(FEATURE_FLAGS.WORKFLOW_ENGINE);
-  await requirePermission(PERMISSIONS.WORKFLOWS_DELEGATIONS_MANAGE);
+  const guard = await requireWorkflowApi(
+    PERMISSIONS.WORKFLOWS_DELEGATIONS_MANAGE,
+  );
+  if (!guard.ok) return guard.response;
 
   const { id } = await context.params;
 

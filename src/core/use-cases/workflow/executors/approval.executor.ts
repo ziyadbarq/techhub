@@ -46,6 +46,21 @@ export class ApprovalStepExecutor implements IStepExecutor {
       );
     }
 
+    // Prevent the same user from voting multiple times on multi-assignee steps.
+    if (exec.ctx.userId) {
+      const existingVote = await exec.tx.auditEntry.findFirst({
+        where: {
+          stepInstanceId: exec.stepInstanceId,
+          action: "step.approve",
+          actorUserId: exec.ctx.userId,
+        },
+        select: { id: true },
+      });
+      if (existingVote) {
+        throw new InvalidStateError("You have already approved this step");
+      }
+    }
+
     const policy = cfg.multiAssigneePolicy ?? "ANY";
     const required = await this.requiredApprovalCount(cfg, policy, exec);
     const current = await this.currentApprovalCount(exec);
@@ -78,11 +93,17 @@ export class ApprovalStepExecutor implements IStepExecutor {
   }
 
   private async currentApprovalCount(exec: ExecCtx): Promise<number> {
-    return exec.tx.auditEntry.count({
+    const rows = await exec.tx.auditEntry.findMany({
       where: {
         stepInstanceId: exec.stepInstanceId,
         action: "step.approve",
       },
+      select: { id: true, actorUserId: true },
     });
+    const distinctActors = new Set<string>();
+    for (const row of rows) {
+      distinctActors.add(row.actorUserId ?? `anon:${row.id}`);
+    }
+    return distinctActors.size;
   }
 }

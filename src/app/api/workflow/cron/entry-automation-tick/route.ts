@@ -32,10 +32,12 @@ const DEFAULT_RULES: EntryAutomationRule[] = [
 export async function POST(request: NextRequest) {
   const secret = request.headers.get("x-cron-secret") ?? "";
   const expected = process.env.CRON_SECRET ?? "";
+  const secretBuf = Buffer.from(secret, "utf8");
+  const expectedBuf = Buffer.from(expected, "utf8");
   if (
     !expected ||
-    secret.length !== expected.length ||
-    !timingSafeEqual(Buffer.from(secret, "utf8"), Buffer.from(expected, "utf8"))
+    secretBuf.length !== expectedBuf.length ||
+    !timingSafeEqual(secretBuf, expectedBuf)
   ) {
     return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
   }
@@ -48,6 +50,9 @@ export async function POST(request: NextRequest) {
   const runner = getContainer().get<IEntryAutomationService>(
     DI_TOKENS.IWorkflowEntryAutomationService,
   );
-  const result = await runner.runAll(DEFAULT_RULES);
-  return NextResponse.json(result);
+  const [rulesResult, orphanedUploads] = await Promise.all([
+    runner.runAll(DEFAULT_RULES),
+    runner.cleanupOrphanedUploads(),
+  ]);
+  return NextResponse.json({ ...rulesResult, orphanedUploads });
 }

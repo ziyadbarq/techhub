@@ -1,10 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
 
 import { prisma } from "@/infrastructure/database/prisma/client";
-import { FEATURE_FLAGS } from "@/lib/features/feature-flag-keys";
-import { requireFeature } from "@/lib/features/server";
-import { PERMISSIONS } from "@/core/domain/value-objects/permission-key";
-import { requirePermission } from "@/lib/permissions/server";
+import { requireWorkflowApi } from "@/lib/workflows/api-guard";
+import { canSeeRequest } from "@/lib/workflows/request-access";
 
 export const dynamic = "force-dynamic";
 
@@ -12,10 +10,13 @@ export async function GET(
   _request: NextRequest,
   context: { params: Promise<{ id: string }> },
 ) {
-  await requireFeature(FEATURE_FLAGS.WORKFLOW_ENGINE);
-  await requirePermission(PERMISSIONS.WORKFLOWS_REQUESTS_VIEW);
+  const guard = await requireWorkflowApi();
+  if (!guard.ok) return guard.response;
 
   const { id } = await context.params;
+  if (!(await canSeeRequest(guard.userId, id))) {
+    return NextResponse.json({ error: "NOT_FOUND" }, { status: 404 });
+  }
 
   const req = await prisma.request.findUnique({
     where: { id },

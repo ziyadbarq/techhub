@@ -8,6 +8,9 @@ import type { ActionKind } from "@/core/domain/workflow";
 import type { Tx } from "@/core/repositories/workflow";
 import type { IEmailService } from "@/core/services/email.service.interface";
 import type { ILoggerService } from "@/core/services/logger.service.interface";
+import { prisma as rootPrisma } from "@/infrastructure/database/prisma/client";
+
+import { schedulePostCommit } from "./post-commit";
 
 import {
   buildRequestVars,
@@ -221,23 +224,57 @@ export class NotificationService implements INotificationService {
           });
         }
 
-        await this.emailService.sendEmail({
-          to: user.email,
-          subject,
-          body: html,
-          html: true,
-        });
-        await tx.notification.update({
-          where: { id: row.id },
-          data: {
-            emailTo: user.email,
-            emailStatus: "SENT",
-            emailError: null,
-          },
+        const recipientEmail = user.email;
+        const emailSubject = subject;
+        const emailHtml = html;
+        const notificationId = row.id;
+
+        // Defer outbound email HTTP I/O until after the DB transaction commits
+        // so slow/failing mail transport never holds DB locks or triggers
+        // interactive transaction timeouts.
+        await schedulePostCommit(async (deferred) => {
+          const client = deferred ? rootPrisma : tx;
+          try {
+            await this.emailService.sendEmail({
+              to: recipientEmail,
+              subject: emailSubject,
+              body: emailHtml,
+              html: true,
+            });
+            await client.notification.update({
+              where: { id: notificationId },
+              data: {
+                emailTo: recipientEmail,
+                emailStatus: "SENT",
+                emailError: null,
+              },
+            });
+          } catch (error) {
+            const message =
+              error instanceof Error ? error.message : String(error);
+            this.logger.warn("email transport failed", { error: message });
+            try {
+              await client.notification.update({
+                where: { id: notificationId },
+                data: {
+                  emailTo: recipientEmail,
+                  emailStatus: "FAILED",
+                  emailError: message.slice(0, 1000),
+                },
+              });
+            } catch (updateError) {
+              this.logger.warn("failed to record email delivery status", {
+                error:
+                  updateError instanceof Error
+                    ? updateError.message
+                    : String(updateError),
+              });
+            }
+          }
         });
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
-        this.logger.warn("email transport failed", { error: message });
+        this.logger.warn("email preparation failed", { error: message });
         try {
           const user = await tx.user.findUnique({
             where: { id: input.userId },

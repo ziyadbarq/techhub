@@ -48,7 +48,8 @@ export class SubWorkflowStepExecutor implements IStepExecutor {
       }
     }
 
-    const submission = await this.getEngine().submit(
+    const submission = await this.getEngine().submitInTx(
+      exec.tx,
       { formId: cfg.childFormId, fieldValues: childValues },
       exec.ctx,
     );

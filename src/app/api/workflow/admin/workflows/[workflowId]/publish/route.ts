@@ -1,12 +1,14 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-import { prisma } from "@/infrastructure/database/prisma/client";
-import { FEATURE_FLAGS } from "@/lib/features/feature-flag-keys";
-import { requireFeature } from "@/lib/features/server";
-import { PERMISSIONS } from "@/core/domain/value-objects/permission-key";
-import { requirePermission } from "@/lib/permissions/server";
-import { getCurrentUserId } from "@/lib/auth/session";
 import { Prisma } from "@/generated/prisma";
+import { prisma } from "@/infrastructure/database/prisma/client";
+import { PERMISSIONS } from "@/core/domain/value-objects/permission-key";
+import type { WorkflowGraph } from "@/core/domain/workflow";
+import {
+  validateWorkflowForPublish,
+  type LinkedFormField,
+} from "@/core/use-cases/workflow/validation/publish-workflow.validator";
+import { requireWorkflowApi } from "@/lib/workflows/api-guard";
 
 export const dynamic = "force-dynamic";
 
@@ -14,13 +16,11 @@ export async function POST(
   _request: NextRequest,
   context: { params: Promise<{ workflowId: string }> },
 ) {
-  await requireFeature(FEATURE_FLAGS.WORKFLOW_ENGINE);
-  await requirePermission(PERMISSIONS.WORKFLOWS_DEFINITIONS_PUBLISH);
-
-  const userId = await getCurrentUserId();
-  if (!userId) {
-    return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
-  }
+  const guard = await requireWorkflowApi(
+    PERMISSIONS.WORKFLOWS_DEFINITIONS_PUBLISH,
+  );
+  if (!guard.ok) return guard.response;
+  const { userId } = guard;
 
   const { workflowId } = await context.params;
 
@@ -45,13 +45,7 @@ export async function POST(
   });
   if (!draft) return NextResponse.json({ error: "NO_DRAFT" }, { status: 409 });
 
-  const graph = draft.graphJson as {
-    start?: string;
-    steps?: Array<{
-      key: string;
-      next?: { default?: string; onAction?: Record<string, string> };
-    }>;
-  };
+  const graph = draft.graphJson as unknown as Partial<WorkflowGraph>;
   if (!graph.start || !graph.steps || graph.steps.length === 0) {
     return NextResponse.json(
       {
@@ -61,52 +55,51 @@ export async function POST(
       { status: 400 },
     );
   }
-  const stepKeys = new Set(graph.steps.map((s) => s.key));
-  if (!stepKeys.has(graph.start)) {
+
+  // Load fields from all linked forms (latest draft or published version) so
+  // publish validation can verify ACCESS_SERVICE_ROLE, FALLBACK, and service gates.
+  const linkedForms = await prisma.form.findMany({
+    where: { workflowDefinitionId: workflowId },
+    select: {
+      versions: {
+        orderBy: { versionNumber: "desc" },
+        take: 1,
+        select: { schemaJson: true },
+      },
+    },
+  });
+  const linkedFormFields: LinkedFormField[] = [];
+  for (const form of linkedForms) {
+    const schema = form.versions[0]?.schemaJson as
+      { fields?: LinkedFormField[] } | undefined;
+    if (schema?.fields) {
+      linkedFormFields.push(...schema.fields);
+    }
+  }
+
+  const validation = validateWorkflowForPublish(
+    graph as WorkflowGraph,
+    linkedFormFields,
+  );
+  if (!validation.isValid) {
     return NextResponse.json(
       {
-        error: "INVALID_START",
-        message: `Start step "${graph.start}" not found in steps`,
+        error: "VALIDATION_FAILED",
+        message: validation.errors.join(" "),
+        errors: validation.errors,
       },
       { status: 400 },
     );
   }
-  // Validate routing targets
-  for (const step of graph.steps) {
-    const next = step.next;
-    if (!next) continue;
-    if ("default" in next && next.default && !stepKeys.has(next.default)) {
-      return NextResponse.json(
-        {
-          error: "INVALID_ROUTING",
-          message: `Step "${step.key}" routes to unknown step "${next.default}"`,
-        },
-        { status: 400 },
-      );
-    }
-    if ("onAction" in next && next.onAction) {
-      for (const [action, target] of Object.entries(next.onAction)) {
-        if (!stepKeys.has(target)) {
-          return NextResponse.json(
-            {
-              error: "INVALID_ROUTING",
-              message: `Step "${step.key}" routes ${action} to unknown step "${target}"`,
-            },
-            { status: 400 },
-          );
-        }
-      }
-    }
-  }
 
-  const result2 = await prisma.$transaction(async (tx) => {
+  const published = await prisma.$transaction(async (tx) => {
     if (def.publishedVersionId) {
       await tx.workflowVersion.update({
         where: { id: def.publishedVersionId },
         data: { status: "ARCHIVED" },
       });
     }
-    const published = await tx.workflowVersion.update({
+    const nextPublished = await tx.workflowVersion.update({
       where: { id: draft.id },
       data: {
         status: "PUBLISHED",
@@ -116,12 +109,12 @@ export async function POST(
     });
     await tx.workflowDefinition.update({
       where: { id: workflowId },
-      data: { publishedVersionId: published.id },
+      data: { publishedVersionId: nextPublished.id },
     });
     // Materialize WorkflowStep rows
     const steps =
       (
-        published.graphJson as {
+        nextPublished.graphJson as {
           steps?: Array<{
             key: string;
             type: string;
@@ -137,13 +130,13 @@ export async function POST(
       await tx.workflowStep.upsert({
         where: {
           workflowVersionId_key: {
-            workflowVersionId: published.id,
+            workflowVersionId: nextPublished.id,
             key: s.key,
           },
         },
         update: { type: s.type as never, position: s.position, config: cfg },
         create: {
-          workflowVersionId: published.id,
+          workflowVersionId: nextPublished.id,
           key: s.key,
           type: s.type as never,
           position: s.position,
@@ -151,8 +144,8 @@ export async function POST(
         },
       });
     }
-    return published;
+    return nextPublished;
   });
 
-  return NextResponse.json({ published: result2 });
+  return NextResponse.json({ published });
 }
