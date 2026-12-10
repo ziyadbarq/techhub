@@ -22,6 +22,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { RelativeTime } from "@/components/ui/relative-time";
 import {
   Dialog,
   DialogContent,
@@ -734,9 +735,14 @@ export function WorkerStatusDashboard() {
                         Next automation
                       </p>
                       <p className="mt-1.5 text-xl font-semibold">
-                        {nextScheduledJob
-                          ? formatRelativeTime(nextScheduledJob.nextRun)
-                          : "Idle"}
+                        {nextScheduledJob ? (
+                          <RelativeTime
+                            value={nextScheduledJob.nextRun}
+                            compact
+                          />
+                        ) : (
+                          "Idle"
+                        )}
                       </p>
                       <p className="text-muted-foreground mt-1 truncate text-xs">
                         {nextScheduledJob
@@ -1044,7 +1050,7 @@ export function WorkerStatusDashboard() {
                       </div>
                       <p className="text-muted-foreground mt-1 text-xs">
                         ID: <span className="font-mono">{job.id}</span> · Queued{" "}
-                        {formatRelativeTime(job.timestamp)}
+                        <RelativeTime value={job.timestamp} compact />
                       </p>
                       {job.data !== undefined ? (
                         <pre className="bg-background/80 mt-2 max-h-24 overflow-auto rounded border p-2 text-[11px]">

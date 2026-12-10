@@ -20,7 +20,7 @@ import {
   Select,
   TextInput,
 } from "@/components/design";
-import { DateField } from "@/components/workflows/date-field";
+import { DatePicker } from "@/components/ui/date-picker";
 
 interface Period {
   id: string;
@@ -101,11 +101,11 @@ export function BlackoutPeriodsClient({ initial }: { initial: Period[] }) {
           </div>
           <div className="space-y-2">
             <FieldLabel required>Starts</FieldLabel>
-            <DateField value={startsAt} onChange={setStartsAt} withTime />
+            <DatePicker value={startsAt} onChange={setStartsAt} withTime />
           </div>
           <div className="space-y-2">
             <FieldLabel required>Ends</FieldLabel>
-            <DateField value={endsAt} onChange={setEndsAt} withTime />
+            <DatePicker value={endsAt} onChange={setEndsAt} withTime />
           </div>
           <div className="space-y-2">
             <FieldLabel>Behavior</FieldLabel>

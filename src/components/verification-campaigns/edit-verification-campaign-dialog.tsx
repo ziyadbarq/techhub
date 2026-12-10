@@ -31,6 +31,8 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { DatePicker } from "@/components/ui/date-picker";
+import { useDateFormat } from "@/contexts/user-preferences-context";
+import { toZonedDayStart } from "@/lib/utils/date-format";
 import {
   UpdateVerificationCampaignSchema,
   type UpdateVerificationCampaignDTO,
@@ -51,6 +53,7 @@ export function EditVerificationCampaignDialog({
   campaign,
   onSuccess,
 }: EditVerificationCampaignDialogProps) {
+  const { timezone, formatDateInputValue } = useDateFormat();
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const form = useForm<UpdateVerificationCampaignDTO>({
@@ -141,14 +144,15 @@ export function EditVerificationCampaignDialog({
                   <FormLabel>Scheduled Start Date</FormLabel>
                   <FormControl>
                     <DatePicker
-                      value={field.value ? new Date(field.value) : undefined}
-                      onChange={field.onChange}
-                      buttonClassName="pl-3"
-                      disabledTrigger={campaign.hasStarted}
-                      calendarProps={{
-                        disabled: (date) => date < startOfToday(),
-                        initialFocus: true,
-                      }}
+                      value={formatDateInputValue(field.value) || undefined}
+                      onChange={(ymd) =>
+                        field.onChange(
+                          toZonedDayStart(ymd, timezone) ?? undefined,
+                        )
+                      }
+                      readOnly={campaign.hasStarted}
+                      disabled={(date) => date < startOfToday()}
+                      clearable={false}
                     />
                   </FormControl>
                   <FormDescription>
@@ -169,21 +173,21 @@ export function EditVerificationCampaignDialog({
                   <FormLabel>Scheduled End Date (Optional)</FormLabel>
                   <FormControl>
                     <DatePicker
-                      value={field.value ? new Date(field.value) : undefined}
-                      onChange={field.onChange}
+                      value={formatDateInputValue(field.value) || undefined}
+                      onChange={(ymd) =>
+                        field.onChange(
+                          toZonedDayStart(ymd, timezone) ?? undefined,
+                        )
+                      }
                       placeholder="Pick a date (optional)"
-                      buttonClassName="pl-3"
-                      calendarProps={{
-                        disabled: (date) => {
-                          const scheduledStart = form.watch("scheduledStart");
-                          return (
-                            date <
-                            (scheduledStart
-                              ? new Date(scheduledStart)
-                              : startOfToday())
-                          );
-                        },
-                        initialFocus: true,
+                      disabled={(date) => {
+                        const scheduledStart = form.watch("scheduledStart");
+                        return (
+                          date <
+                          (scheduledStart
+                            ? new Date(scheduledStart)
+                            : startOfToday())
+                        );
                       }}
                     />
                   </FormControl>

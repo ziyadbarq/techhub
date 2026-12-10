@@ -2,6 +2,7 @@
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { RelativeTime } from "@/components/ui/relative-time";
 import {
   Card,
   CardContent,
@@ -13,12 +14,7 @@ import { cn } from "@/lib/utils";
 import { Clock, Loader2, Play, Power } from "lucide-react";
 import { useDateFormat } from "@/contexts/user-preferences-context";
 import type { ScheduledJobDto } from "@/interface-adapters/controllers/worker-status.controller";
-import {
-  describeCronPattern,
-  formatRelativeTime,
-  getQueueMeta,
-  JOB_COPY,
-} from "./worker-helpers";
+import { describeCronPattern, getQueueMeta, JOB_COPY } from "./worker-helpers";
 
 export function ScheduledJobsSection({
   jobs,
@@ -78,9 +74,11 @@ export function ScheduledJobsSection({
           <div className="bg-background/80 rounded-2xl border px-4 py-3 text-sm shadow-sm">
             <p className="text-muted-foreground text-xs uppercase">Next run</p>
             <p className="mt-1 text-lg font-semibold">
-              {nextScheduled
-                ? `${formatRelativeTime(nextScheduled.nextRun)}`
-                : "No active jobs"}
+              {nextScheduled ? (
+                <RelativeTime value={nextScheduled.nextRun} compact />
+              ) : (
+                "No active jobs"
+              )}
             </p>
             {nextScheduled ? (
               <p className="text-muted-foreground mt-1 text-xs tabular-nums">
@@ -183,7 +181,8 @@ export function ScheduledJobsSection({
                         </p>
                         {job.lastRunAt ? (
                           <p className="text-muted-foreground text-xs">
-                            Last run {formatRelativeTime(job.lastRunAt)}
+                            Last run{" "}
+                            <RelativeTime value={job.lastRunAt} compact />
                             {job.lastRunSummary
                               ? ` · ${job.lastRunSummary}`
                               : ""}
@@ -196,11 +195,13 @@ export function ScheduledJobsSection({
                           Launch window
                         </p>
                         <p className="mt-1 text-lg font-semibold">
-                          {isDisabled
-                            ? "Paused"
-                            : isUnregistered
-                              ? "Worker offline"
-                              : formatRelativeTime(job.nextRun)}
+                          {isDisabled ? (
+                            "Paused"
+                          ) : isUnregistered ? (
+                            "Worker offline"
+                          ) : (
+                            <RelativeTime value={job.nextRun} compact />
+                          )}
                         </p>
                       </div>
                     </div>

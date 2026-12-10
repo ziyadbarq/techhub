@@ -22,9 +22,8 @@ import {
   Trash2,
 } from "lucide-react";
 import { toast } from "sonner";
-import { formatDistance } from "date-fns";
 import { Button } from "@/components/ui/button";
-import { useDateFormat } from "@/contexts/user-preferences-context";
+import { RelativeTime } from "@/components/ui/relative-time";
 import { cn } from "@/lib/utils";
 import { getMyRecentActivityAction } from "@/interface-adapters/controllers/my-dashboard.controller";
 
@@ -54,12 +53,7 @@ const VISUAL: Record<ActivityKind, { icon: typeof Plus; color: string }> = {
   other: { icon: CircleDot, color: "bg-muted text-muted-foreground" },
 };
 
-function ago(iso: string): string {
-  return formatDistance(new Date(iso), new Date(), { addSuffix: true });
-}
-
 export function RecentActivityWidget() {
-  const { formatDateTimeWithTz } = useDateFormat();
   const [groups, setGroups] = useState<ActivityGroup[]>([]);
   const [loading, setLoading] = useState(true);
   const [showAll, setShowAll] = useState(false);
@@ -113,9 +107,6 @@ export function RecentActivityWidget() {
               {visible.map((group) => {
                 const visual = VISUAL[group.kind];
                 const Icon = visual.icon;
-                const spread =
-                  group.count > 1 &&
-                  ago(group.latestAt) !== ago(group.earliestAt);
                 return (
                   <li
                     key={group.id}
@@ -132,17 +123,10 @@ export function RecentActivityWidget() {
                     <p className="min-w-0 flex-1 truncate text-sm">
                       {group.text}
                     </p>
-                    <time
-                      dateTime={group.latestAt}
-                      title={
-                        spread
-                          ? `From ${ago(group.earliestAt)} to ${ago(group.latestAt)}`
-                          : formatDateTimeWithTz(group.latestAt)
-                      }
+                    <RelativeTime
+                      value={group.latestAt}
                       className="text-muted-foreground shrink-0 text-xs"
-                    >
-                      {ago(group.latestAt)}
-                    </time>
+                    />
                   </li>
                 );
               })}

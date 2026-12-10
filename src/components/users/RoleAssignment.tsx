@@ -29,6 +29,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { DatePicker } from "@/components/ui/date-picker";
+import { useDateFormat } from "@/contexts/user-preferences-context";
+import { toZonedDayStart } from "@/lib/utils/date-format";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -63,6 +65,7 @@ export function RoleAssignment({
   availableRoles,
   onUpdate,
 }: RoleAssignmentProps) {
+  const { timezone, formatDateInputValue } = useDateFormat();
   const [selectedRoleId, setSelectedRoleId] = React.useState<string>("");
   const [expirationDate, setExpirationDate] = React.useState<Date>();
   const [isAssigning, setIsAssigning] = React.useState(false);
@@ -438,15 +441,14 @@ export function RoleAssignment({
               <div className="space-y-2">
                 <Label>Expiration Date (Optional)</Label>
                 <DatePicker
-                  value={expirationDate}
-                  onChange={setExpirationDate}
-                  placeholder={<span>No expiration</span>}
-                  iconPosition="start"
-                  clearable
-                  calendarProps={{
-                    disabled: (date) => date < startOfToday(),
-                    initialFocus: true,
-                  }}
+                  value={formatDateInputValue(expirationDate) || undefined}
+                  onChange={(ymd) =>
+                    setExpirationDate(
+                      toZonedDayStart(ymd, timezone) ?? undefined,
+                    )
+                  }
+                  placeholder="No expiration"
+                  disabled={(date) => date < startOfToday()}
                 />
                 <p className="text-muted-foreground text-xs">
                   If set, the role will automatically expire on this date

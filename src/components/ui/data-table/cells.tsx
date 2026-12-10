@@ -6,6 +6,7 @@ import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
 import { useDateFormat } from "@/contexts/user-preferences-context";
+import { RelativeTime } from "@/components/ui/relative-time";
 import { cn } from "@/lib/utils";
 import { getStatusBadgeClasses } from "@/lib/utils/status-colors";
 
@@ -115,28 +116,25 @@ export function DateCell({
   relative = false,
   className,
 }: DateCellProps) {
-  const {
-    formatDate,
-    formatDateTime,
-    formatDateTimeWithTz,
-    formatRelativeTime,
-  } = useDateFormat();
+  const { formatDate, formatDateTime, formatDateTimeWithTz } = useDateFormat();
 
-  const display = relative
-    ? formatRelativeTime(value)
-    : includeTime
-      ? formatDateTime(value)
-      : formatDate(value);
+  const cellClassName = cn(
+    "text-muted-foreground text-sm whitespace-nowrap tabular-nums",
+    className,
+  );
+
+  if (relative) {
+    return <RelativeTime value={value} className={cellClassName} />;
+  }
+
+  const display = includeTime ? formatDateTime(value) : formatDate(value);
 
   const tooltip = value ? formatDateTimeWithTz(value) : undefined;
 
   return (
     <span
       title={tooltip !== "—" ? tooltip : undefined}
-      className={cn(
-        "text-muted-foreground text-sm whitespace-nowrap tabular-nums",
-        className,
-      )}
+      className={cellClassName}
     >
       {display}
     </span>

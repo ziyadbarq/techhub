@@ -23,6 +23,8 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { DatePicker } from "@/components/ui/date-picker";
+import { useDateFormat } from "@/contexts/user-preferences-context";
+import { toZonedDayStart } from "@/lib/utils/date-format";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -62,6 +64,7 @@ export function BulkRoleAssignmentModal({
   availableRoles,
   onSuccess,
 }: BulkRoleAssignmentModalProps) {
+  const { timezone, formatDateInputValue } = useDateFormat();
   const [selectedRoleIds, setSelectedRoleIds] = React.useState<Set<string>>(
     new Set(),
   );
@@ -435,16 +438,13 @@ export function BulkRoleAssignmentModal({
           <div className="space-y-2">
             <Label>Expiration Date (Optional)</Label>
             <DatePicker
-              value={expirationDate}
-              onChange={setExpirationDate}
-              placeholder={<span>No expiration</span>}
-              disabledTrigger={isAssigning}
-              iconPosition="start"
-              clearable
-              calendarProps={{
-                disabled: (date) => date < startOfToday(),
-                initialFocus: true,
-              }}
+              value={formatDateInputValue(expirationDate) || undefined}
+              onChange={(ymd) =>
+                setExpirationDate(toZonedDayStart(ymd, timezone) ?? undefined)
+              }
+              placeholder="No expiration"
+              readOnly={isAssigning}
+              disabled={(date) => date < startOfToday()}
             />
             <p className="text-muted-foreground text-xs">
               If set, all assigned roles will automatically expire on this date

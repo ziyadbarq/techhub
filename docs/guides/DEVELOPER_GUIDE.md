@@ -2985,6 +2985,10 @@ import { formatDate, formatDateTimeWithTz } from "@/lib/utils/date-format";
 
 All display functions safely handle `null`, `undefined`, and invalid dates (returning `"—"` for display or `""` for inputs).
 
+**Live relative times**: Use `<RelativeTime value={date} compact />` from `@/components/ui/relative-time` for "5m ago" labels on live views (worker status, notifications, activity). It renders the absolute time during SSR and hydration, then re-renders every minute through one shared interval. `DateCell` with `relative` uses the same component.
+
+**Calendar-day inputs**: Use `DatePicker` from `@/components/ui/date-picker` for every date field. Its value is a `YYYY-MM-DD` string (`YYYY-MM-DDTHH:mm` with `withTime`), so the chosen day is never shifted by UTC. The day is displayed in the user's `dateFormat`. Forms that keep `Date` values convert at the binding: `formatDateInputValue(field.value)` going in, and `toZonedDayStart(ymd, timezone)` coming out. Restrict days with `disabled={(date) => ...}` and set `clearable={false}` on required fields.
+
 #### Status Colors
 
 **ALWAYS use the centralized status color utilities** for consistent status badges:

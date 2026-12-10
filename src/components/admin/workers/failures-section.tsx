@@ -11,6 +11,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { RelativeTime } from "@/components/ui/relative-time";
 import {
   Collapsible,
   CollapsibleContent,
@@ -33,7 +34,6 @@ import {
 import type { FailedJobDto } from "@/interface-adapters/controllers/worker-status.controller";
 import {
   formatAbsoluteTime,
-  formatRelativeTime,
   getQueueMeta,
   summarizeError,
 } from "./worker-helpers";
@@ -174,11 +174,14 @@ export function FailuresSection({
                 Latest failure
               </p>
               <p className="mt-0.5 font-semibold">
-                {latestFailure
-                  ? formatRelativeTime(
-                      latestFailure.finishedOn ?? latestFailure.timestamp,
-                    )
-                  : "Clean"}
+                {latestFailure ? (
+                  <RelativeTime
+                    value={latestFailure.finishedOn ?? latestFailure.timestamp}
+                    compact
+                  />
+                ) : (
+                  "Clean"
+                )}
               </p>
             </div>
           </div>
@@ -303,7 +306,7 @@ export function FailuresSection({
                               </p>
                             </div>
                             <p className="text-muted-foreground text-xs">
-                              {formatRelativeTime(failureTime)} ·{" "}
+                              <RelativeTime value={failureTime} compact /> ·{" "}
                               {formatAbsoluteTime(failureTime)}
                             </p>
                           </div>

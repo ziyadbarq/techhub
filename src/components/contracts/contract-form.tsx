@@ -26,6 +26,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { DatePicker } from "@/components/ui/date-picker";
+import { useDateFormat } from "@/contexts/user-preferences-context";
+import { toZonedDayStart } from "@/lib/utils/date-format";
 import {
   createContract,
   updateContract,
@@ -59,6 +61,7 @@ interface ContractFormProps {
 }
 
 export function ContractForm({ contract }: ContractFormProps) {
+  const { timezone, formatDateInputValue } = useDateFormat();
   const router = useRouter();
   const isEditing = !!contract;
   const [isSubmitting, setIsSubmitting] = React.useState(false);
@@ -251,9 +254,14 @@ export function ContractForm({ contract }: ContractFormProps) {
                 <FormLabel>Start Date *</FormLabel>
                 <FormControl>
                   <DatePicker
-                    value={field.value}
-                    onChange={(date) => field.onChange(date)}
+                    value={formatDateInputValue(field.value) || undefined}
+                    onChange={(ymd) =>
+                      field.onChange(
+                        toZonedDayStart(ymd, timezone) ?? undefined,
+                      )
+                    }
                     placeholder="Select start date"
+                    clearable={false}
                   />
                 </FormControl>
                 <FormMessage />
@@ -269,10 +277,13 @@ export function ContractForm({ contract }: ContractFormProps) {
                 <FormLabel>End Date</FormLabel>
                 <FormControl>
                   <DatePicker
-                    value={field.value}
-                    onChange={(date) => field.onChange(date)}
+                    value={formatDateInputValue(field.value) || undefined}
+                    onChange={(ymd) =>
+                      field.onChange(
+                        toZonedDayStart(ymd, timezone) ?? undefined,
+                      )
+                    }
                     placeholder="Select end date"
-                    clearable
                   />
                 </FormControl>
                 <FormDescription>

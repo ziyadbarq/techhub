@@ -31,8 +31,9 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { DatePicker } from "@/components/ui/date-picker";
+import { useDateFormat } from "@/contexts/user-preferences-context";
+import { toZonedDayStart } from "@/lib/utils/date-format";
 import { Label } from "@/components/ui/label";
-import { cn } from "@/lib/utils";
 import {
   assignRoleToUserAction,
   revokeRoleFromUserAction,
@@ -63,6 +64,7 @@ export function InlineRoleEditor({
   availableRoles,
   onUpdate,
 }: InlineRoleEditorProps) {
+  const { timezone, formatDateInputValue } = useDateFormat();
   const [removing, setRemoving] = React.useState<string | null>(null);
   const [adding, setAdding] = React.useState(false);
   const [showRemoveDialog, setShowRemoveDialog] = React.useState(false);
@@ -197,21 +199,13 @@ export function InlineRoleEditor({
             <div className="p-2">
               <Label className="text-xs">Expiration Date (Optional)</Label>
               <DatePicker
-                value={expirationDate}
-                onChange={setExpirationDate}
-                placeholder={<span>No expiration</span>}
-                buttonClassName={cn(
-                  "mt-1",
-                  !expirationDate && "text-muted-foreground",
-                )}
-                clearable
-                clearLabel="Clear"
-                clearButtonClassName="h-auto p-1 text-xs"
-                showIcon={false}
-                calendarProps={{
-                  disabled: (date) => date < startOfToday(),
-                  initialFocus: true,
-                }}
+                value={formatDateInputValue(expirationDate) || undefined}
+                onChange={(ymd) =>
+                  setExpirationDate(toZonedDayStart(ymd, timezone) ?? undefined)
+                }
+                placeholder="No expiration"
+                className="mt-1"
+                disabled={(date) => date < startOfToday()}
               />
             </div>
 

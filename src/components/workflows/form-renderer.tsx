@@ -13,7 +13,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 
-import { DateField } from "./date-field";
+import { DatePicker } from "@/components/ui/date-picker";
 import { RequestLinkPicker } from "./request-link-picker";
 import { UserQuickCard, type UserQuickRef } from "./user-quick-card";
 
@@ -482,7 +482,7 @@ function FieldInput({
       );
     case "DATE":
       return (
-        <DateField
+        <DatePicker
           value={value as string | undefined}
           onChange={onChange}
           readOnly={readOnly}
@@ -517,7 +517,7 @@ function FieldInput({
     }
     case "DATETIME":
       return (
-        <DateField
+        <DatePicker
           value={value as string | undefined}
           onChange={onChange}
           readOnly={readOnly}

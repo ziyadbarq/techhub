@@ -184,7 +184,7 @@ export function useDateFormat() {
         date: Date | string | number | null | undefined,
         compact?: boolean,
       ) => formatRelativeTimeCore(date, { compact }),
-      formatDateInputValue: (date: Date | string | number | null | undefined) =>
+      formatDateInputValue: (date: unknown) =>
         formatDateInputValueCore(date, timezone),
       formatTimestampExport: (
         date: Date | string | number | null | undefined,

@@ -21,6 +21,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { DatePicker } from "@/components/ui/date-picker";
+import { useDateFormat } from "@/contexts/user-preferences-context";
+import { toZonedDayStart } from "@/lib/utils/date-format";
 import {
   Select,
   SelectContent,
@@ -85,6 +87,7 @@ export function WarrantyForm({
   warranty,
   preselectedAssetId,
 }: WarrantyFormProps) {
+  const { timezone, formatDateInputValue } = useDateFormat();
   const isEditing = !!warranty;
   const [assets, setAssets] = useState<WarrantyAssetOptionDTO[]>([]);
   const [vendors, setVendors] = useState<VendorDTO[]>([]);
@@ -354,7 +357,6 @@ export function WarrantyForm({
                 control={form.control}
                 name="startDate"
                 render={({ field }) => {
-                  const dateValue = field.value as Date | undefined;
                   return (
                     <FormItem className="flex flex-col">
                       <FormLabel>
@@ -362,10 +364,13 @@ export function WarrantyForm({
                       </FormLabel>
                       <FormControl>
                         <DatePicker
-                          value={dateValue}
-                          onChange={field.onChange}
-                          buttonClassName="pl-3"
-                          calendarProps={{ initialFocus: true }}
+                          value={formatDateInputValue(field.value) || undefined}
+                          onChange={(ymd) =>
+                            field.onChange(
+                              toZonedDayStart(ymd, timezone) ?? undefined,
+                            )
+                          }
+                          clearable={false}
                         />
                       </FormControl>
                       <FormMessage />
@@ -378,7 +383,6 @@ export function WarrantyForm({
                 control={form.control}
                 name="endDate"
                 render={({ field }) => {
-                  const dateValue = field.value as Date | undefined;
                   return (
                     <FormItem className="flex flex-col">
                       <FormLabel>
@@ -386,10 +390,13 @@ export function WarrantyForm({
                       </FormLabel>
                       <FormControl>
                         <DatePicker
-                          value={dateValue}
-                          onChange={field.onChange}
-                          buttonClassName="pl-3"
-                          calendarProps={{ initialFocus: true }}
+                          value={formatDateInputValue(field.value) || undefined}
+                          onChange={(ymd) =>
+                            field.onChange(
+                              toZonedDayStart(ymd, timezone) ?? undefined,
+                            )
+                          }
+                          clearable={false}
                         />
                       </FormControl>
                       <FormMessage />

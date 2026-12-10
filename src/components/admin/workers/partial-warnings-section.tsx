@@ -7,6 +7,7 @@ import { AlertTriangle, ChevronDown, ChevronRight } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
+import { RelativeTime } from "@/components/ui/relative-time";
 import {
   Collapsible,
   CollapsibleContent,
@@ -18,11 +19,7 @@ import {
   DataTableColumnHeader,
 } from "@/components/ui/data-table";
 import type { CompletedWarningJobDto } from "@/interface-adapters/controllers/worker-status.controller";
-import {
-  formatAbsoluteTime,
-  formatRelativeTime,
-  getQueueMeta,
-} from "./worker-helpers";
+import { formatAbsoluteTime, getQueueMeta } from "./worker-helpers";
 
 type WarningErrorRow = CompletedWarningJobDto["errors"][number];
 
@@ -117,7 +114,7 @@ export function PartialWarningsSection({
                         </div>
                         <div className="text-muted-foreground flex flex-wrap items-center gap-3 text-xs">
                           <span>
-                            {formatRelativeTime(run.finishedAt)} ·{" "}
+                            <RelativeTime value={run.finishedAt} compact /> ·{" "}
                             {formatAbsoluteTime(run.finishedAt)}
                           </span>
                           {run.stats.created !== undefined ? (

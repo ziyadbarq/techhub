@@ -18,7 +18,7 @@ import {
   DataTableColumnHeader,
   DateCell,
 } from "@/components/ui/data-table";
-import { DateField } from "@/components/workflows/date-field";
+import { DatePicker } from "@/components/ui/date-picker";
 import { UserQuickCard } from "@/components/workflows/user-quick-card";
 
 interface User {
@@ -127,7 +127,7 @@ export function DelegationsClient({
           </div>
           <div className="space-y-2">
             <FieldLabel required>Starts</FieldLabel>
-            <DateField value={startsAt} onChange={setStartsAt} withTime />
+            <DatePicker value={startsAt} onChange={setStartsAt} withTime />
           </div>
           <div className="space-y-2">
             <label className="text-body-sm-medium text-charcoal flex cursor-pointer items-center gap-2">
@@ -142,7 +142,7 @@ export function DelegationsClient({
               Set an end date
             </label>
             {hasEndDate ? (
-              <DateField value={endsAt} onChange={setEndsAt} withTime />
+              <DatePicker value={endsAt} onChange={setEndsAt} withTime />
             ) : (
               <p className="text-caption text-stone">
                 Open-ended — delegation stays active until you deactivate it
