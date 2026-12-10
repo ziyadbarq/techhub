@@ -11,8 +11,10 @@ import { logger } from "@/lib/logger";
 // Services
 import type { IReportDataService } from "@/core/services/report-data.service.interface";
 import type { IReportPdfService } from "@/core/services/report-pdf.service.interface";
+import type { IWorkflowSubmissionsReportService } from "@/core/services/workflow-submissions-report.service.interface";
 import { PrismaReportDataService } from "@/infrastructure/services/reports/prisma-report-data.service";
 import { ReportPdfService } from "@/infrastructure/services/reports/report-pdf.service";
+import { WorkflowSubmissionsReportAdapter } from "@/interface-adapters/queries/workflow-submissions-report.adapter";
 
 // Repositories
 import type { IReportScheduleRepository } from "@/core/repositories/report-schedule.repository.interface";
@@ -52,6 +54,13 @@ export function bindReportsDependencies(container: Container): void {
   container
     .bind<IReportPdfService>(DI_TOKENS.IReportPdfService)
     .to(ReportPdfService)
+    .inSingletonScope();
+
+  container
+    .bind<IWorkflowSubmissionsReportService>(
+      DI_TOKENS.IWorkflowSubmissionsReportService,
+    )
+    .to(WorkflowSubmissionsReportAdapter)
     .inSingletonScope();
 
   // ==========================================

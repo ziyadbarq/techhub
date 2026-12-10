@@ -1,6 +1,6 @@
 import "server-only";
 
-import { prisma } from "@/infrastructure/database/prisma/client";
+import { getPrisma } from "@/lib/di/get-prisma";
 import { stepName } from "@/lib/workflows/builder/graph";
 
 import {
@@ -39,7 +39,7 @@ export async function buildRequestTimeline(input: {
   const nameOfKey = (key: string) =>
     stepName({ key, name: graphSteps.find((g) => g.key === key)?.name });
 
-  const stepInstances = await prisma.stepInstance.findMany({
+  const stepInstances = await getPrisma().stepInstance.findMany({
     where: { requestId: input.requestId },
     select: {
       id: true,
@@ -66,19 +66,19 @@ export async function buildRequestTimeline(input: {
 
   const [users, holdReasons, outcomeCodes] = await Promise.all([
     userIds.size
-      ? prisma.user.findMany({
+      ? getPrisma().user.findMany({
           where: { id: { in: Array.from(userIds) } },
           select: { id: true, name: true, email: true },
         })
       : [],
     holdReasonIds.size
-      ? prisma.holdReason.findMany({
+      ? getPrisma().holdReason.findMany({
           where: { id: { in: Array.from(holdReasonIds) } },
           select: { id: true, label: true },
         })
       : [],
     outcomeCodeIds.size
-      ? prisma.outcomeCode.findMany({
+      ? getPrisma().outcomeCode.findMany({
           where: { id: { in: Array.from(outcomeCodeIds) } },
           select: { id: true, label: true },
         })

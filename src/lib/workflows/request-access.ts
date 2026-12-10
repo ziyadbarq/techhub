@@ -1,5 +1,5 @@
 import "server-only";
-import { prisma } from "@/infrastructure/database/prisma/client";
+import { getPrisma } from "@/lib/di/get-prisma";
 import { hasPermission } from "@/lib/permissions/server";
 import { PERMISSIONS } from "@/core/domain/value-objects/permission-key";
 import { formAccessFor } from "@/core/domain/workflow";
@@ -10,7 +10,7 @@ export async function getFormAccess(
   userId: string,
   formId: string,
 ): Promise<FormAccess> {
-  const rows = await prisma.formMember.findMany({
+  const rows = await getPrisma().formMember.findMany({
     where: { formId, userId },
     select: { role: true },
   });
@@ -30,7 +30,7 @@ export async function canSeeRequest(
   userId: string,
   requestId: string,
 ): Promise<boolean> {
-  const request = await prisma.request.findUnique({
+  const request = await getPrisma().request.findUnique({
     where: { id: requestId },
     select: { requesterId: true, formId: true },
   });
@@ -44,12 +44,12 @@ export async function canSeeRequest(
   ) {
     return true;
   }
-  const assigned = await prisma.assigneeSnapshot.findFirst({
+  const assigned = await getPrisma().assigneeSnapshot.findFirst({
     where: { userId, stepInstance: { requestId } },
     select: { id: true },
   });
   if (assigned) return true;
-  const watcher = await prisma.watcher.findFirst({
+  const watcher = await getPrisma().watcher.findFirst({
     where: { userId, requestId },
     select: { id: true },
   });
@@ -77,7 +77,7 @@ export async function canCancelRequest(
   ) {
     return true;
   }
-  const assigned = await prisma.assigneeSnapshot.findFirst({
+  const assigned = await getPrisma().assigneeSnapshot.findFirst({
     where: {
       userId,
       stepInstance: { requestId: request.id, status: "ACTIVE" },

@@ -54,23 +54,29 @@ export function AttachmentUploader({
 
   // Load attachment types on mount
   React.useEffect(() => {
-    loadAttachmentTypes();
-  }, []);
+    let cancelled = false;
 
-  const loadAttachmentTypes = async () => {
-    const result = await listAttachmentTypes({ activeOnly: true });
-    if (result.success) {
-      setAttachmentTypes(result.data);
-      // Preselect the caller's preferred type, else the first available
-      const preferred = result.data.find((t) => t.code === defaultTypeCode);
-      const initial = preferred ?? result.data[0];
-      if (initial) {
-        setSelectedTypeId(initial.id);
+    const loadAttachmentTypes = async () => {
+      const result = await listAttachmentTypes({ activeOnly: true });
+      if (cancelled) return;
+      if (result.success) {
+        setAttachmentTypes(result.data);
+        // Preselect the caller's preferred type, else the first available
+        const preferred = result.data.find((t) => t.code === defaultTypeCode);
+        const initial = preferred ?? result.data[0];
+        if (initial) {
+          setSelectedTypeId(initial.id);
+        }
+      } else {
+        toast.error("Failed to load attachment types");
       }
-    } else {
-      toast.error("Failed to load attachment types");
-    }
-  };
+    };
+
+    void loadAttachmentTypes();
+    return () => {
+      cancelled = true;
+    };
+  }, [defaultTypeCode]);
 
   const handleFileSelect = (file: File) => {
     // Validate file size (100MB max)

@@ -4,17 +4,18 @@ vi.mock("server-only", () => ({}));
 vi.mock("@/lib/auth/session", () => ({ getCurrentUserId: vi.fn() }));
 vi.mock("@/lib/permissions/server", () => ({ hasPermission: vi.fn() }));
 vi.mock("@/lib/features/server", () => ({ isFeatureEnabled: vi.fn() }));
-vi.mock("@/infrastructure/database/prisma/client", () => ({
-  prisma: {
-    knowledgeArticle: { findUnique: vi.fn() },
-    knowledgeRevision: { findUnique: vi.fn() },
-  },
+const mockPrisma = vi.hoisted(() => ({
+  knowledgeArticle: { findUnique: vi.fn() },
+  knowledgeRevision: { findUnique: vi.fn() },
+}));
+vi.mock("@/lib/di/get-prisma", () => ({
+  getPrisma: () => mockPrisma,
 }));
 
 import { getCurrentUserId } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/permissions/server";
 import { isFeatureEnabled } from "@/lib/features/server";
-import { prisma } from "@/infrastructure/database/prisma/client";
+const prisma = mockPrisma;
 import { PERMISSIONS } from "@/core/domain/value-objects/permission-key";
 import { requireKnowledgeAccess, requireKnowledgeArticle } from "../access";
 

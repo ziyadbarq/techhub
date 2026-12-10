@@ -6,7 +6,7 @@ import type {
   IAssigneeResolver,
   IAssigneeResolverRegistry,
 } from "@/core/repositories/workflow";
-import type { IExpressionEvaluator } from "@/infrastructure/services/workflow/expression-evaluator.service";
+import type { IExpressionEvaluator } from "@/core/services/workflow/workflow-services.interface";
 
 type AssigneeResolverRegistryProvider = () => IAssigneeResolverRegistry;
 

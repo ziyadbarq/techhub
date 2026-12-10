@@ -18,7 +18,7 @@ import {
   serviceSlugKey,
 } from "@/core/domain/workflow/service-condition";
 import type { Tx } from "@/core/repositories/workflow";
-import type { IExpressionEvaluator } from "@/infrastructure/services/workflow/expression-evaluator.service";
+import type { IExpressionEvaluator } from "@/core/services/workflow/workflow-services.interface";
 
 export async function loadFormFields(
   tx: Tx,

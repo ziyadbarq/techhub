@@ -1,6 +1,6 @@
 import "server-only";
 
-import { prisma } from "@/infrastructure/database/prisma/client";
+import { getPrisma } from "@/lib/di/get-prisma";
 import { getSession } from "@/lib/auth/session";
 
 /**
@@ -22,7 +22,7 @@ export async function getMicrosoftRequestAccess(): Promise<{
     return { authenticated: true, allowed: false };
   }
 
-  const marked = await prisma.session.findUnique({
+  const marked = await getPrisma().session.findUnique({
     where: { id: session.id },
     select: { userId: true, expires: true, authProvider: true },
   });

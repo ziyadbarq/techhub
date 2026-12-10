@@ -19,7 +19,7 @@ import type {
   ExecCtx,
   IStepExecutor,
 } from "@/core/repositories/workflow";
-import type { ICalendarService } from "@/infrastructure/services/workflow/calendar.service";
+import type { ICalendarService } from "@/core/services/workflow/workflow-services.interface";
 
 interface WindowRecurrence {
   dayOfWeek: number;

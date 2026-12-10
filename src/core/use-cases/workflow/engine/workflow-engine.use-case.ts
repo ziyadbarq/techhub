@@ -42,7 +42,6 @@ import {
 } from "./workflow-engine-fields";
 
 import { DI_TOKENS } from "@/di/types";
-import type { PrismaClient } from "@/generated/prisma/server";
 import {
   checkFieldCorrections,
   ConfigurationError,
@@ -81,11 +80,14 @@ import type {
 } from "@/core/repositories/workflow";
 import type { ILoggerService } from "@/core/services/logger.service.interface";
 import { LogExecution } from "@/lib/decorators/log-execution.decorator";
-import type { IDelegationResolver } from "@/infrastructure/services/workflow/delegation-resolver.service";
-import type { IExpressionEvaluator } from "@/infrastructure/services/workflow/expression-evaluator.service";
-import type { INotificationService } from "@/infrastructure/services/workflow/notification.service";
-import { runWithPostCommit } from "@/infrastructure/services/workflow/post-commit";
-import type { IReferenceNumberService } from "@/infrastructure/services/workflow/reference-numbers.service";
+import { runWithPostCommit } from "@/core/domain/workflow/post-commit";
+import type {
+  IDelegationResolver,
+  IExpressionEvaluator,
+  INotificationService,
+  IReferenceNumberService,
+  IWorkflowTransactionClient,
+} from "@/core/services/workflow/workflow-services.interface";
 import type {
   IAccessServiceRepository,
   IAccessServiceSnapshotRepository,
@@ -96,7 +98,7 @@ import type {
 export class WorkflowEngine implements IWorkflowEngine {
   constructor(
     @inject(DI_TOKENS.PrismaClient)
-    private readonly prisma: PrismaClient,
+    private readonly prisma: IWorkflowTransactionClient,
     @inject(DI_TOKENS.ILoggerService)
     private readonly logger: ILoggerService,
     @inject(DI_TOKENS.IWorkflowFormRepository)

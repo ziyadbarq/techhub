@@ -8,7 +8,7 @@ import {
   PERMISSIONS,
   type PermissionKey,
 } from "@/core/domain/value-objects/permission-key";
-import { prisma } from "@/infrastructure/database/prisma/client";
+import { getPrisma } from "@/lib/di/get-prisma";
 
 export class KnowledgeError extends Error {
   constructor(
@@ -74,7 +74,9 @@ export async function requireKnowledgeArticle(
   options: { draft?: boolean; version?: number } = {},
 ) {
   const userId = await requireKnowledgeAccess(PERMISSIONS.KNOWLEDGE_BASE_VIEW);
-  const article = await prisma.knowledgeArticle.findUnique({ where: { id } });
+  const article = await getPrisma().knowledgeArticle.findUnique({
+    where: { id },
+  });
   if (!article || article.isArchived)
     throw new KnowledgeError(404, "ARTICLE_NOT_FOUND");
   const mayDraft = await canViewDraft(article, userId);
@@ -99,7 +101,7 @@ export async function requireKnowledgeArticle(
       ? article.publishedVersion
       : article.version);
 
-  const revision = await prisma.knowledgeRevision.findUnique({
+  const revision = await getPrisma().knowledgeRevision.findUnique({
     where: {
       articleId_version: { articleId: article.id, version: displayVersion },
     },

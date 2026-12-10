@@ -1,6 +1,6 @@
 import "server-only";
 import { Prisma, type KnowledgeArticle } from "@/generated/prisma/client";
-import { prisma } from "@/infrastructure/database/prisma/client";
+import { getPrisma } from "@/lib/di/get-prisma";
 import { KnowledgeError } from "./access";
 import { requireKnowledgeFolder } from "./folders";
 
@@ -44,7 +44,7 @@ export async function createArticle(
   userId: string,
 ) {
   await requireKnowledgeFolder(data.folderId);
-  return prisma.$transaction(async (tx) => {
+  return getPrisma().$transaction(async (tx) => {
     const article = await tx.knowledgeArticle.create({
       data: {
         ...data,
@@ -89,7 +89,7 @@ export async function editArticle(
   userId: string,
 ) {
   await requireKnowledgeFolder(data.folderId);
-  return prisma.$transaction(async (tx) => {
+  return getPrisma().$transaction(async (tx) => {
     // Optimistic locking: two people cannot silently overwrite one another.
     const changed = await tx.knowledgeArticle.updateMany({
       where: { id, version: expectedVersion, isArchived: false },
@@ -125,7 +125,7 @@ export async function changeArticleStatus(
   action: "publish",
   userId: string,
 ) {
-  return prisma.$transaction(async (tx) => {
+  return getPrisma().$transaction(async (tx) => {
     const article = await tx.knowledgeArticle.findUnique({ where: { id } });
     if (!article || article.isArchived || article.version !== expectedVersion) {
       throw new KnowledgeError(409, "VERSION_CONFLICT_OR_ARCHIVED");
@@ -181,12 +181,14 @@ export async function deleteArticle(
   expectedVersion: number,
   userId: string,
 ) {
-  const article = await prisma.knowledgeArticle.findUnique({ where: { id } });
+  const article = await getPrisma().knowledgeArticle.findUnique({
+    where: { id },
+  });
   if (!article || article.version !== expectedVersion) {
     throw new KnowledgeError(409, "VERSION_CONFLICT_OR_ARCHIVED");
   }
 
-  const revisions = await prisma.knowledgeRevision.findMany({
+  const revisions = await getPrisma().knowledgeRevision.findMany({
     where: { articleId: id },
     select: { filePath: true },
   });
@@ -196,7 +198,7 @@ export async function deleteArticle(
     if (revision.filePath) filePaths.add(revision.filePath);
   }
 
-  await prisma.$transaction(async (tx) => {
+  await getPrisma().$transaction(async (tx) => {
     const removed = await tx.knowledgeArticle.deleteMany({
       where: { id, version: expectedVersion },
     });

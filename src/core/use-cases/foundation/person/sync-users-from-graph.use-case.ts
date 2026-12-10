@@ -28,7 +28,7 @@ import {
   evaluateEmployeeFilter,
   parseCsvSetting,
   type EmployeeFilterRules,
-} from "@/lib/schemas/graph-user.schema";
+} from "@/core/domain/value-objects/graph-employee-filter";
 import type {
   IGraphUserMapperService,
   SyncResult,

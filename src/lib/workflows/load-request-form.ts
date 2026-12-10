@@ -1,6 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 
-import { prisma } from "@/infrastructure/database/prisma/client";
+import { getPrisma } from "@/lib/di/get-prisma";
 import { getCurrentUserId } from "@/lib/auth/session";
 import { FEATURE_FLAGS } from "@/lib/features/feature-flag-keys";
 import { requireFeature } from "@/lib/features/server";
@@ -18,7 +18,7 @@ export async function loadRequestFormData(formId: string) {
   const userId = await getCurrentUserId();
   if (!userId) redirect("/login");
 
-  const form = await prisma.form.findFirst({
+  const form = await getPrisma().form.findFirst({
     where: {
       id: formId,
       isActive: true,
@@ -37,7 +37,7 @@ export async function loadRequestFormData(formId: string) {
 
   if (!form || !form.publishedVersion) notFound();
 
-  const orgUsers = await prisma.user.findMany({
+  const orgUsers = await getPrisma().user.findMany({
     select: { id: true, name: true, email: true },
     orderBy: { createdAt: "asc" },
   });
@@ -60,7 +60,7 @@ export async function loadRequestFormData(formId: string) {
   }
   const linkedForms =
     linkFieldNames.size > 0
-      ? await prisma.form.findMany({
+      ? await getPrisma().form.findMany({
           where: {
             name: { in: Array.from(linkFieldNames) },
           },
@@ -73,7 +73,10 @@ export async function loadRequestFormData(formId: string) {
   // Link the line manager from Active Directory if it isn't yet.
   await prepareRequesterLineManager(userId, { ensureAccount: false });
 
-  const systemContext = await resolveRequesterSystemContext(prisma, userId);
+  const systemContext = await resolveRequesterSystemContext(
+    getPrisma(),
+    userId,
+  );
   const lineManagerRequirement = workflowLineManagerRequirement(
     form.workflowDefinition.publishedVersion?.graphJson as never,
   );

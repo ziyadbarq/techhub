@@ -10,7 +10,7 @@ import {
   formatCalendarDate,
   formatDate,
   formatDateTimeWithTz,
-} from "@/lib/utils/date-format";
+} from "@/core/domain/utils/date-format";
 
 export interface GenerateDisposalCertificatePDFRequest {
   disposalId: string;

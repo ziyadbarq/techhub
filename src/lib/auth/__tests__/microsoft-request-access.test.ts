@@ -2,12 +2,15 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/auth/session", () => ({ getSession: vi.fn() }));
-vi.mock("@/infrastructure/database/prisma/client", () => ({
-  prisma: { session: { findUnique: vi.fn() } },
+const mockPrisma = vi.hoisted(() => ({
+  session: { findUnique: vi.fn() },
+}));
+vi.mock("@/lib/di/get-prisma", () => ({
+  getPrisma: () => mockPrisma,
 }));
 
 import { getSession } from "@/lib/auth/session";
-import { prisma } from "@/infrastructure/database/prisma/client";
+const prisma = mockPrisma;
 import { getMicrosoftRequestAccess } from "../microsoft-request-access";
 
 const mockSession = vi.mocked(getSession);

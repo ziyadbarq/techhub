@@ -7,10 +7,7 @@
 
 import ExcelJS from "exceljs";
 
-import type {
-  SubmissionExportResult,
-  WorkflowAnalyticsView,
-} from "@/interface-adapters/queries/workflow-analytics.query";
+import type { SubmissionExportResult, WorkflowAnalyticsView } from "./types";
 import {
   SLA_BUCKET_LABELS,
   classifyEntrySeverity,

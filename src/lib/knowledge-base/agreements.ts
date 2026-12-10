@@ -1,7 +1,11 @@
 import "server-only";
-import { prisma } from "@/infrastructure/database/prisma/client";
+import { getPrisma } from "@/lib/di/get-prisma";
 import { PERMISSIONS } from "@/core/domain/value-objects/permission-key";
-import { buildAgreementReport, type AgreementPerson, type AgreementReport } from "./agreement-report";
+import {
+  buildAgreementReport,
+  type AgreementPerson,
+  type AgreementReport,
+} from "./agreement-report";
 
 /** Upper bound on the audience read for one report. */
 const MAX_AUDIENCE = 5000;
@@ -12,7 +16,9 @@ const MAX_AUDIENCE = 5000;
  * document), excluding people marked inactive or excluded (service accounts).
  * Mirrors how permissions are resolved for a single user.
  */
-async function loadAudience(classification: string): Promise<AgreementPerson[]> {
+async function loadAudience(
+  classification: string,
+): Promise<AgreementPerson[]> {
   const now = new Date();
   const grants = (permission: string) => ({
     roles: {
@@ -20,13 +26,15 @@ async function loadAudience(classification: string): Promise<AgreementPerson[]> 
         OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
         role: {
           isActive: true,
-          permissions: { some: { permission: { name: permission, isActive: true } } },
+          permissions: {
+            some: { permission: { name: permission, isActive: true } },
+          },
         },
       },
     },
   });
 
-  const users = await prisma.user.findMany({
+  const users = await getPrisma().user.findMany({
     where: {
       AND: [
         grants(PERMISSIONS.KNOWLEDGE_BASE_VIEW),
@@ -70,7 +78,7 @@ export async function getAgreementReport(
 ): Promise<AgreementReport> {
   const [audience, records] = await Promise.all([
     loadAudience(classification),
-    prisma.knowledgeAcknowledgement.findMany({
+    getPrisma().knowledgeAcknowledgement.findMany({
       where: { articleId, version: { lte: version } },
       select: { userId: true, version: true, acknowledgedAt: true },
     }),

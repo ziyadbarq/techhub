@@ -23,7 +23,7 @@ import type {
   ExecCtx,
   IStepExecutor,
 } from "@/core/repositories/workflow";
-import type { IExpressionEvaluator } from "@/infrastructure/services/workflow/expression-evaluator.service";
+import type { IExpressionEvaluator } from "@/core/services/workflow/workflow-services.interface";
 import type { IAccessServiceSnapshotRepository } from "@/core/repositories/workflow/access-service.repository.interface";
 
 @injectable()

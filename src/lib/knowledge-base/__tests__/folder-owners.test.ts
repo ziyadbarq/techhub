@@ -5,27 +5,28 @@ vi.mock("@/lib/permissions/server", () => ({
   hasPermission: vi.fn(),
   hasAny: vi.fn(),
 }));
-vi.mock("@/infrastructure/database/prisma/client", () => ({
-  prisma: {
-    knowledgeFolder: {
-      findMany: vi.fn(),
-      findUnique: vi.fn(),
-    },
-    knowledgeFolderOwner: {
-      findMany: vi.fn(),
-      findUnique: vi.fn(),
-      count: vi.fn(),
-      upsert: vi.fn(),
-      delete: vi.fn(),
-    },
-    user: { findUnique: vi.fn(), findMany: vi.fn() },
-    $transaction: vi.fn(),
-    auditLog: { create: vi.fn() },
+const mockPrisma = vi.hoisted(() => ({
+  knowledgeFolder: {
+    findMany: vi.fn(),
+    findUnique: vi.fn(),
   },
+  knowledgeFolderOwner: {
+    findMany: vi.fn(),
+    findUnique: vi.fn(),
+    count: vi.fn(),
+    upsert: vi.fn(),
+    delete: vi.fn(),
+  },
+  user: { findUnique: vi.fn(), findMany: vi.fn() },
+  $transaction: vi.fn(),
+  auditLog: { create: vi.fn() },
+}));
+vi.mock("@/lib/di/get-prisma", () => ({
+  getPrisma: () => mockPrisma,
 }));
 
 import { hasAny, hasPermission } from "@/lib/permissions/server";
-import { prisma } from "@/infrastructure/database/prisma/client";
+const prisma = mockPrisma;
 import { PERMISSIONS } from "@/core/domain/value-objects/permission-key";
 import {
   canManageKnowledgeArticle,

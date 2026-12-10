@@ -5,7 +5,7 @@
  * creates PDF/CSV/XLSX, sends via email, updates schedule.
  */
 
-import { inject, injectable } from "inversify";
+import { inject, injectable, optional } from "inversify";
 import { ValidationError } from "@/core/domain/errors/validation.error";
 import { DI_TOKENS } from "@/di/types";
 import type { ILoggerService } from "@/core/services/logger.service.interface";
@@ -13,6 +13,7 @@ import type { IFeatureFlagRepository } from "@/core/repositories/feature-flag.re
 import type { ICSVService } from "@/core/services/csv.service.interface";
 import type { IEmailService } from "@/core/services/email.service.interface";
 import type { IReportPdfService } from "@/core/services/report-pdf.service.interface";
+import type { IWorkflowSubmissionsReportService } from "@/core/services/workflow-submissions-report.service.interface";
 import type { IReportScheduleRepository } from "@/core/repositories/report-schedule.repository.interface";
 import { LogExecution } from "@/lib/decorators";
 import { ReportScheduleEntity } from "@/core/domain/entities/report-schedule.entity";
@@ -21,18 +22,6 @@ import type { ReportFilterValues } from "@/core/domain/reports/report-types";
 import type { GenerateReportDataUseCase } from "./generate-report-data.use-case";
 import ExcelJS from "exceljs";
 import { NotFoundError } from "@/core/domain/errors/not-found.error";
-import {
-  getWorkflowSubmissionsForExport,
-  type AnalyticsRange,
-} from "@/interface-adapters/queries/workflow-analytics.query";
-import {
-  buildCsvString,
-  buildSubmissionsExportSheets,
-  buildSubmissionsSheet,
-  buildXlsxBuffer,
-  sanitizeFilenamePart,
-} from "@/lib/workflows/analytics/export-workbook";
-import type { SlaBucket } from "@/lib/workflows/analytics";
 
 @injectable()
 export class ExecuteScheduledReportUseCase {
@@ -51,6 +40,9 @@ export class ExecuteScheduledReportUseCase {
     private readonly repository: IReportScheduleRepository,
     @inject(DI_TOKENS.GenerateReportDataUseCase)
     private readonly generateReportData: GenerateReportDataUseCase,
+    @optional()
+    @inject(DI_TOKENS.IWorkflowSubmissionsReportService)
+    private readonly workflowSubmissionsReport?: IWorkflowSubmissionsReportService,
   ) {}
 
   @LogExecution("reports.schedule.execute")
@@ -105,101 +97,29 @@ export class ExecuteScheduledReportUseCase {
     let effectiveFormat: string = scheduleData.format;
 
     if (scheduleData.reportId === "workflow-form-submissions") {
-      const rawRange = String(filters.range ?? "30");
-      const range: AnalyticsRange =
-        rawRange === "60" || rawRange === "90" || rawRange === "all"
-          ? rawRange
-          : "30";
-      const formId =
-        typeof filters.formId === "string" && filters.formId.trim()
-          ? filters.formId.trim()
-          : undefined;
-      const status =
-        typeof filters.status === "string" && filters.status.trim()
-          ? filters.status.trim()
-          : undefined;
-      const bucket =
-        filters.bucket === "1-3" ||
-        filters.bucket === "4-7" ||
-        filters.bucket === "7+"
-          ? (filters.bucket as SlaBucket)
-          : undefined;
+      if (!this.workflowSubmissionsReport) {
+        throw new ValidationError(
+          "Workflow submissions report service is not configured",
+        );
+      }
 
-      const exportData = await getWorkflowSubmissionsForExport({
-        range,
-        formId,
-        status,
-        bucket,
+      const wfResult = await this.workflowSubmissionsReport.generateReport({
+        filters,
+        format: scheduleData.format,
+        dateStr,
       });
 
-      const fieldsParam =
-        typeof filters.fields === "string" ? filters.fields.trim() : "";
-      const filteredData = fieldsParam
-        ? (() => {
-            const allowed = new Set(
-              fieldsParam
-                .split(",")
-                .map((k) => k.trim())
-                .filter(Boolean),
-            );
-            return {
-              ...exportData,
-              dynamicColumns: exportData.dynamicColumns.filter((c) =>
-                allowed.has(c.key),
-              ),
-            };
-          })()
-        : exportData;
-
-      if (exportData.selectedFormName) {
-        reportTitle = `${exportData.selectedFormName} — Submissions Report`;
+      if (wfResult.reportTitle) {
+        reportTitle = wfResult.reportTitle;
       }
-
-      const pendingCount = filteredData.rows.filter(
-        (r) => r.displayStatus === "Pending",
-      ).length;
-      const completedCount = filteredData.rows.filter(
-        (r) => r.displayStatus === "Completed",
-      ).length;
-      const rejectedCount = filteredData.rows.filter(
-        (r) => r.displayStatus === "Rejected",
-      ).length;
-
-      recordCount = filteredData.rows.length;
-      generatedAt = new Date();
-      summaryStats = [
-        { label: "Total Tickets", value: recordCount },
-        { label: "Pending", value: pendingCount },
-        { label: "Completed", value: completedCount },
-        { label: "Rejected", value: rejectedCount },
-      ];
-      appliedFilters = {
-        ...(exportData.selectedFormName
-          ? { Form: exportData.selectedFormName }
-          : {}),
-        Range: range === "all" ? "All Time" : `Last ${range} days`,
-        ...(status ? { Status: status } : {}),
-      };
-
-      const slug = exportData.selectedFormName
-        ? `workflow-submissions-${sanitizeFilenamePart(exportData.selectedFormName)}-${dateStr}`
-        : `workflow-submissions-${dateStr}`;
-
-      if (scheduleData.format === "CSV") {
-        const csv = buildCsvString(buildSubmissionsSheet(filteredData));
-        attachmentBuffer = Buffer.from(csv, "utf-8");
-        attachmentFilename = `${slug}.csv`;
-        contentType = "text/csv; charset=utf-8";
-      } else {
-        // XLSX (and PDF fallback for wide dynamic-column workflow forms)
-        const sheets = buildSubmissionsExportSheets(filteredData);
-        const bytes = await buildXlsxBuffer(sheets);
-        attachmentBuffer = Buffer.from(bytes);
-        attachmentFilename = `${slug}.xlsx`;
-        contentType =
-          "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
-        effectiveFormat = "XLSX";
-      }
+      recordCount = wfResult.recordCount;
+      generatedAt = wfResult.generatedAt;
+      summaryStats = wfResult.summaryStats;
+      appliedFilters = wfResult.appliedFilters;
+      attachmentBuffer = wfResult.attachmentBuffer;
+      attachmentFilename = wfResult.attachmentFilename;
+      contentType = wfResult.contentType;
+      effectiveFormat = wfResult.effectiveFormat;
     } else {
       const result = await this.generateReportData.execute(
         scheduleData.reportId,
