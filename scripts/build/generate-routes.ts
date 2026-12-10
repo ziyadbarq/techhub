@@ -17,7 +17,6 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { LucideIcon } from "lucide-react";
-import prettier from "prettier";
 import {
   ROUTES_MANIFEST,
   NAV_GROUPS,
@@ -27,10 +26,6 @@ import {
   type NavGroupId,
   type RouteDefinition,
 } from "../../src/config/routes-manifest";
-
-const PRETTIER_CONFIG_CACHE = new Map<string, Awaited<
-  ReturnType<typeof prettier.resolveConfig>
->>();
 
 /**
  * Generate file header with auto-generation warning
@@ -50,37 +45,20 @@ function generateFileHeader(sourceFile: string): string {
 `;
 }
 
-async function formatGeneratedFile(
-  content: string,
-  filepath: string,
-): Promise<string> {
-  let prettierConfig = PRETTIER_CONFIG_CACHE.get(filepath);
-  if (prettierConfig === undefined) {
-    prettierConfig = (await prettier.resolveConfig(filepath)) ?? null;
-    PRETTIER_CONFIG_CACHE.set(filepath, prettierConfig);
-  }
-
-  return prettier.format(content, {
-    ...(prettierConfig ?? {}),
-    filepath,
-  });
-}
-
 async function writeFileIfChanged(
   filepath: string,
   content: string,
 ): Promise<"created" | "updated" | "unchanged"> {
-  const formattedContent = await formatGeneratedFile(content, filepath);
   const existedBefore = existsSync(filepath);
 
   if (existedBefore) {
     const existingContent = readFileSync(filepath, "utf-8");
-    if (existingContent === formattedContent) {
+    if (existingContent === content) {
       return "unchanged";
     }
   }
 
-  writeFileSync(filepath, formattedContent, "utf-8");
+  writeFileSync(filepath, content, "utf-8");
 
   return existedBefore ? "updated" : "created";
 }

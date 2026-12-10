@@ -3,7 +3,6 @@
     "prisma.prisma",
     "dbaeumer.vscode-eslint",
     "bradlc.vscode-tailwindcss",
-    "unifiedjs.vscode-mdx",
-    "esbenp.prettier-vscode"
+    "unifiedjs.vscode-mdx"
   ]
 }

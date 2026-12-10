@@ -11,7 +11,6 @@ When you open this workspace in VS Code, you'll see a notification to install re
 **Recommended Extensions:**
 - Prisma
 - ESLint
-- Prettier
 - Tailwind CSS IntelliSense
 - MDX
 
@@ -31,13 +30,13 @@ VS Code will prompt you to use the workspace TypeScript version. Click **"Allow"
 Workspace settings optimized for:
 - **Performance**: Large codebase with 100+ use cases, 82 repositories
 - **TypeScript**: Auto-imports, decorator support, strict checking
-- **Formatting**: Prettier on save, ESLint integration
+- **Linting**: ESLint integration on save
 - **Navigation**: File nesting, custom associations, smart exclusions
 - **Tailwind**: Class autocomplete, CVA support
 
 ### `extensions.json`
 Minimal shared recommendations covering:
-- Formatting and linting (Prettier, ESLint)
+- Linting (ESLint)
 - Prisma schema editing
 - Tailwind CSS autocomplete
 - MDX content editing
@@ -220,11 +219,6 @@ Committed to repo (shared with team):
 2. Restart TS Server: `Cmd+Shift+P` → "TypeScript: Restart TS Server"
 3. Check `.vscode/settings.json` for correct `typescript.tsdk`
 
-### Prettier Not Formatting
-1. Check default formatter: Should be `esbenp.prettier-vscode`
-2. Verify `editor.formatOnSave` is `true`
-3. Check for Prettier config conflicts
-
 ### Extensions Not Loading
 1. Reload window: `Cmd+Shift+P` → "Developer: Reload Window"
 2. Check extension errors: `Cmd+Shift+P` → "Developer: Show Extension Logs"
@@ -298,7 +292,7 @@ Before recommending a new extension:
 
 ## 🎯 Expected Benefits
 
-- **Consistent formatting** - Prettier and ESLint match repo rules
+- **Consistent linting** - ESLint matches repo rules
 - **Better schema editing** - Prisma files use the correct formatter and language support
 - **Better content editing** - Tailwind and MDX support match project file types
 - **Easier onboarding** - Consistent setup, documented patterns

@@ -55,7 +55,7 @@ Production-grade platform with **72 entities**, **81 dashboard routes**, **272 p
 ### Development Experience
 
 - ✅ **Type-Safe** - End-to-end TypeScript with strict mode
-- ✅ **ESLint** + **Prettier** - Code quality and formatting
+- ✅ **ESLint** - Code quality and linting
 - ✅ **Husky** + **lint-staged** - Pre-commit hooks
 - ✅ **Hot Module Replacement** - Fast development with Turbopack
 - ✅ **Error Boundaries** - Graceful error handling

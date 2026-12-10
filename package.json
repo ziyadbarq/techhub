@@ -54,8 +54,6 @@
     "test:password": "dotenv -e .env.local -- tsx scripts/dev/test-password-compatibility.ts",
     "debug:intune": "dotenv -e .env.local -- tsx --import ./scripts/build/shim-server-only.js scripts/dev/debug-intune-graph.ts",
     "lint": "eslint .",
-    "format": "prettier --write \"**/*.{ts,tsx,md}\" \"!node_modules/**\" \"!.next/**\" \"!.turbo/**\" \"!dist/**\" \"!out/**\"",
-    "format:check": "prettier --check \"**/*.{ts,tsx,md}\" \"!node_modules/**\" \"!.next/**\" \"!.turbo/**\" \"!dist/**\" \"!out/**\"",
     "cache:clear": "tsx scripts/dev/clear-cache.ts",
     "reset": "dotenv -e .env.local -- tsx scripts/dev/reset-dev-environment.ts",
     "reset:dev:full": "tsx scripts/dev/clear-cache.ts && npm run reset",
@@ -171,6 +169,7 @@
     "tailwind-merge": "^3.4.0",
     "tailwindcss-animate": "^1.0.7",
     "tsx": "^4.20.6",
+    "undici": "^8.14.1",
     "zod": "^4.1.12",
     "zod-validation-error": "^5.0.0"
   },
@@ -225,8 +224,6 @@
     "ora": "^9.0.0",
     "pdfkit": "^0.17.2",
     "postcss": "^8.4.47",
-    "prettier": "^3.6.2",
-    "prettier-plugin-tailwindcss": "^0.7.1",
     "prisma": "^7.2.0",
     "tailwindcss": "^4.1.17",
     "typescript": "^5.9.3",
@@ -240,11 +237,7 @@
       "src/config/protected-routes.ts"
     ],
     "*.{ts,tsx}": [
-      "prettier --write",
       "eslint --fix"
-    ],
-    "*.{json,css}": [
-      "prettier --write"
     ]
   }
 }

@@ -71,11 +71,18 @@ export function createPrivateFileStorage(options: {
     throw new PrivateStorageUnavailableError();
   }
 
-  const root = path.join(process.cwd(), options.devDir);
+  // turbopackIgnore: the dev folder is a runtime path, not a build dependency.
+  const root = path.join(
+    /* turbopackIgnore: true */ process.cwd(),
+    options.devDir,
+  );
   const pattern = devPathPattern(options.devPrefix);
   const resolve = (storedPath: string) => {
     if (!pattern.test(storedPath)) throw new PrivateFileNotFoundError();
-    return path.join(root, storedPath.slice(options.devPrefix.length + 1));
+    return path.join(
+      /* turbopackIgnore: true */ root,
+      storedPath.slice(options.devPrefix.length + 1),
+    );
   };
   return {
     async upload(buffer, fileName) {

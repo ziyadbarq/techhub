@@ -42,7 +42,7 @@ A production-ready Next.js 16 starter kit implementing Clean Architecture with d
 - ✅ **Dependency Injection** - InversifyJS with TypeScript decorators
 - ✅ **Modern UI** - 35+ shadcn/ui components, OKLCH colors, dark mode
 - ✅ **Type Safety** - Strict TypeScript, Zod validation, Prisma ORM
-- ✅ **Developer Experience** - Hot reload, ESLint, Prettier, Husky hooks
+- ✅ **Developer Experience** - Hot reload, ESLint, Husky hooks
 - ✅ **Complete Example** - Full Task CRUD demonstrating all layers
 
 ### Philosophy
@@ -86,7 +86,6 @@ brew services start redis
 - **VS Code** with extensions:
   - Prisma
   - ESLint
-  - Prettier
   - Tailwind CSS IntelliSense
 - **Postman** or **Insomnia** for API testing
 - **Prisma Studio** for database management
@@ -356,7 +355,6 @@ npm run build            # Production build
 npm run start            # Start production server (auto-kills port conflicts)
 npm run type-check       # TypeScript validation
 npm run lint             # ESLint
-npm run format           # Prettier (auto-fix)
 npm run db:migrate       # Create/apply migrations (dev)
 npm run db:migrate:deploy # Apply migrations (prod)
 npm run db:seed          # Seed database
@@ -2921,6 +2919,8 @@ LOG_LEVEL="info"
 ```bash
 npm run build
 ```
+
+The build must finish with zero Turbopack warnings. When a runtime path is built from `process.cwd()` (for example a local data folder), add `/* turbopackIgnore: true */` to the `process.cwd()` argument so file tracing does not treat the whole project as a dependency.
 
 ### Deploy to Vercel
 

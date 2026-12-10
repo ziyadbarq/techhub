@@ -10,20 +10,22 @@ export const DEFAULT_OCI_LOCAL_DATA_DIR = "local/oci-data";
 export const DEFAULT_OCI_LOCAL_DATA_ARCHIVE_DIR = "local/oci-data-archive";
 export const OCI_LOCAL_DATA_MANIFEST_FILENAME = "manifest.json";
 
+// turbopackIgnore: the snapshot folder is a runtime path, not a build dependency.
 export function resolveOciLocalDataDir(
   customPath = process.env.OCI_LOCAL_DATA_DIR,
 ): string {
   return resolve(
-    process.cwd(),
+    /* turbopackIgnore: true */ process.cwd(),
     customPath?.trim() || DEFAULT_OCI_LOCAL_DATA_DIR,
   );
 }
 
+// turbopackIgnore: the archive folder is a runtime path, not a build dependency.
 export function resolveOciLocalDataArchiveDir(
   customPath = process.env.OCI_LOCAL_DATA_ARCHIVE_DIR,
 ): string {
   return resolve(
-    process.cwd(),
+    /* turbopackIgnore: true */ process.cwd(),
     customPath?.trim() || DEFAULT_OCI_LOCAL_DATA_ARCHIVE_DIR,
   );
 }

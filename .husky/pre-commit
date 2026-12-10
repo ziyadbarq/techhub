@@ -1,5 +1,4 @@
 echo "🔧 Phase 1: Auto-fixing staged files..."
-echo "  → Formatting with Prettier"
 echo "  → Fixing lint issues with ESLint"
 npx lint-staged
 
