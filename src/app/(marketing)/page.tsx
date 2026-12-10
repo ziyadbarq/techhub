@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
+import { getSession } from "@/lib/auth/session";
 import { MarketingNav } from "@/components/marketing/marketing-nav";
 import { HeroSection } from "@/components/marketing/hero-section";
 import { SectionContainer } from "@/components/marketing/section-container";
@@ -10,6 +12,8 @@ import { MarketingFooter } from "@/components/marketing/marketing-footer";
 import { ValuePropositionSection } from "@/components/marketing/value-proposition-section";
 import { getPageTitle, getPageDescription } from "@/config/branding";
 
+export const dynamic = "force-dynamic";
+
 export const metadata: Metadata = {
   title: getPageTitle("landing"),
   description: getPageDescription("landing"),
@@ -18,9 +22,14 @@ export const metadata: Metadata = {
 /**
  * Landing Page
  * Public-facing marketing page showcasing barq TechHub capabilities
- * Authenticated users are automatically redirected to /dashboard
+ * Validly authenticated users are automatically redirected to /dashboard
  */
-export default function LandingPage() {
+export default async function LandingPage() {
+  const { session, user } = await getSession();
+  if (session && user) {
+    redirect("/dashboard");
+  }
+
   return (
     <div className="flex min-h-screen flex-col">
       {/* Navigation */}

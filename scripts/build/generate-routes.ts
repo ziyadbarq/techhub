@@ -350,8 +350,8 @@ export function isPublicRoute(pathname: string): boolean {
     if (route === "/") {
       return pathname === "/";
     }
-    // For other routes, match exact or startsWith pattern
-    return pathname === route || pathname.startsWith(route);
+    // Match exact route or nested subpaths only (prevent prefix collisions like /health-admin)
+    return pathname === route || pathname.startsWith(\`\${route}/\`);
   });
 }
 

@@ -9,33 +9,35 @@ import { withRequestContext, generateRequestId } from "@/lib/request-context";
  *
  * Purpose: First line of defense for route protection (Hybrid approach)
  * - Checks for Better Auth session cookie
- * - Redirects unauthenticated users to /login
- * - Works alongside component-level checks (requireAuth/getSession)
- * - Establishes request context for logging and tracing
+ * - Redirects unauthenticated users to /login (preserving path + query string)
+ * - Works alongside server-side checks (requireAuth/getSession)
+ * - Propagates x-request-id and x-correlation-id headers to downstream routes and responses
  *
  * Defense in Depth Strategy:
  * 1. This proxy: Fast redirect at network boundary (prevents unauthorized page loads)
  * 2. Template check: Server-side requireAuth() in dashboard template
  * 3. Component checks: Page-level permission verification
  *
- * Request Context:
- * - Extracts/generates request ID from x-request-id header
- * - Creates AsyncLocalStorage context for entire request lifecycle
- * - Logger automatically includes context in all logs
- * - Enables request correlation and distributed tracing
+ * Request Tracing:
+ * - Extracts or generates x-request-id and x-correlation-id
+ * - Forwards both headers to downstream Route Handlers and Server Components
+ * - Echoes both headers on every response (pass-through and redirect)
+ * - Note: AsyncLocalStorage does not cross the proxy boundary into downstream
+ *   handlers; downstream code reads the forwarded headers when needed.
  *
  * Note: Runs on Node.js runtime (Next.js 16 default)
- * - Uses lightweight cookie check for initial routing decisions
- * - Server components provide full session validation and authorization
+ * - Uses lightweight cookie presence check for initial routing decisions
+ * - Never redirects authenticated-looking cookies away from /login, /register,
+ *   or / here: a stale/expired cookie would otherwise cause a redirect loop
+ *   with requireAuth(). Those pages validate the session before redirecting.
  */
 
-/**
- * Check if user has a Better Auth session cookie
- * (Lightweight check for proxy routing - full validation happens in server components)
- */
-// Static assets in public/ and metadata files (not dynamic page routes like /users/a@barq.com)
-const STATIC_FILE_PATH =
-  /\.(?:png|jpe?g|gif|svg|webp|ico|avif|bmp|css|js|mjs|map|woff2?|ttf|eot|otf|txt|xml|json|webmanifest)$/i;
+// Public static assets (logos, avatars, icons, fonts) and root metadata files
+// (e.g. /robots.txt, /sitemap.xml). Scoped so dynamic app routes containing
+// dots or extensions (e.g. /admin/users/a@barq.com, /assets/server.txt) are
+// still protected by the proxy.
+const PUBLIC_STATIC_PATH =
+  /^(?:\/(?:logos|images|icons|fonts|uploads)\/.+\.(?:png|jpe?g|gif|svg|webp|ico|avif|bmp|woff2?|ttf|eot|otf)|\/[^/]+\.(?:png|jpe?g|gif|svg|webp|ico|avif|bmp|txt|xml|json|webmanifest))$/i;
 
 function hasSessionCookie(request: NextRequest): boolean {
   // Cookie name depends on the deployment scheme (see cookie-names.ts)
@@ -46,65 +48,71 @@ function hasSessionCookie(request: NextRequest): boolean {
 
 /**
  * Proxy function - runs on every request matching the config
- *
- * Wraps all requests in AsyncLocalStorage context for request tracking
  */
 export async function proxy(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
 
-  // Extract or generate request ID
+  // Extract or generate request tracing IDs
   const requestId = request.headers.get("x-request-id") || generateRequestId();
   const correlationId = request.headers.get("x-correlation-id") || requestId;
 
-  // Execute request within context
+  const requestHeaders = new Headers(request.headers);
+  requestHeaders.set("x-request-id", requestId);
+  requestHeaders.set("x-correlation-id", correlationId);
+
+  const nextWithTracing = () => {
+    const response = NextResponse.next({
+      request: { headers: requestHeaders },
+    });
+    response.headers.set("x-request-id", requestId);
+    response.headers.set("x-correlation-id", correlationId);
+    return response;
+  };
+
+  const redirectWithTracing = (url: URL) => {
+    const response = NextResponse.redirect(url);
+    response.headers.set("x-request-id", requestId);
+    response.headers.set("x-correlation-id", correlationId);
+    return response;
+  };
+
+  // Execute proxy logic within request context for any proxy-level logging
   return withRequestContext(
     {
       requestId,
       correlationId,
       path: pathname,
       method: request.method,
-      // userId will be added later via updateRequestContext() after session check
     },
     async () => {
       // API routes enforce their own auth (session, permission, or token secret).
       // A page-style login redirect would break token callers such as cron and events.
-      // Static files (public/, e.g. /logos/*) must stay reachable without a session;
-      // the image optimizer fetches them over HTTP without cookies.
-      if (pathname.startsWith("/api/") || STATIC_FILE_PATH.test(pathname)) {
-        return NextResponse.next();
+      // Public static files (e.g. /logos/*, /uploads/avatars/*, /robots.txt) must
+      // stay reachable without a session; the image optimizer fetches them without cookies.
+      if (pathname.startsWith("/api/") || PUBLIC_STATIC_PATH.test(pathname)) {
+        return nextWithTracing();
       }
 
-      // Redirect authenticated users from landing page to dashboard
-      if (pathname === "/" && hasSessionCookie(request)) {
-        return NextResponse.redirect(new URL("/dashboard", request.url));
-      }
-
-      // Redirect authenticated users from auth pages to dashboard.
-      // `/setup` is handled by the server page itself so recovery remains reachable
-      // even if a previous attempt left behind a stale/invalid session cookie.
-      if (
-        (pathname === "/login" || pathname === "/register") &&
-        hasSessionCookie(request)
-      ) {
-        return NextResponse.redirect(new URL("/dashboard", request.url));
-      }
-
-      // Allow public routes to pass through
+      // Allow public routes to pass through (/, /login, /register, /setup, /health, etc.).
+      // Authenticated redirects from /, /login, and /register are handled after full
+      // session validation so stale/expired cookies never cause redirect loops.
       if (isPublicRoute(pathname)) {
-        return NextResponse.next();
+        return nextWithTracing();
       }
 
       // Check for session cookie (lightweight check)
       if (!hasSessionCookie(request)) {
-        // User not authenticated - redirect to login with return URL
-        const url = new URL("/login", request.url);
-        url.searchParams.set("from", pathname);
-        return NextResponse.redirect(url);
+        // User not authenticated - redirect to login with full return URL (path + query)
+        const url = request.nextUrl.clone();
+        url.pathname = "/login";
+        url.search = "";
+        url.searchParams.set("from", `${pathname}${request.nextUrl.search}`);
+        return redirectWithTracing(url);
       }
 
       // User has session cookie - allow request to proceed
       // Note: Full session validation happens in server components (template.tsx)
-      return NextResponse.next();
+      return nextWithTracing();
     },
   );
 }
@@ -115,7 +123,7 @@ export async function proxy(request: NextRequest) {
  * Matcher excludes:
  * - Static files (_next/static)
  * - Image optimization (_next/image)
- * - Favicon and other static assets
+ * - Favicon (/favicon.ico)
  */
 export const config = {
   matcher: [
@@ -123,9 +131,8 @@ export const config = {
      * Match all request paths except:
      * - _next/static (static files)
      * - _next/image (image optimization)
-     * - favicon.ico (favicon file)
-     * - public folder
+     * - favicon.ico (root favicon file)
      */
-    "/((?!_next/static|_next/image|favicon.ico|public).*)",
+    "/((?!_next/static|_next/image|favicon\\.ico$).*)",
   ],
 };
