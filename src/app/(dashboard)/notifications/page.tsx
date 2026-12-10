@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { AnimatedCount, Card, LinkButton } from "@/components/design";
 import { AutoRefresh } from "@/components/workflows/auto-refresh";
 import { PERMISSIONS } from "@/core/domain/value-objects/permission-key";
-import { prisma } from "@/infrastructure/database/prisma/client";
+import { getUserNotificationsPage } from "@/interface-adapters/queries/workflow-notifications.query";
 import { getCurrentUserId } from "@/lib/auth/session";
 import { FEATURE_FLAGS } from "@/lib/features/feature-flag-keys";
 import { requireFeature } from "@/lib/features/server";
@@ -39,64 +39,14 @@ export default async function NotificationsPage(props: PageProps) {
   const onlyUnread = params.unread === "1";
   const page = Math.max(1, Number.parseInt(params.page ?? "1", 10) || 1);
 
-  const where = {
-    userId,
-    channel: "IN_APP" as const,
-    ...(onlyUnread ? { readAt: null } : {}),
-  };
+  const { notifications, total, unreadCount, forms, userPrefs, emails } =
+    await getUserNotificationsPage({
+      userId,
+      onlyUnread,
+      page,
+      pageSize: PAGE_SIZE,
+    });
 
-  // In-app rows only; one that also went by email is tagged instead of
-  // listed twice (its EMAIL row is the record of the email).
-  const [notifications, total, unreadCount, forms, userPrefs] =
-    await Promise.all([
-      prisma.notification.findMany({
-        where,
-        orderBy: { createdAt: "desc" },
-        skip: (page - 1) * PAGE_SIZE,
-        take: PAGE_SIZE,
-        include: {
-          request: {
-            select: {
-              id: true,
-              referenceNumber: true,
-              form: { select: { name: true } },
-            },
-          },
-        },
-      }),
-      prisma.notification.count({ where }),
-      prisma.notification.count({
-        where: { userId, channel: "IN_APP", readAt: null },
-      }),
-      prisma.form.findMany({
-        where: { isActive: true },
-        select: { id: true, name: true },
-        orderBy: { name: "asc" },
-      }),
-      prisma.watcherChannelPreference.findMany({
-        where: { userId },
-        select: { formId: true, channel: true },
-      }),
-    ]);
-
-  const oldest = notifications.at(-1)?.createdAt;
-  const newest = notifications[0]?.createdAt;
-  const emails =
-    oldest && newest
-      ? await prisma.notification.findMany({
-          where: {
-            userId,
-            channel: "EMAIL",
-            createdAt: { gte: oldest, lte: newest },
-          },
-          select: {
-            requestId: true,
-            stepInstanceId: true,
-            templateKey: true,
-            subject: true,
-          },
-        })
-      : [];
   const emailed = new Set(emails.map(sameNotification));
 
   const prefMap = new Map(userPrefs.map((p) => [p.formId, p.channel]));

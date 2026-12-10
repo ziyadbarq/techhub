@@ -5,8 +5,8 @@ import { FEATURE_FLAGS } from "@/lib/features/feature-flag-keys";
 import { PERMISSIONS } from "@/core/domain/value-objects/permission-key";
 import { handlePermissionRedirect } from "@/lib/permissions/handle-permission-redirect";
 import { InsufficientPermissionsError } from "@/core/domain/errors/rbac-errors";
-import { prisma } from "@/infrastructure/database/prisma/client";
 import { KnowledgeComposer } from "@/components/knowledge-base/KnowledgeComposer";
+import { findKnowledgeArticleAccess } from "@/interface-adapters/queries/knowledge-article.query";
 import { canManageKnowledgeArticle } from "@/lib/knowledge-base/folder-owners";
 
 export const dynamic = "force-dynamic";
@@ -21,10 +21,7 @@ export default async function EditKnowledgePage({
   try {
     await requirePermission(PERMISSIONS.KNOWLEDGE_BASE_VIEW);
     const userId = await getCurrentUserId();
-    const article = await prisma.knowledgeArticle.findUnique({
-      where: { id },
-      select: { folderId: true, isArchived: true },
-    });
+    const article = await findKnowledgeArticleAccess(id);
     if (!userId || !article || article.isArchived) {
       throw new InsufficientPermissionsError(PERMISSIONS.KNOWLEDGE_BASE_UPDATE);
     }

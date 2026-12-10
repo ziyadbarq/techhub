@@ -9,8 +9,8 @@
 import "server-only";
 
 import type { RequestStatus } from "@/generated/prisma";
-import { prisma } from "@/infrastructure/database/prisma/client";
 import { PERMISSIONS } from "@/core/domain/value-objects/permission-key";
+import { getDashboardWorkflowData } from "@/interface-adapters/queries/dashboard-workflow.query";
 import { FEATURE_FLAGS } from "@/lib/features/feature-flag-keys";
 import { isFeatureEnabled } from "@/lib/features/server";
 import { hasPermission } from "@/lib/permissions/server";
@@ -84,79 +84,17 @@ export async function loadWorkflowSummary(
   userId: string,
   canSubmit: boolean,
 ): Promise<WorkflowSummary> {
-  const waitingWhere = quickFilterWhere("waiting", userId);
-  const [waitingCount, waitingRows, myCounts, mineRows, forms] =
-    await Promise.all([
-      prisma.request.count({ where: waitingWhere }),
-      prisma.request.findMany({
-        where: waitingWhere,
-        select: {
-          id: true,
-          referenceNumber: true,
-          workflowVersionId: true,
-          form: { select: { name: true } },
-          requester: { select: { name: true, email: true } },
-          stepInstances: {
-            where: { status: "ACTIVE", snapshots: { some: { userId } } },
-            select: { stepKey: true, activatedAt: true },
-            take: 1,
-          },
-        },
-        // Oldest first: what has waited longest comes first.
-        orderBy: { updatedAt: "asc" },
-        take: WAITING_SHOWN,
-      }),
-      prisma.request.groupBy({
-        by: ["status"],
-        where: { requesterId: userId },
-        _count: true,
-      }),
-      prisma.request.findMany({
-        where: {
-          requesterId: userId,
-          status: { in: PENDING_STATUSES },
-        },
-        select: {
-          id: true,
-          referenceNumber: true,
-          status: true,
-          updatedAt: true,
-          workflowVersionId: true,
-          form: { select: { name: true } },
-          stepInstances: {
-            where: { status: "ACTIVE" },
-            select: {
-              stepKey: true,
-              snapshots: {
-                select: { user: { select: { name: true, email: true } } },
-              },
-            },
-            take: 1,
-          },
-        },
-        orderBy: { updatedAt: "desc" },
-        take: MINE_SHOWN,
-      }),
-      canSubmit
-        ? prisma.form.findMany({
-            where: { isActive: true, publishedVersionId: { not: null } },
-            select: { id: true, name: true, description: true },
-            orderBy: [{ name: "asc" }, { id: "asc" }],
-            take: FORMS_LISTED,
-          })
-        : Promise.resolve([]),
-    ]);
+  const { waitingCount, waitingRows, myCounts, mineRows, forms, versions } =
+    await getDashboardWorkflowData({
+      userId,
+      canSubmit,
+      waitingWhere: quickFilterWhere("waiting", userId),
+      waitingShown: WAITING_SHOWN,
+      mineShown: MINE_SHOWN,
+      formsListed: FORMS_LISTED,
+      pendingStatuses: PENDING_STATUSES,
+    });
 
-  // Step names, from each pinned workflow version once.
-  const versionIds = [
-    ...new Set([...waitingRows, ...mineRows].map((r) => r.workflowVersionId)),
-  ];
-  const versions = versionIds.length
-    ? await prisma.workflowVersion.findMany({
-        where: { id: { in: versionIds } },
-        select: { id: true, graphJson: true },
-      })
-    : [];
   const stepNameOf = (versionId: string, key: string) => {
     const graph = versions.find((v) => v.id === versionId)?.graphJson as {
       steps?: Array<{ key: string; name?: string }>;

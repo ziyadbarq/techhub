@@ -6,7 +6,7 @@ import { DI_TOKENS } from "@/di/types";
 import { getCurrentUserId } from "@/lib/auth/session";
 import { FEATURE_FLAGS } from "@/lib/features/feature-flag-keys";
 import { isFeatureEnabled } from "@/lib/features/server";
-import type { IEmailActionTokenService } from "@/infrastructure/services/workflow/email-action-tokens.service";
+import type { IEmailActionTokenService } from "@/core/services/email-action-token.service.interface";
 import { WorkflowEngineError } from "@/core/domain/workflow";
 
 export const dynamic = "force-dynamic";

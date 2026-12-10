@@ -1,9 +1,7 @@
 import { redirect } from "next/navigation";
 
 import { Card, LinkButton } from "@/components/design";
-import { getContainer } from "@/di/container";
-import { DI_TOKENS } from "@/di/types";
-import type { IEmailActionTokenService } from "@/infrastructure/services/workflow/email-action-tokens.service";
+import { peekEmailActionToken } from "@/interface-adapters/queries/workflow-email-action.query";
 import { getCurrentUserId } from "@/lib/auth/session";
 import { FEATURE_FLAGS } from "@/lib/features/feature-flag-keys";
 import { isFeatureEnabled } from "@/lib/features/server";
@@ -43,10 +41,7 @@ export default async function WorkflowEmailActionPage({
     );
   }
 
-  const service = getContainer().get<IEmailActionTokenService>(
-    DI_TOKENS.IWorkflowEmailActionTokenService,
-  );
-  const details = await service.peek(token);
+  const details = await peekEmailActionToken(token);
 
   if (!details) {
     return (

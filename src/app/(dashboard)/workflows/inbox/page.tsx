@@ -7,7 +7,7 @@ import { InboxQuickActions } from "@/components/workflows/inbox-quick-actions";
 import { UserQuickCard } from "@/components/workflows/user-quick-card";
 import { RequestSearchInput } from "@/app/(dashboard)/workflows/requests/request-search-input";
 import { PERMISSIONS } from "@/core/domain/value-objects/permission-key";
-import { prisma } from "@/infrastructure/database/prisma/client";
+import { getInboxPage } from "@/interface-adapters/queries/workflow-requests.query";
 import { formatDateTimeWithTz } from "@/lib/utils/date-format";
 import { stepName } from "@/lib/workflows/builder/graph";
 import { requireWorkflowPage } from "@/lib/workflows/page-guard";
@@ -39,61 +39,12 @@ export default async function InboxPage(props: {
   const rawPage = Number.parseInt(params.page ?? "1", 10);
   const page = Number.isFinite(rawPage) && rawPage > 0 ? rawPage : 1;
 
-  const where = {
-    status: "ACTIVE" as const,
-    snapshots: { some: { userId } },
-    request: {
-      status: {
-        notIn: ["ON_HOLD", "CLOSED", "CANCELLED"] as Array<
-          "ON_HOLD" | "CLOSED" | "CANCELLED"
-        >,
-      },
-      ...(q
-        ? {
-            OR: [
-              {
-                referenceNumber: { contains: q, mode: "insensitive" as const },
-              },
-              { form: { name: { contains: q, mode: "insensitive" as const } } },
-              {
-                requester: {
-                  name: { contains: q, mode: "insensitive" as const },
-                },
-              },
-              {
-                requester: {
-                  email: { contains: q, mode: "insensitive" as const },
-                },
-              },
-            ],
-          }
-        : {}),
-    },
-  };
-
-  const [totalCount, steps] = await Promise.all([
-    prisma.stepInstance.count({ where }),
-    prisma.stepInstance.findMany({
-      where,
-      include: {
-        request: {
-          select: {
-            id: true,
-            referenceNumber: true,
-            status: true,
-            createdAt: true,
-            submittedAt: true,
-            form: { select: { name: true } },
-            requester: { select: { id: true, name: true, email: true } },
-          },
-        },
-        workflowVersion: { select: { graphJson: true } },
-      },
-      orderBy: { activatedAt: "desc" },
-      skip: (page - 1) * PAGE_SIZE,
-      take: PAGE_SIZE,
-    }),
-  ]);
+  const { totalCount, steps } = await getInboxPage({
+    userId,
+    q,
+    page,
+    pageSize: PAGE_SIZE,
+  });
 
   const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
 

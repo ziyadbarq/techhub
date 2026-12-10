@@ -11,20 +11,14 @@ import {
   type ActionKind,
 } from "@/core/domain/workflow";
 import type { IWorkflowEngine, Tx } from "@/core/repositories/workflow";
+import type {
+  EmailActionTokenDetails,
+  IEmailActionTokenService,
+  MintTokenInput,
+  MintTokenResult,
+} from "@/core/services/email-action-token.service.interface";
 
 export const EMAIL_ACTION_TOKEN_TTL_HOURS = 72;
-
-export interface MintTokenInput {
-  userId: string;
-  stepInstanceId: string;
-  action: ActionKind;
-  ttlHours?: number;
-}
-
-export interface MintTokenResult {
-  token: string;
-  expiresAt: Date;
-}
 
 /**
  * Shared token minting helper usable inside a Prisma transaction without
@@ -51,35 +45,6 @@ export async function mintEmailActionToken(
   });
 
   return { token, expiresAt };
-}
-
-/**
- * Email action token service interface.
- *
- * Mints and consumes single-use, expiring tokens that allow an assignee to
- * take a workflow action directly from an email link.
- */
-/** What an email link is for, read without using it up. */
-export interface EmailActionTokenDetails {
-  action: ActionKind;
-  /** The person the link was sent to; only they may use it. */
-  userId: string;
-  /** ACTIVE, CONSUMED, EXPIRED or REVOKED; ACTIVE past its expiry reads EXPIRED. */
-  status: string;
-  requestId: string;
-  referenceNumber: string;
-  formName: string;
-  requesterName: string;
-  stepKey: string;
-  /** Whether the step is still waiting (an action is still possible). */
-  stepActive: boolean;
-}
-
-export interface IEmailActionTokenService {
-  mint(input: MintTokenInput): Promise<MintTokenResult>;
-  /** Read a link's details without consuming it (the confirmation page). */
-  peek(token: string): Promise<EmailActionTokenDetails | null>;
-  consume(token: string, comment?: string): Promise<void>;
 }
 
 @injectable()

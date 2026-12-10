@@ -24,7 +24,12 @@ import {
   UserQuickCard,
   UserQuickList,
 } from "@/components/workflows/user-quick-card";
-import { prisma } from "@/infrastructure/database/prisma/client";
+import {
+  findAccessServiceNames,
+  findLinkedRequestSummaries,
+  findRequestForTimeline,
+  getRequestTimelineRecords,
+} from "@/interface-adapters/queries/workflow-requests.query";
 import { getCurrentUserId } from "@/lib/auth/session";
 import { FEATURE_FLAGS } from "@/lib/features/feature-flag-keys";
 import { requireFeature } from "@/lib/features/server";
@@ -62,17 +67,7 @@ export default async function TimelinePage({
 
   const { id } = await params;
 
-  const req = await prisma.request.findFirst({
-    where: { id },
-    select: {
-      id: true,
-      referenceNumber: true,
-      requesterId: true,
-      form: { select: { name: true } },
-      formVersion: { select: { schemaJson: true } },
-      workflowVersion: { select: { graphJson: true } },
-    },
-  });
+  const req = await findRequestForTimeline(id);
   if (!req) notFound();
 
   // Same rule as the request page: requester, step assignees (past ones
@@ -83,23 +78,8 @@ export default async function TimelinePage({
     );
   }
 
-  const auditEntries = await prisma.auditEntry.findMany({
-    where: { requestId: req.id },
-    orderBy: { createdAt: "asc" },
-    include: { actor: { select: { id: true, name: true, email: true } } },
-  });
-
-  const fieldHistory = await prisma.fieldHistoryEntry.findMany({
-    where: { requestId: req.id },
-    orderBy: { createdAt: "asc" },
-    select: {
-      id: true,
-      fieldKey: true,
-      valueJson: true,
-      auditEntryId: true,
-      createdAt: true,
-    },
-  });
+  const { auditEntries, fieldHistory, serviceSnapshots } =
+    await getRequestTimelineRecords(req.id);
 
   const schema = req.formVersion.schemaJson as { fields?: FieldDef[] } | null;
   const fieldByKey = new Map<string, FieldDef>();
@@ -107,14 +87,6 @@ export default async function TimelinePage({
 
   // LOOKUP[ACCESS_SERVICES] stores the catalog id; show the snapshotted name
   // (same source as the request detail page) instead of the raw cuid.
-  const serviceSnapshots = await prisma.accessServiceRequestSnapshot.findMany({
-    where: { requestId: req.id },
-    select: {
-      sourceFieldKey: true,
-      accessServiceId: true,
-      serviceName: true,
-    },
-  });
   const serviceNameByFieldKey = new Map(
     serviceSnapshots.map((s) => [s.sourceFieldKey, s.serviceName]),
   );
@@ -151,27 +123,12 @@ export default async function TimelinePage({
     }
   }
   if (unresolvedServiceIds.size > 0) {
-    const rows = await prisma.accessService.findMany({
-      where: { id: { in: Array.from(unresolvedServiceIds) } },
-      select: { id: true, name: true },
-    });
+    const rows = await findAccessServiceNames(Array.from(unresolvedServiceIds));
     for (const row of rows) serviceNameById.set(row.id, row.name);
   }
   const linkedRequests =
     linkIds.size > 0
-      ? await prisma.request.findMany({
-          where: {
-            id: { in: Array.from(linkIds) },
-          },
-          select: {
-            id: true,
-            referenceNumber: true,
-            fieldValues: {
-              where: { fieldKey: { in: ["title", "name", "summary"] } },
-              select: { fieldKey: true, valueJson: true },
-            },
-          },
-        })
+      ? await findLinkedRequestSummaries(Array.from(linkIds))
       : [];
   const linkRefById = new Map(
     linkedRequests.map((r) => {

@@ -10,7 +10,7 @@ import {
   LinkButton,
   TextArea,
 } from "@/components/design";
-import type { EmailActionTokenDetails } from "@/infrastructure/services/workflow/email-action-tokens.service";
+import type { EmailActionTokenDetails } from "@/core/services/email-action-token.service.interface";
 
 const ACTION_LABEL: Record<string, { verb: string; button: string }> = {
   APPROVE: { verb: "approve", button: "Approve" },

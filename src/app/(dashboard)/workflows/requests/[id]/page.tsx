@@ -11,14 +11,17 @@ import {
 } from "@/components/workflows/user-quick-card";
 import { WorkflowGraph } from "@/components/workflows/workflow-graph";
 import { workflowLabel } from "@/components/workflows/status-label";
-import { prisma } from "@/infrastructure/database/prisma/client";
+import {
+  findLinkedRequestSummaries,
+  findRequestForDetail,
+  getRequestDetailRecords,
+} from "@/interface-adapters/queries/workflow-requests.query";
 import { getCurrentUserId } from "@/lib/auth/session";
 import { FEATURE_FLAGS } from "@/lib/features/feature-flag-keys";
 import { requireFeature } from "@/lib/features/server";
 import {
   actionLabel,
   expectedAssignees,
-  STEP_DECISION_ACTIONS,
   type StepActor,
   type StepPeople,
   type StepPeopleContext,
@@ -72,17 +75,7 @@ export default async function RequestDetailPage({
     redirect(`/login?from=${encodeURIComponent(`/workflows/requests/${id}`)}`);
   }
 
-  const req = await prisma.request.findFirst({
-    where: { id },
-    include: {
-      form: { select: { id: true, name: true } },
-      formVersion: { select: { schemaJson: true, versionNumber: true } },
-      workflowVersion: { select: { graphJson: true, versionNumber: true } },
-      requester: { select: { id: true, name: true, email: true } },
-      holdReason: { select: { key: true, label: true } },
-      outcomeCode: { select: { key: true, label: true } },
-    },
-  });
+  const req = await findRequestForDetail(id);
   if (!req) notFound();
 
   // Visible to its requester, anyone assigned to one of its steps (finished
@@ -95,23 +88,17 @@ export default async function RequestDetailPage({
   }
   const formAccess = await getFormAccess(userId, req.form.id);
 
-  const stepInstances = await prisma.stepInstance.findMany({
-    where: { requestId: req.id },
-    orderBy: { createdAt: "asc" },
-    include: {
-      snapshots: {
-        select: {
-          viaDelegationChainJson: true,
-          user: { select: { id: true, name: true, email: true } },
-        },
-      },
-    },
-  });
+  const {
+    stepInstances,
+    fieldValuesRows,
+    orgUsers,
+    holdReasons,
+    requesterSnapshot,
+    serviceSnapshots,
+    decisions,
+    roles,
+  } = await getRequestDetailRecords(req.id);
 
-  const fieldValuesRows = await prisma.requestFieldValue.findMany({
-    where: { requestId: req.id },
-    select: { fieldKey: true, valueJson: true },
-  });
   const fieldValues: Record<string, unknown> = {};
   for (const row of fieldValuesRows) {
     const v = row.valueJson as { value?: unknown } | null;
@@ -119,18 +106,9 @@ export default async function RequestDetailPage({
       v && typeof v === "object" && "value" in v ? v.value : v;
   }
 
-  const orgUsers = await prisma.user.findMany({
-    select: { id: true, name: true, email: true },
-    orderBy: { createdAt: "asc" },
-  });
   const userNameById = new Map(
     orgUsers.map((user) => [user.id, user.name?.trim() || user.email]),
   );
-
-  const holdReasons = await prisma.holdReason.findMany({
-    where: { isActive: true },
-    select: { id: true, label: true },
-  });
 
   const activeStep = stepInstances.find((s) => s.status === "ACTIVE");
   const wfGraph = req.workflowVersion.graphJson as {
@@ -172,18 +150,6 @@ export default async function RequestDetailPage({
     return true;
   });
 
-  // Load immutable snapshots for SYSTEM_FIELD and LOOKUP[ACCESS_SERVICES] display
-  const requesterSnapshot = await prisma.requesterIdentitySnapshot.findUnique({
-    where: { requestId: req.id },
-  });
-  const serviceSnapshots = await prisma.accessServiceRequestSnapshot.findMany({
-    where: { requestId: req.id },
-    include: {
-      assigneeRows: {
-        select: { userId: true, userName: true, userEmail: true, role: true },
-      },
-    },
-  });
   // Map from field key to snapshotted service name
   const serviceNameByFieldKey = new Map<string, string>(
     serviceSnapshots.map((s) => [s.sourceFieldKey, s.serviceName]),
@@ -202,21 +168,6 @@ export default async function RequestDetailPage({
   }
 
   // Who each step is for: who acted, who it waits for, who it goes to next.
-  const [decisions, roles] = await Promise.all([
-    prisma.auditEntry.findMany({
-      where: { requestId: req.id, action: { in: STEP_DECISION_ACTIONS } },
-      orderBy: { createdAt: "asc" },
-      select: {
-        stepInstanceId: true,
-        action: true,
-        payloadJson: true,
-        actor: { select: { id: true, name: true, email: true } },
-      },
-    }),
-    prisma.role.findMany({
-      select: { id: true, name: true, displayName: true },
-    }),
-  ]);
   const stepPeople = buildStepPeople({
     graph: req.workflowVersion.graphJson as {
       steps?: Array<{ key: string; type: string; config?: unknown }>;
@@ -258,19 +209,7 @@ export default async function RequestDetailPage({
   }
   const linkedRequests =
     linkIds.size > 0
-      ? await prisma.request.findMany({
-          where: {
-            id: { in: Array.from(linkIds) },
-          },
-          select: {
-            id: true,
-            referenceNumber: true,
-            fieldValues: {
-              where: { fieldKey: { in: ["title", "name", "summary"] } },
-              select: { fieldKey: true, valueJson: true },
-            },
-          },
-        })
+      ? await findLinkedRequestSummaries(Array.from(linkIds))
       : [];
   const linkRefById = new Map<string, { ref: string; title: string }>(
     linkedRequests.map((r) => {

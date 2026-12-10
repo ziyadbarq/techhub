@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import type React from "react";
 
 import { Badge, Card, PillTab, PillTabs } from "@/components/design";
-import { prisma } from "@/infrastructure/database/prisma/client";
+import { getRequestsListPage } from "@/interface-adapters/queries/workflow-requests.query";
 import { getCurrentUserId } from "@/lib/auth/session";
 import { FEATURE_FLAGS } from "@/lib/features/feature-flag-keys";
 import { requireFeature } from "@/lib/features/server";
@@ -16,16 +16,11 @@ import {
   QUICK_FILTER_LABEL,
   QUICK_FILTERS,
   quickFilterOfStatus,
-  quickFilterWhere,
   relativeTime,
-  requestSearchWhere,
   resolveQuickFilter,
   type QuickFilter,
 } from "@/lib/workflows/request-list-filters";
-import {
-  requestListScopeWhere,
-  resolveRequestListScope,
-} from "@/lib/workflows/request-list-scope";
+import { resolveRequestListScope } from "@/lib/workflows/request-list-scope";
 
 import { workflowLabel } from "@/components/workflows/status-label";
 import {
@@ -125,76 +120,32 @@ export default async function RequestsListPage({
 
   const sp = await searchParams;
   const scope = resolveRequestListScope(sp.scope, canViewAll);
-  // The "My forms" tab is offered to the form's people only.
-  const hasForms = !!(await prisma.formMember.findFirst({
-    where: { userId },
-    select: { id: true },
-  }));
   const filter = resolveQuickFilter(sp.status);
   const formIdFilter = sp.formId ?? null;
   const query = (sp.q ?? "").trim();
   const requestedPage = Math.max(1, Math.floor(Number(sp.page) || 1));
 
-  // Scope, form and search: what the counts are counted within.
-  const base = {
-    AND: [
-      requestListScopeWhere(scope, userId),
-      formIdFilter ? { formId: formIdFilter } : {},
-      requestSearchWhere(query),
-    ],
-  };
-
-  const listWhere = { AND: [base, quickFilterWhere(filter, userId)] };
-  const listTotal = await prisma.request.count({ where: listWhere });
-  const pageCount = Math.max(1, Math.ceil(listTotal / PAGE_SIZE));
-  const page = Math.min(requestedPage, pageCount);
-
-  const [
+  const {
+    hasForms,
+    listTotal,
+    page,
+    pageCount,
     requests,
     byStatus,
     waitingCount,
     unassignedCount,
     savedFilters,
     formsForFilter,
-  ] = await Promise.all([
-    prisma.request.findMany({
-      where: listWhere,
-      include: {
-        form: { select: { name: true } },
-        requester: { select: { id: true, name: true, email: true } },
-        holdReason: { select: { label: true } },
-        stepInstances: {
-          where: { status: "ACTIVE" },
-          select: {
-            stepKey: true,
-            snapshots: {
-              select: {
-                user: { select: { id: true, name: true, email: true } },
-              },
-            },
-          },
-        },
-      },
-      orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
-      skip: (page - 1) * PAGE_SIZE,
-      take: PAGE_SIZE,
-    }),
-    prisma.request.groupBy({ by: ["status"], where: base, _count: true }),
-    prisma.request.count({
-      where: { AND: [base, quickFilterWhere("waiting", userId)] },
-    }),
-    prisma.request.count({
-      where: { AND: [base, quickFilterWhere("unassigned", userId)] },
-    }),
-    prisma.savedFilter.findMany({
-      where: { userId },
-      orderBy: { name: "asc" },
-    }),
-    prisma.form.findMany({
-      select: { id: true, name: true },
-      orderBy: { name: "asc" },
-    }),
-  ]);
+    versions,
+  } = await getRequestsListPage({
+    userId,
+    scope,
+    filter,
+    formIdFilter,
+    query,
+    requestedPage,
+    pageSize: PAGE_SIZE,
+  });
 
   // Counts for the quick filters.
   const counts: Record<QuickFilter, number> = {
@@ -213,14 +164,6 @@ export default async function RequestsListPage({
     if (f !== "all") counts[f] += row._count;
   }
 
-  // Step names, from each pinned workflow version once.
-  const versionIds = [...new Set(requests.map((r) => r.workflowVersionId))];
-  const versions = versionIds.length
-    ? await prisma.workflowVersion.findMany({
-        where: { id: { in: versionIds } },
-        select: { id: true, graphJson: true },
-      })
-    : [];
   const stepNameOf = (versionId: string, key: string) => {
     const graph = versions.find((v) => v.id === versionId)?.graphJson as {
       steps?: Array<{ key: string; name?: string }>;

@@ -67,10 +67,8 @@ import {
   DelegationResolverService,
   type IDelegationResolver,
 } from "@/infrastructure/services/workflow/delegation-resolver.service";
-import {
-  EmailActionTokensService,
-  type IEmailActionTokenService,
-} from "@/infrastructure/services/workflow/email-action-tokens.service";
+import { EmailActionTokensService } from "@/infrastructure/services/workflow/email-action-tokens.service";
+import type { IEmailActionTokenService } from "@/core/services/email-action-token.service.interface";
 import {
   EntryAutomationService,
   type IEntryAutomationService,

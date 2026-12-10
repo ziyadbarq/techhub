@@ -7,7 +7,7 @@ import { isFeatureEnabled } from "@/lib/features/server";
 import type {
   EmailActionTokenDetails,
   IEmailActionTokenService,
-} from "@/infrastructure/services/workflow/email-action-tokens.service";
+} from "@/core/services/email-action-token.service.interface";
 import { requestUrl } from "@/infrastructure/services/workflow/workflow-emails";
 import { WorkflowEngineError } from "@/core/domain/workflow";
 import { getCurrentUserId } from "@/lib/auth/session";

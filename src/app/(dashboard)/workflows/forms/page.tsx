@@ -4,10 +4,10 @@ import { ChevronRight, FileText } from "lucide-react";
 
 import { Badge, Card } from "@/components/design";
 import { RequestSearchInput } from "@/app/(dashboard)/workflows/requests/request-search-input";
-import { prisma } from "@/infrastructure/database/prisma/client";
 import { FEATURE_FLAGS } from "@/lib/features/feature-flag-keys";
 import { requireFeature } from "@/lib/features/server";
 import { PERMISSIONS } from "@/core/domain/value-objects/permission-key";
+import { listSubmittableForms } from "@/interface-adapters/queries/workflow-requests.query";
 import { requirePermission } from "@/lib/permissions/server";
 
 export const dynamic = "force-dynamic";
@@ -21,30 +21,7 @@ export default async function WorkflowFormsPage(props: {
   const params = await props.searchParams;
   const q = (params.q ?? "").trim().slice(0, 200);
 
-  const forms = await prisma.form.findMany({
-    // A form whose approval path isn't published can't be submitted (the
-    // engine refuses it), so employees shouldn't be offered it.
-    where: {
-      isActive: true,
-      publishedVersionId: { not: null },
-      workflowDefinition: { publishedVersionId: { not: null } },
-      ...(q
-        ? {
-            OR: [
-              { name: { contains: q, mode: "insensitive" } },
-              { description: { contains: q, mode: "insensitive" } },
-            ],
-          }
-        : {}),
-    },
-    select: {
-      id: true,
-      name: true,
-      description: true,
-      publishedVersionId: true,
-    },
-    orderBy: { name: "asc" },
-  });
+  const forms = await listSubmittableForms(q);
 
   return (
     <div className="space-y-6">
