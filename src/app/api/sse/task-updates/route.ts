@@ -18,22 +18,36 @@
  * ```
  */
 
-import type { NextRequest } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
 import { getContainer } from "@/di/container";
 import { DI_TOKENS } from "@/di/types";
 import type { ISSEService, SSEEvent } from "@/core/services";
+import { requirePermission } from "@/lib/permissions/server";
+import { PERMISSIONS } from "@/core/domain/value-objects/permission-key";
+
+const ALLOWED_SSE_CHANNELS = new Set(["tasks"]);
 
 /**
  * GET handler for SSE task updates stream
  */
 export async function GET(request: NextRequest) {
+  try {
+    await requirePermission(PERMISSIONS.TASKS_VIEW);
+  } catch {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+
   // Get SSE service from DI container
   const container = getContainer();
   const sseService = container.get<ISSEService>(DI_TOKENS.ISSEService);
 
   // Get channel from query params (optional, defaults to 'tasks')
   const searchParams = request.nextUrl.searchParams;
-  const channel = searchParams.get("channel") || "tasks";
+  const requestedChannel = searchParams.get("channel") || "tasks";
+  if (!ALLOWED_SSE_CHANNELS.has(requestedChannel)) {
+    return NextResponse.json({ error: "Invalid SSE channel" }, { status: 400 });
+  }
+  const channel = requestedChannel;
 
   // Create async generator that subscribes to task updates
   async function* taskUpdateStream() {

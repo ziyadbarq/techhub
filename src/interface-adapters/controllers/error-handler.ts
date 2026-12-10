@@ -28,6 +28,28 @@ function getLogger(): ILoggerService {
   return container.get<ILoggerService>(DI_TOKENS.ILoggerService);
 }
 
+function isInternalError(error: Error): boolean {
+  if (error.name.startsWith("PrismaClient")) return true;
+
+  if (
+    "code" in error &&
+    typeof (error as { code?: unknown }).code === "string"
+  ) {
+    const code = (error as { code: string }).code;
+    if (/^P\d{4}$/.test(code) || /^(E[A-Z]{2,}|ERR_)/.test(code)) {
+      return true;
+    }
+  }
+
+  return (
+    /Invalid `prisma\.|PrismaClient/i.test(error.message) ||
+    /\b(SELECT\s+.+\s+FROM|INSERT\s+INTO|UPDATE\s+\S+\s+SET|DELETE\s+FROM)\b/i.test(
+      error.message,
+    ) ||
+    /(\/Users\/|\/home\/|\/app\/|node_modules\/)/.test(error.message)
+  );
+}
+
 /**
  * Handles errors in controller actions with structured logging and formatting
  *
@@ -127,15 +149,32 @@ export function handleControllerError<T = unknown>(
     };
   }
 
-  // Handle generic Error instances
+  // Handle generic Error instances — redact internal Prisma/OS/SQL/path details
   if (error instanceof Error) {
+    if (
+      error.name === "InsufficientPermissionsError" ||
+      error.name === "UnauthorizedError" ||
+      error.name === "ForbiddenError"
+    ) {
+      logger.warn("Authorization error in controller", {
+        ...context,
+        errorType: error.name,
+        errorMessage: error.message,
+      });
+
+      return {
+        success: false,
+        error: error.message,
+      };
+    }
+
     logger.error("Controller action failed", error, {
       ...context,
     });
 
     return {
       success: false,
-      error: error.message,
+      error: isInternalError(error) ? fallbackMessage : error.message,
     };
   }
 

@@ -6,6 +6,8 @@
  * 2xx response (or AUTO_FAILs on a non-2xx when `failOnError` is true).
  */
 
+import { lookup } from "node:dns/promises";
+import { isIP } from "node:net";
 import { injectable } from "inversify";
 
 import { ConfigurationError, InvalidStateError } from "@/core/domain/workflow";
@@ -18,6 +20,158 @@ import type {
 } from "@/core/repositories/workflow";
 
 const TEMPLATE_RE = /\{\{\s*field\.([^}\s]+)\s*\}\}/g;
+
+const BLOCKED_HOSTNAMES = new Set([
+  "localhost",
+  "metadata.google.internal",
+  "metadata.goog",
+  "metadata",
+]);
+
+const FORBIDDEN_HEADERS = new Set([
+  "host",
+  "metadata-flavor",
+  "x-google-metadata-request",
+  "proxy-authorization",
+  "connection",
+  "transfer-encoding",
+]);
+
+function isPrivateOrReservedIpv4(ip: string): boolean {
+  const parts = ip.split(".").map((p) => Number.parseInt(p, 10));
+  if (
+    parts.length !== 4 ||
+    parts.some((p) => Number.isNaN(p) || p < 0 || p > 255)
+  ) {
+    return true;
+  }
+  const [a, b] = parts;
+  if (a === 0) return true; // 0.0.0.0/8
+  if (a === 10) return true; // 10.0.0.0/8
+  if (a === 100 && b >= 64 && b <= 127) return true; // 100.64.0.0/10 (CGNAT)
+  if (a === 127) return true; // 127.0.0.0/8 (loopback)
+  if (a === 169 && b === 254) return true; // 169.254.0.0/16 (link-local / cloud metadata)
+  if (a === 172 && b >= 16 && b <= 31) return true; // 172.16.0.0/12
+  if (a === 192 && b === 168) return true; // 192.168.0.0/16
+  if (a >= 224) return true; // multicast + reserved
+  return false;
+}
+
+export function isPrivateOrReservedIp(ip: string): boolean {
+  const normalized = ip.toLowerCase().replace(/^\[|\]$/g, "");
+  const version = isIP(normalized);
+  if (version === 4) {
+    return isPrivateOrReservedIpv4(normalized);
+  }
+  if (version === 6) {
+    if (normalized === "::" || normalized === "::1") return true;
+    // IPv4-mapped IPv6 (e.g. ::ffff:169.254.169.254)
+    const v4Mapped = normalized.match(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/);
+    if (v4Mapped) return isPrivateOrReservedIpv4(v4Mapped[1]);
+    // Unique local (fc00::/7) and link-local (fe80::/10)
+    const firstSegment = Number.parseInt(normalized.split(":")[0] || "0", 16);
+    if ((firstSegment & 0xfe00) === 0xfc00) return true;
+    if ((firstSegment & 0xffc0) === 0xfe80) return true;
+    return false;
+  }
+  return true;
+}
+
+export function sanitizeWebhookHeaders(
+  headers: Record<string, string>,
+): Record<string, string> {
+  const safe: Record<string, string> = {};
+  for (const [key, value] of Object.entries(headers)) {
+    if (!FORBIDDEN_HEADERS.has(key.toLowerCase())) {
+      safe[key] = value;
+    }
+  }
+  return safe;
+}
+
+export async function assertSafeWebhookUrl(
+  renderedUrl: string,
+  templateUrl?: string,
+): Promise<URL> {
+  let parsed: URL;
+  try {
+    parsed = new URL(renderedUrl);
+  } catch {
+    throw new ConfigurationError("Webhook URL is invalid");
+  }
+
+  if (parsed.protocol !== "https:") {
+    throw new ConfigurationError("Webhook URL must use HTTPS");
+  }
+
+  if (parsed.username || parsed.password) {
+    throw new ConfigurationError(
+      "Webhook URL must not contain embedded credentials",
+    );
+  }
+
+  // Prevent untrusted template fields from altering the origin (scheme/host/port)
+  if (templateUrl && TEMPLATE_RE.test(templateUrl)) {
+    TEMPLATE_RE.lastIndex = 0;
+    const probeUrl = templateUrl.replace(TEMPLATE_RE, "placeholder");
+    let templateParsed: URL;
+    try {
+      templateParsed = new URL(probeUrl);
+    } catch {
+      throw new ConfigurationError(
+        "Webhook URL template has an invalid base origin",
+      );
+    }
+    if (
+      templateParsed.origin !== parsed.origin ||
+      templateParsed.hostname.includes("placeholder")
+    ) {
+      throw new ConfigurationError(
+        "Webhook URL template fields may not modify the target origin",
+      );
+    }
+  }
+
+  const hostname = parsed.hostname.toLowerCase();
+  if (
+    BLOCKED_HOSTNAMES.has(hostname) ||
+    hostname.endsWith(".localhost") ||
+    hostname.endsWith(".local") ||
+    hostname.endsWith(".internal")
+  ) {
+    throw new ConfigurationError(
+      `Webhook target host is not allowed: ${hostname}`,
+    );
+  }
+
+  if (isIP(hostname) !== 0) {
+    if (isPrivateOrReservedIp(hostname)) {
+      throw new ConfigurationError("Webhook target IP address is not allowed");
+    }
+    return parsed;
+  }
+
+  let resolved: Array<{ address: string }>;
+  try {
+    resolved = await lookup(hostname, { all: true });
+  } catch {
+    throw new ConfigurationError(`Unable to resolve webhook host: ${hostname}`);
+  }
+
+  if (resolved.length === 0) {
+    throw new ConfigurationError(`Unable to resolve webhook host: ${hostname}`);
+  }
+
+  for (const entry of resolved) {
+    if (isPrivateOrReservedIp(entry.address)) {
+      throw new ConfigurationError(
+        "Webhook target resolves to a private or reserved IP address",
+      );
+    }
+  }
+
+  return parsed;
+}
 
 function renderTemplateString(
   value: string,
@@ -77,6 +231,7 @@ export const fetchHttpClient: IHttpClient = {
         method: input.method,
         headers: input.headers,
         body: input.body,
+        redirect: "error",
         signal: controller.signal,
       });
       const text = await response.text();
@@ -104,17 +259,20 @@ export class WebhookStepExecutor implements IStepExecutor {
     if (!cfg.url) throw new ConfigurationError("Webhook step requires a url");
 
     const method = cfg.method ?? "POST";
-    const headers = {
+    const headers = sanitizeWebhookHeaders({
       "content-type": "application/json",
       ...(cfg.headers ?? {}),
-    };
+    });
     const renderedBody = cfg.bodyTemplate
       ? renderTemplate(cfg.bodyTemplate, exec.fieldValues)
       : undefined;
     const body = renderedBody ? JSON.stringify(renderedBody) : undefined;
 
+    const renderedUrl = renderTemplateString(cfg.url, exec.fieldValues);
+    const safeUrl = await assertSafeWebhookUrl(renderedUrl, cfg.url);
+
     const result = await this.http.request({
-      url: renderTemplateString(cfg.url, exec.fieldValues),
+      url: safeUrl.toString(),
       method,
       headers,
       body,

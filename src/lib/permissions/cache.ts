@@ -186,10 +186,21 @@ class PermissionCache {
       try {
         const redis = this.getReadyRedis();
         if (redis) {
-          const keys = await redis.keys(`${CACHE_CONFIG.REDIS_PREFIX}*`);
-          if (keys.length > 0) {
-            await redis.del(...keys);
-          }
+          let cursor = "0";
+          const pattern = `${CACHE_CONFIG.REDIS_PREFIX}*`;
+          do {
+            const [nextCursor, keys] = await redis.scan(
+              cursor,
+              "MATCH",
+              pattern,
+              "COUNT",
+              100,
+            );
+            cursor = nextCursor;
+            if (keys.length > 0) {
+              await redis.unlink(...keys);
+            }
+          } while (cursor !== "0");
         }
       } catch (error) {
         moduleLogger.error(

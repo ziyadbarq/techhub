@@ -43,7 +43,15 @@ import {
 } from "@/components/employee-directory/directory-filters";
 import { TableView } from "./views/table-view";
 import { CardGridView } from "./views/card-grid-view";
-import { OrgChartView } from "@/components/employee-directory/views/org-chart-view";
+import dynamic from "next/dynamic";
+
+const OrgChartView = dynamic(
+  () =>
+    import("@/components/employee-directory/views/org-chart-view").then(
+      (m) => m.OrgChartView,
+    ),
+  { ssr: false },
+);
 import { ReportingChainDialog } from "@/components/employee-directory/reporting-chain-dialog";
 import { PersonForm } from "./person-form";
 import { DeleteConfirmDialog } from "./delete-confirm-dialog";

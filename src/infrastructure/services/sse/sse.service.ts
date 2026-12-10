@@ -197,6 +197,9 @@ export class SSEService implements ISSEService {
       eventChannel.subscribers.delete(
         subscriber as (event: SSEEvent<unknown>) => void,
       );
+      if (eventChannel.subscribers.size === 0) {
+        this.channels.delete(channel);
+      }
     }
   }
 
@@ -235,8 +238,7 @@ export class SSEService implements ISSEService {
    */
   private getOrCreateChannel<T>(channel: string): EventChannel<T> {
     let eventChannel = this.channels.get(channel) as
-      | EventChannel<T>
-      | undefined;
+      EventChannel<T> | undefined;
 
     if (!eventChannel) {
       eventChannel = {

@@ -1,3 +1,4 @@
+import { randomBytes, timingSafeEqual } from "node:crypto";
 import type { IEmailService } from "@/core/services/email.service.interface";
 import {
   ensureSsoUserDefaults,
@@ -39,7 +40,28 @@ import {
  */
 const authDebugEnabled = process.env.AUTH_DEBUG_LOGS === "true";
 const BOOTSTRAP_BYPASS_HEADER = "x-techhub-setup-bootstrap";
+const SETUP_BOOTSTRAP_TOKEN = randomBytes(32).toString("hex");
 const SYSTEM_ADMIN_ROLE_NAME = "system-administrator";
+
+/**
+ * Returns internal headers authorizing the first-admin setup bootstrap signup.
+ * Uses a per-process random token so external HTTP callers cannot spoof it.
+ */
+export function getSetupBootstrapHeaders(): Headers {
+  return new Headers({
+    [BOOTSTRAP_BYPASS_HEADER]: SETUP_BOOTSTRAP_TOKEN,
+  });
+}
+
+function isValidSetupBootstrapHeader(
+  headerValue: string | null | undefined,
+): boolean {
+  if (!headerValue) return false;
+  const expected = Buffer.from(SETUP_BOOTSTRAP_TOKEN, "utf8");
+  const actual = Buffer.from(headerValue, "utf8");
+  if (expected.length !== actual.length) return false;
+  return timingSafeEqual(expected, actual);
+}
 
 type AuthLogLevel = "debug" | "info" | "warn" | "error";
 
@@ -131,7 +153,7 @@ const createAuth = () =>
       accountLinking: {
         enabled: true,
         trustedProviders: ["microsoft"],
-        requireLocalEmailVerified: false,
+        requireLocalEmailVerified: true,
       },
     },
 
@@ -343,9 +365,18 @@ const createAuth = () =>
 
         if (
           isBootstrapSignUp &&
-          ctx.headers?.get(BOOTSTRAP_BYPASS_HEADER) === "true"
+          isValidSetupBootstrapHeader(ctx.headers?.get(BOOTSTRAP_BYPASS_HEADER))
         ) {
           return;
+        }
+
+        if (
+          isBootstrapSignUp &&
+          process.env.NEXT_PUBLIC_ENABLE_EMAIL_REGISTRATION !== "true"
+        ) {
+          throw new APIError("FORBIDDEN", {
+            message: "Email registration is disabled.",
+          });
         }
 
         const hasAssignedAdmin =

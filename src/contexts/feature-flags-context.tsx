@@ -31,18 +31,22 @@ const FeatureFlagsContext = createContext<FeatureFlagsContextValue | null>(
 
 interface FeatureFlagsProviderProps {
   children: ReactNode;
+  initialEnabledFeatures?: string[];
 }
 
 /**
  * Provider that fetches feature flags ONCE and shares with all consumers
  * Handles polling, visibility changes, and maintenance mode redirect
  */
-export function FeatureFlagsProvider({ children }: FeatureFlagsProviderProps) {
+export function FeatureFlagsProvider({
+  children,
+  initialEnabledFeatures,
+}: FeatureFlagsProviderProps) {
   const router = useRouter();
   const [enabledFeatures, setEnabledFeatures] = useState<Set<string>>(
-    new Set(),
+    () => new Set(initialEnabledFeatures ?? []),
   );
-  const [isLoading, setIsLoading] = useState(true);
+  const [isLoading, setIsLoading] = useState(!initialEnabledFeatures);
 
   // Poll interval from DB settings (falls back to build-time env → 30000)
   const pollIntervalSetting = useClientSetting(

@@ -683,8 +683,8 @@ export function isPublicRoute(pathname: string): boolean {
     if (route === "/") {
       return pathname === "/";
     }
-    // For other routes, match exact or startsWith pattern
-    return pathname === route || pathname.startsWith(route);
+    // For other routes, require exact match or path segment boundary
+    return pathname === route || pathname.startsWith(`${route}/`);
   });
 }
 

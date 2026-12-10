@@ -20,6 +20,15 @@ export interface SendTestEmailResultDto {
   error?: string;
 }
 
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
 @injectable()
 export class SendTestEmailUseCase {
   constructor(
@@ -55,7 +64,7 @@ export class SendTestEmailUseCase {
                 <h1 style="color: #1a1a1a; margin-bottom: 10px;">Test Email</h1>
               </div>
               <p style="color: #333; font-size: 16px;">This is a test email from the Barq CMDB System.</p>
-              ${dto.message ? `<p style="color: #333; font-size: 16px; margin-top: 20px; padding: 15px; background-color: #f5f5f5; border-left: 4px solid #FFD100;">${dto.message}</p>` : ""}
+              ${dto.message ? `<p style="color: #333; font-size: 16px; margin-top: 20px; padding: 15px; background-color: #f5f5f5; border-left: 4px solid #FFD100;">${escapeHtml(dto.message)}</p>` : ""}
               <p style="color: #666; font-size: 14px; margin-top: 30px;">
                 If you received this email, your email service is configured correctly.
               </p>

@@ -145,12 +145,7 @@ export class LocalFileStorageService implements IFileStorageService {
    */
   async deleteFile(storagePath: string): Promise<void> {
     try {
-      // Validate path (must be within uploads directory)
-      if (!this.isValidUploadPath(storagePath)) {
-        throw new Error(`Invalid storage path: ${storagePath}`);
-      }
-
-      const fullPath = path.join(this.projectRoot, storagePath);
+      const fullPath = this.resolveSafePath(storagePath);
 
       // Check if file exists
       const exists = await this.fileExists(storagePath);
@@ -219,12 +214,7 @@ export class LocalFileStorageService implements IFileStorageService {
    */
   async fileExists(storagePath: string): Promise<boolean> {
     try {
-      // Validate path
-      if (!this.isValidUploadPath(storagePath)) {
-        return false;
-      }
-
-      const fullPath = path.join(this.projectRoot, storagePath);
+      const fullPath = this.resolveSafePath(storagePath);
       await fs.access(fullPath);
       return true;
     } catch {
@@ -265,43 +255,7 @@ export class LocalFileStorageService implements IFileStorageService {
    */
   private isValidUploadPath(storagePath: string): boolean {
     try {
-      // Check for empty path
-      if (!storagePath || storagePath.trim().length === 0) {
-        return false;
-      }
-
-      // Normalize the path
-      const normalizedPath = storagePath.replace(/^public\//, "");
-
-      // Must start with 'uploads/'
-      if (!normalizedPath.startsWith("uploads/")) {
-        return false;
-      }
-
-      // Resolve full path
-      const fullPath = path.join(this.projectRoot, normalizedPath);
-      const uploadsFullPath = path.join(this.projectRoot, this.uploadsDir);
-
-      // Ensure the resolved path is within uploads directory
-      const normalizedFullPath = path.normalize(fullPath);
-      const normalizedUploadsPath = path.normalize(uploadsFullPath);
-
-      if (!normalizedFullPath.startsWith(normalizedUploadsPath)) {
-        return false;
-      }
-
-      // Check for path traversal patterns
-      if (storagePath.includes("..")) {
-        return false;
-      }
-
-      // Check for invalid characters (null bytes, control characters)
-      // eslint-disable-next-line no-control-regex
-      const invalidChars = /[\x00-\x1F]/;
-      if (invalidChars.test(storagePath)) {
-        return false;
-      }
-
+      this.resolveSafePath(storagePath);
       return true;
     } catch {
       return false;
@@ -309,15 +263,33 @@ export class LocalFileStorageService implements IFileStorageService {
   }
 
   private resolveSafePath(filePath: string): string {
-    if (!filePath || path.isAbsolute(filePath)) {
+    if (
+      !filePath ||
+      filePath.trim().length === 0 ||
+      path.isAbsolute(filePath)
+    ) {
       throw new Error(`Invalid file path: ${filePath}`);
     }
 
-    const normalizedPath = path.normalize(filePath);
-    const fullPath = path.join(this.projectRoot, normalizedPath);
-    const normalizedRoot = path.normalize(this.projectRoot);
+    // Check for null bytes or control characters
+    // eslint-disable-next-line no-control-regex
+    if (/[\x00-\x1F]/.test(filePath)) {
+      throw new Error(`Invalid file path: ${filePath}`);
+    }
 
-    if (!fullPath.startsWith(normalizedRoot) || normalizedPath.includes("..")) {
+    // Normalize legacy "uploads/..." paths to "public/uploads/..."
+    const normalizedInput = filePath.replace(/^\/+/, "");
+    const relativeToRoot = normalizedInput.startsWith("uploads/")
+      ? path.join("public", normalizedInput)
+      : normalizedInput;
+
+    const uploadsRoot = path.resolve(this.projectRoot, this.uploadsDir);
+    const fullPath = path.resolve(this.projectRoot, relativeToRoot);
+
+    if (
+      !fullPath.startsWith(uploadsRoot + path.sep) ||
+      filePath.includes("..")
+    ) {
       throw new Error(`Invalid file path: ${filePath}`);
     }
 

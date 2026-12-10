@@ -20,7 +20,12 @@ import { DirectorySearch } from "./directory-search";
 import { DirectoryFilters, ActiveFilterPills } from "./directory-filters";
 import { TableView } from "./views/table-view";
 import { CardGridView } from "./views/card-grid-view";
-import { OrgChartView } from "./views/org-chart-view";
+import dynamic from "next/dynamic";
+
+const OrgChartView = dynamic(
+  () => import("./views/org-chart-view").then((m) => m.OrgChartView),
+  { ssr: false },
+);
 import { ReportingChainDialog } from "./reporting-chain-dialog";
 
 interface FilterOption {

@@ -23,12 +23,11 @@ const ALLOWED_MIME_TYPES = [
   "text/plain",
   "text/csv",
   "application/json",
-  // Images
+  // Images (SVG excluded to prevent script execution)
   "image/png",
   "image/jpeg",
   "image/gif",
   "image/webp",
-  "image/svg+xml",
   // Archives (for batch uploads)
   "application/zip",
   "application/x-7z-compressed",
@@ -49,13 +48,12 @@ const ALLOWED_EXTENSIONS = [
   ".txt",
   ".csv",
   ".json",
-  // Images
+  // Images (SVG excluded to prevent script execution)
   ".png",
   ".jpg",
   ".jpeg",
   ".gif",
   ".webp",
-  ".svg",
   // Archives
   ".zip",
   ".7z",
@@ -386,13 +384,14 @@ export class Attachment {
       if (error instanceof ValidationError) {
         throw error;
       }
-      // If file-type library fails, log and allow through (fail open for rare cases)
-      // In production, you may want to fail closed instead
       logger
         .scope("AttachmentEntity")
         .warn("validateFileContent", "File type detection failed", {
           detail: String(error),
         });
+      throw new ValidationError(
+        "Unable to verify file content. Upload rejected for security.",
+      );
     }
   }
 }

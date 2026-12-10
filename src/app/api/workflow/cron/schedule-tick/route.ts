@@ -1,3 +1,4 @@
+import { timingSafeEqual } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 
 import { getContainer } from "@/di/container";
@@ -16,8 +17,13 @@ export const maxDuration = 60;
  * No user session or permission check (runs as system).
  */
 export async function POST(request: NextRequest) {
-  const secret = request.headers.get("x-cron-secret");
-  if (!process.env.CRON_SECRET || secret !== process.env.CRON_SECRET) {
+  const secret = request.headers.get("x-cron-secret") ?? "";
+  const expected = process.env.CRON_SECRET ?? "";
+  if (
+    !expected ||
+    secret.length !== expected.length ||
+    !timingSafeEqual(Buffer.from(secret, "utf8"), Buffer.from(expected, "utf8"))
+  ) {
     return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
   }
 

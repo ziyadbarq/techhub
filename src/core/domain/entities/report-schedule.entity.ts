@@ -5,6 +5,7 @@
  */
 
 import type { IIdGenerator } from "@/core/services/id-generator.service.interface";
+// eslint-disable-next-line @typescript-eslint/no-restricted-imports -- Pure Intl timezone helpers used for next-send schedule calculation
 import {
   DEFAULT_TIMEZONE,
   getZonedDateParts,

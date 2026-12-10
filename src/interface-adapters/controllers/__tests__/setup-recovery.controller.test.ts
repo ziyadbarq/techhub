@@ -51,6 +51,8 @@ vi.mock("@/infrastructure/database/prisma/client", () => ({
 
 vi.mock("@/interface-adapters/auth/better-auth", () => ({
   getAuth: mockGetAuth,
+  getSetupBootstrapHeaders: () =>
+    new Headers({ "x-techhub-setup-bootstrap": "test-bootstrap-token" }),
 }));
 
 vi.mock("next/cache", () => ({
@@ -192,6 +194,8 @@ describe("Setup Recovery Controller", () => {
     expect(signUpArgs.body.email).toBe("admin@barq.com");
     expect(signUpArgs.body.callbackURL).toBe("/verify-email?verified=true");
     expect(signUpArgs.headers).toBeInstanceOf(Headers);
-    expect(signUpArgs.headers.get("x-techhub-setup-bootstrap")).toBe("true");
+    expect(signUpArgs.headers.get("x-techhub-setup-bootstrap")).toBe(
+      "test-bootstrap-token",
+    );
   });
 });

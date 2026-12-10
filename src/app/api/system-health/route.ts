@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { checkSystemHealthAction } from "@/interface-adapters/controllers/setup.controller";
-import { getSession } from "@/lib/auth";
+import { hasPermission } from "@/lib/permissions/server";
+import { PERMISSIONS } from "@/core/domain/value-objects/permission-key";
 
 export const dynamic = "force-dynamic";
 
@@ -41,16 +42,16 @@ export async function GET() {
     const status = getHealthLevel(health.coreServicesHealthy, health.overall);
 
     // Detailed diagnostics (error strings, missing env vars, migration and
-    // seed state) are only returned to authenticated users; anonymous callers
-    // get the overall status, which is all probes and the public page need.
-    const { session } = await getSession();
+    // seed state) are only returned to users with USERS_MANAGE permission;
+    // other callers get only the overall status.
+    const canViewDetails = await hasPermission(PERMISSIONS.USERS_MANAGE);
 
     return NextResponse.json(
       {
         success: true,
         status,
         checkedAt: new Date().toISOString(),
-        ...(session ? { data: health } : {}),
+        ...(canViewDetails ? { data: health } : {}),
       },
       {
         status: health.coreServicesHealthy ? 200 : 503,

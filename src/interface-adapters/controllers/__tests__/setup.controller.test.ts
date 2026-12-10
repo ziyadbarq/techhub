@@ -24,6 +24,7 @@ const {
   mockLoadHeavyModule,
   mockIsModuleLoaded,
   mockGetCurrentUserId,
+  mockRequirePermission,
 } = vi.hoisted(() => ({
   mockLogger: {
     debug: vi.fn(),
@@ -45,10 +46,15 @@ const {
   mockLoadHeavyModule: vi.fn(),
   mockIsModuleLoaded: vi.fn(),
   mockGetCurrentUserId: vi.fn(),
+  mockRequirePermission: vi.fn(),
 }));
 
 vi.mock("@/lib/auth/session", () => ({
   getCurrentUserId: () => mockGetCurrentUserId(),
+}));
+
+vi.mock("@/lib/permissions/server", () => ({
+  requirePermission: (...args: unknown[]) => mockRequirePermission(...args),
 }));
 
 // Mock revalidatePath

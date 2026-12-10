@@ -14,12 +14,17 @@ import { type CheckFirstAdminResult } from "@/core/use-cases/rbac/check-first-ad
 import type { AssignFirstAdminUseCase } from "@/core/use-cases/rbac/assign-first-admin.use-case";
 import { type AssignFirstAdminResult } from "@/core/use-cases/rbac/assign-first-admin.use-case";
 import { getCurrentUserId } from "@/lib/auth/session";
+import { requirePermission } from "@/lib/permissions/server";
+import { PERMISSIONS } from "@/core/domain/value-objects/permission-key";
 import { revalidatePath } from "next/cache";
 // eslint-disable-next-line @typescript-eslint/no-restricted-imports -- Setup actions run before DI container is initialized; direct Prisma access is intentional
 import { prisma } from "@/infrastructure/database/prisma/client";
 import { registerSchema, type RegisterInput } from "@/lib/auth/validation";
 import { EMAIL_VERIFICATION_SUCCESS_PATH } from "@/lib/auth/constants";
-import { getAuth } from "@/interface-adapters/auth/better-auth";
+import {
+  getAuth,
+  getSetupBootstrapHeaders,
+} from "@/interface-adapters/auth/better-auth";
 import type { CheckSystemHealthUseCase } from "@/core/use-cases/system-setup/check-system-health.use-case";
 import type { GetMigrationStatusUseCase } from "@/core/use-cases/system-setup/get-migration-status.use-case";
 import type { ResetDatabaseUseCase } from "@/core/use-cases/system-setup/reset-database.use-case";
@@ -229,9 +234,7 @@ export async function createFirstAdminAction(
           name: name || "",
           callbackURL: EMAIL_VERIFICATION_SUCCESS_PATH,
         },
-        headers: new Headers({
-          "x-techhub-setup-bootstrap": "true",
-        }),
+        headers: getSetupBootstrapHeaders(),
       });
 
       if (!signUpResult?.user?.id) {
@@ -441,9 +444,14 @@ export async function runSetupSeedAction(
     // No dotenv wrapper: env vars are already in process.env (loaded by Next.js,
     // Docker env, K8s ConfigMap/Secrets, or Spring Cloud Config). Child process
     // inherits process.env from the parent automatically.
-    const { execSync } = await import("child_process");
-    execSync(
-      `node node_modules/tsx/dist/cli.mjs src/infrastructure/database/prisma/seed.ts ${preset}`,
+    const { execFileSync } = await import("child_process");
+    execFileSync(
+      process.execPath,
+      [
+        "node_modules/tsx/dist/cli.mjs",
+        "src/infrastructure/database/prisma/seed.ts",
+        preset,
+      ],
       {
         cwd: process.cwd(),
         stdio: "pipe",
@@ -481,6 +489,7 @@ export async function checkSystemHealthAction(): Promise<
   ActionResponse<SystemHealthCheckDto>
 > {
   try {
+    await requirePermission(PERMISSIONS.USERS_MANAGE);
     await ensureSystemHealthIntegrationModulesLoaded();
 
     const container = getContainer();
@@ -510,6 +519,7 @@ export async function getMigrationStatusAction(): Promise<
   ActionResponse<MigrationStatusDto>
 > {
   try {
+    await requirePermission(PERMISSIONS.USERS_MANAGE);
     const container = getContainer();
     const getMigrationStatus = container.get<GetMigrationStatusUseCase>(
       DI_TOKENS.GetMigrationStatusUseCase,
@@ -537,6 +547,7 @@ export async function resetDatabaseAction(
   reseed: boolean = false,
 ): Promise<ActionResponse<ResetDatabaseResult>> {
   try {
+    await requirePermission(PERMISSIONS.DATABASE_RESTORE);
     const container = getContainer();
     const resetDatabase = container.get<ResetDatabaseUseCase>(
       DI_TOKENS.ResetDatabaseUseCase,
@@ -567,6 +578,7 @@ export async function getSystemInfoAction(): Promise<
   ActionResponse<SystemInfoDto>
 > {
   try {
+    await requirePermission(PERMISSIONS.USERS_MANAGE);
     const container = getContainer();
     const getSystemInfo = container.get<GetSystemInfoUseCase>(
       DI_TOKENS.GetSystemInfoUseCase,
@@ -594,6 +606,7 @@ export async function sendTestEmailAction(
   dto: SendTestEmailDto,
 ): Promise<ActionResponse<SendTestEmailResultDto>> {
   try {
+    await requirePermission(PERMISSIONS.SETTINGS_MANAGE);
     const container = getContainer();
     const sendTestEmail = container.get<SendTestEmailUseCase>(
       DI_TOKENS.SendTestEmailUseCase,

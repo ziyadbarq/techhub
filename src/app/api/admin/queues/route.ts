@@ -10,6 +10,8 @@ import IORedis from "ioredis";
 import { env } from "@/config/env";
 import { logger } from "@/lib/logger";
 import { QUEUE_NAMES } from "@/core/domain/jobs/job-names";
+import { requirePermission } from "@/lib/permissions/server";
+import { PERMISSIONS } from "@/core/domain/value-objects/permission-key";
 
 // Lazy queue instances (created only when needed)
 let queues: Map<string, Queue> | null = null;
@@ -45,6 +47,12 @@ export async function GET(_request: Request): Promise<Response> {
   // Security: Only allow in development
   if (process.env.NODE_ENV !== "development") {
     return new Response("Not available in production", { status: 403 });
+  }
+
+  try {
+    await requirePermission(PERMISSIONS.SETTINGS_MANAGE);
+  } catch {
+    return new Response("Forbidden", { status: 403 });
   }
 
   try {

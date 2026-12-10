@@ -42,8 +42,10 @@ COPY public ./public
 COPY package.json ./package.json
 COPY docker-start.mjs ./docker-start.mjs
 
-# Migration & seed tooling (prisma CLI, tsx, source code for seed imports)
+# Migration & seed tooling (tsx, source code for seed/worker imports)
+# Prune devDependencies so test/lint/build tooling is not shipped in the runtime image
 COPY node_modules ./node_modules
+RUN npm prune --omit=dev
 COPY src ./src
 COPY prisma.config.ts ./prisma.config.ts
 COPY tsconfig.json ./tsconfig.json
@@ -56,13 +58,11 @@ ARG BASE_REGISTRY
 FROM ${BASE_REGISTRY}/node:22-alpine AS runner
 
 # Install system dependencies.
-# git + yq must be in this stage: kaniko unpacks it over the CI job rootfs, then
-# build/node.yml still runs `git clone` and `yq` in that same container.
-# NOTE: Use http mirrors to avoid local TLS MITM issues
-RUN sed -i 's/https/http/g' /etc/apk/repositories && \
-    apk add --no-cache libc6-compat curl postgresql-client git bash && \
-    curl -L https://github.com/mikefarah/yq/releases/latest/download/yq_linux_amd64 -o /usr/local/bin/yq && \
-    chmod +x /usr/local/bin/yq
+# git + yq (mikefarah Go yq via Alpine signed apk package) must be in this stage:
+# kaniko unpacks it over the CI job rootfs, then build/node.yml runs `git clone`
+# and `yq` in that same container.
+RUN apk add --no-cache libc6-compat curl postgresql-client git bash yq-go && \
+    ln -sf /usr/bin/yq /usr/local/bin/yq
 
 WORKDIR /app
 

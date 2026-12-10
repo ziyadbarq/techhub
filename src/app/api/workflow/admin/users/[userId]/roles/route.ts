@@ -2,11 +2,18 @@ import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 
 import { prisma } from "@/infrastructure/database/prisma/client";
+import { getContainer } from "@/di/container";
+import { DI_TOKENS } from "@/di/types";
 import { FEATURE_FLAGS } from "@/lib/features/feature-flag-keys";
 import { requireFeature } from "@/lib/features/server";
 import { PERMISSIONS } from "@/core/domain/value-objects/permission-key";
 import { requirePermission } from "@/lib/permissions/server";
 import { getCurrentUserId } from "@/lib/auth/session";
+import {
+  RoleConflictError,
+  type AssignRoleToUserUseCase,
+} from "@/core/use-cases/rbac/assign-role-to-user.use-case";
+import type { RevokeRoleFromUserUseCase } from "@/core/use-cases/rbac/revoke-role-from-user.use-case";
 
 export const dynamic = "force-dynamic";
 
@@ -70,18 +77,42 @@ export async function PATCH(
     .map((r) => r.roleId)
     .filter((id) => !requestedSet.has(id));
 
-  await prisma.$transaction(async (tx) => {
-    if (toRemove.length > 0) {
-      await tx.userRole.deleteMany({
-        where: { userId, roleId: { in: toRemove } },
+  const container = getContainer();
+  const revokeRole = container.get<RevokeRoleFromUserUseCase>(
+    DI_TOKENS.RevokeRoleFromUserUseCase,
+  );
+  const assignRole = container.get<AssignRoleToUserUseCase>(
+    DI_TOKENS.AssignRoleToUserUseCase,
+  );
+
+  try {
+    for (const roleId of toRemove) {
+      await revokeRole.execute({
+        userId,
+        roleId,
+        revokedBy: actorUserId,
       });
     }
     for (const roleId of toAdd) {
-      await tx.userRole.create({
-        data: { userId, roleId, createdBy: actorUserId },
+      await assignRole.execute({
+        userId,
+        roleId,
+        assignedBy: actorUserId,
       });
     }
-  });
+  } catch (error) {
+    if (error instanceof RoleConflictError) {
+      return NextResponse.json(
+        {
+          error: "ROLE_CONFLICT",
+          message: error.message,
+          conflicts: error.conflicts,
+        },
+        { status: 409 },
+      );
+    }
+    throw error;
+  }
 
   return NextResponse.json({
     ok: true,

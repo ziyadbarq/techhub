@@ -1,11 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { GET } from "../route";
 
-const mocks = vi.hoisted(() => ({ action: vi.fn(), session: vi.fn() }));
+const mocks = vi.hoisted(() => ({ action: vi.fn(), hasPermission: vi.fn() }));
 vi.mock("@/interface-adapters/controllers/setup.controller", () => ({
   checkSystemHealthAction: mocks.action,
 }));
-vi.mock("@/lib/auth", () => ({ getSession: mocks.session }));
+vi.mock("@/lib/permissions/server", () => ({
+  hasPermission: mocks.hasPermission,
+}));
 
 describe("system health endpoint", () => {
   beforeEach(() => {
@@ -21,16 +23,14 @@ describe("system health endpoint", () => {
   });
 
   it.each([true, false])(
-    "returns unhealthy with diagnostics only when authenticated: %s",
-    async (authenticated) => {
-      mocks.session.mockResolvedValue({
-        session: authenticated ? { id: "session" } : null,
-      });
+    "returns unhealthy with diagnostics only when authorized: %s",
+    async (authorized) => {
+      mocks.hasPermission.mockResolvedValue(authorized);
       const response = await GET();
       const body = await response.json();
       expect(response.status).toBe(503);
       expect(body.status).toBe("unhealthy");
-      if (authenticated) {
+      if (authorized) {
         expect(body.data.storage.healthy).toBe(false);
       } else {
         expect(body).not.toHaveProperty("data");

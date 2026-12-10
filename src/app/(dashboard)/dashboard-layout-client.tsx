@@ -15,7 +15,13 @@ import { UserPreferencesProvider } from "@/contexts/user-preferences-context";
 import { SidebarSkeleton } from "@/components/layout/sidebar/SidebarSkeleton";
 import { HeaderSkeleton } from "@/components/layout/HeaderSkeleton";
 
-export function DashboardLayoutClient({ children }: { children: ReactNode }) {
+export function DashboardLayoutClient({
+  children,
+  initialEnabledFeatures,
+}: {
+  children: ReactNode;
+  initialEnabledFeatures?: string[];
+}) {
   const pathname = usePathname();
   const hideSidebar =
     pathname?.startsWith("/settings") || pathname?.startsWith("/docs");
@@ -44,7 +50,9 @@ export function DashboardLayoutClient({ children }: { children: ReactNode }) {
         <UserPreferencesProvider>
           <RolePreviewProvider>
             <PermissionsProvider>
-              <FeatureFlagsProvider>
+              <FeatureFlagsProvider
+                initialEnabledFeatures={initialEnabledFeatures}
+              >
                 <CommandPaletteProvider>
                   <div className="bg-background relative flex min-h-screen">
                     {/* Sidebar with Suspense for non-blocking load */}

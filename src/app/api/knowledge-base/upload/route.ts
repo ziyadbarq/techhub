@@ -28,6 +28,9 @@ export async function POST(request: NextRequest) {
   let orphanPath: string | undefined;
   let storage: KnowledgePdfStorage | undefined;
   try {
+    const userId = await requireKnowledgeAccess(
+      PERMISSIONS.KNOWLEDGE_BASE_VIEW,
+    );
     const pdfStorage = getKnowledgePdfStorage();
     const bodyLength = Number(request.headers.get("content-length") ?? 0);
     if (bodyLength > MAX_PDF_BYTES + 40_000) {
@@ -52,9 +55,6 @@ export async function POST(request: NextRequest) {
       JSON.parse(String(form.get("metadata") ?? "{}")),
     );
     const id = String(form.get("articleId") ?? "").trim();
-    const userId = await requireKnowledgeAccess(
-      PERMISSIONS.KNOWLEDGE_BASE_VIEW,
-    );
     await requireClassification(metadata.classification);
 
     const existing = id

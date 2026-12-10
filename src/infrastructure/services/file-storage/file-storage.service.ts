@@ -267,23 +267,9 @@ export class FileStorageService implements IFileStorageService {
         return false;
       }
 
-      // Resolve path and ensure it stays within project root
-      const fullPath = this.resolveFullPath(filePath);
-      const normalizedRoot = path.normalize(this.projectRoot);
-      const normalizedPath = path.normalize(fullPath);
-
-      // Ensure the resolved path starts with the project root
-      if (!normalizedPath.startsWith(normalizedRoot)) {
-        return false;
-      }
-
-      // Check for path traversal patterns
+      // Reject path traversal segments
       if (filePath.includes("..")) {
-        // Allow .. only if it doesn't escape the root after resolution
-        const relative = path.relative(normalizedRoot, normalizedPath);
-        if (relative.startsWith("..") || path.isAbsolute(relative)) {
-          return false;
-        }
+        return false;
       }
 
       // Check for invalid characters (null bytes, control characters)
@@ -293,7 +279,15 @@ export class FileStorageService implements IFileStorageService {
         return false;
       }
 
-      return true;
+      // Resolve path and ensure it stays strictly within uploadsDir
+      const uploadsRoot = path.resolve(this.projectRoot, this.uploadsDir);
+      const normalizedInput = filePath.replace(/^\/+/, "");
+      const relativeToRoot = normalizedInput.startsWith("uploads/")
+        ? path.join("public", normalizedInput)
+        : normalizedInput;
+      const resolvedPath = path.resolve(this.projectRoot, relativeToRoot);
+
+      return resolvedPath.startsWith(uploadsRoot + path.sep);
     } catch {
       return false;
     }

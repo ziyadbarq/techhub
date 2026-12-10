@@ -67,6 +67,31 @@ async function loadConfig() {
   console.error("[config] All attempts failed. Using env vars from deployment.");
 }
 
+const STARTUP_MIGRATION_LOCK_ID = 748291034;
+
+async function withStartupDbLock(fn) {
+  const { default: pg } = await import("pg");
+  const lockPool = new pg.Pool({
+    connectionString: process.env.DATABASE_URL,
+    max: 1,
+  });
+  const lockClient = await lockPool.connect();
+  try {
+    console.log("[startup] Acquiring PostgreSQL advisory lock for migrations/seed...");
+    await lockClient.query("SELECT pg_advisory_lock($1)", [STARTUP_MIGRATION_LOCK_ID]);
+    console.log("[startup] Acquired advisory lock.");
+    return await fn();
+  } finally {
+    try {
+      await lockClient.query("SELECT pg_advisory_unlock($1)", [STARTUP_MIGRATION_LOCK_ID]);
+    } catch {
+      // Lock is automatically released when the session disconnects
+    }
+    lockClient.release();
+    await lockPool.end();
+  }
+}
+
 async function runMigrations() {
   console.log("[migrate] Running database migrations...");
   const { default: pg } = await import("pg");
@@ -246,8 +271,10 @@ if (process.argv.includes("--seed-config-only")) {
   }
   console.log("[seed-config-only] Job completed successfully.");
 } else {
-  await runMigrations();
-  await runSeedIfEmpty();
+  await withStartupDbLock(async () => {
+    await runMigrations();
+    await runSeedIfEmpty();
+  });
 
   const { spawn } = await import("node:child_process");
   console.log("[TechHub] Starting background worker...");

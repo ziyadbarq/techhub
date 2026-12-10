@@ -43,18 +43,24 @@ export async function GET(
     }
     const bytes = await backupService.readBackupFile(backupData.filePath);
 
+    const safeFilename = backupData.filename.replace(/["\\\r\n]/g, "_");
+
     return new NextResponse(new Uint8Array(bytes), {
       headers: {
         "Content-Type": "application/sql",
         "Content-Length": bytes.length.toString(),
-        "Content-Disposition": `attachment; filename="${backupData.filename}"`,
+        "Content-Disposition": `attachment; filename="${safeFilename}"`,
         "Cache-Control": "no-cache",
       },
     });
   } catch (error) {
-    return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Download failed" },
-      { status: 500 },
-    );
+    if (
+      error instanceof Error &&
+      (error.name === "InsufficientPermissionsError" ||
+        error.name === "UnauthorizedError")
+    ) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+    return NextResponse.json({ error: "Download failed" }, { status: 500 });
   }
 }

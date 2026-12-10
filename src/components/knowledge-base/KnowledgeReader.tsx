@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { formatDate } from "@/lib/utils/date-format";
 import {
@@ -25,11 +26,15 @@ import { parseBlocks } from "@/lib/knowledge-base/schema";
 import { parseProperties } from "@/lib/knowledge-base/markdown";
 import { KnowledgeBlocksView, outlineOf } from "./KnowledgeBlocksView";
 import { Anchor, InlineText } from "./inline-text";
-import { ProtectedPdfViewer } from "./ProtectedPdfViewer";
 import {
   AgreementReportPanel,
   PolicyAgreementCard,
 } from "./KnowledgeAgreement";
+
+const ProtectedPdfViewer = dynamic(
+  () => import("./ProtectedPdfViewer").then((m) => m.ProtectedPdfViewer),
+  { ssr: false },
+);
 
 type RevisionInfo = { version: number; createdAt: string; editedById: string };
 type KnowledgeDocument = {

@@ -80,7 +80,7 @@ export async function GET(
       404,
     );
   }
-  if (!(await isRecipient(details))) return html(notYoursPage(details), 403);
+  if (!(await isRecipient(details))) return html(notYoursPage(), 403);
   if (details.status !== "ACTIVE" || !details.stepActive) {
     return html(
       page(
@@ -122,7 +122,7 @@ export async function POST(
       404,
     );
   }
-  if (!(await isRecipient(details))) return html(notYoursPage(details), 403);
+  if (!(await isRecipient(details))) return html(notYoursPage(), 403);
   const form = await request.formData().catch(() => null);
   const comment = String(form?.get("comment") ?? "").trim() || undefined;
 
@@ -149,11 +149,10 @@ async function isRecipient(details: EmailActionTokenDetails): Promise<boolean> {
   return (await getCurrentUserId()) === details.userId;
 }
 
-function notYoursPage(details: EmailActionTokenDetails): string {
+function notYoursPage(): string {
   return page(
     "This link isn't for you",
     "It was sent to someone else, so it can't be used from your account. If it's for you, sign in with the account it was sent to.",
-    details,
   );
 }
 

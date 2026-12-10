@@ -1,3 +1,4 @@
+import { timingSafeEqual } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 
 import { prisma } from "@/infrastructure/database/prisma/client";
@@ -40,8 +41,7 @@ export async function POST(
   }
 
   const payload = (await request.json().catch(() => ({}))) as
-    | (Record<string, unknown> & { secret?: string })
-    | null;
+    (Record<string, unknown> & { secret?: string }) | null;
   const secret =
     payload && typeof payload === "object" ? payload.secret : undefined;
 
@@ -79,7 +79,19 @@ export async function POST(
 
   const expectedSecret = (stepDef.config as { expectedSecret?: string })
     .expectedSecret;
-  if (expectedSecret && secret !== expectedSecret) {
+  const headerSecret = request.headers.get("x-webhook-secret") ?? undefined;
+  const providedSecret =
+    headerSecret ?? (typeof secret === "string" ? secret : undefined);
+
+  if (!expectedSecret || !providedSecret) {
+    return NextResponse.json({ error: "INVALID_SECRET" }, { status: 403 });
+  }
+  const expectedBuf = Buffer.from(expectedSecret, "utf8");
+  const providedBuf = Buffer.from(providedSecret, "utf8");
+  if (
+    expectedBuf.length !== providedBuf.length ||
+    !timingSafeEqual(expectedBuf, providedBuf)
+  ) {
     return NextResponse.json({ error: "INVALID_SECRET" }, { status: 403 });
   }
 

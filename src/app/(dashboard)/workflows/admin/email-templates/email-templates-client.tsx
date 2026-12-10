@@ -397,9 +397,11 @@ export function EmailTemplatesClient({ initial }: { initial: Template[] }) {
                   <h4 className="text-h5 text-ink mt-2">{previewSubject}</h4>
                 </div>
 
-                <div
-                  className="email-preview-body text-body-md text-charcoal px-5 py-4"
-                  dangerouslySetInnerHTML={{ __html: previewBody }}
+                <iframe
+                  sandbox=""
+                  srcDoc={previewBody}
+                  title="Email template preview"
+                  className="h-[420px] w-full border-0 bg-white"
                 />
               </div>
 

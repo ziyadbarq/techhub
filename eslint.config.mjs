@@ -139,12 +139,13 @@ export default [
       ],
     },
   },
-  // Layer boundary rules (warn-only while violations are being fixed)
+  // Layer boundary rules (domain and infrastructure are enforced as errors;
+  // outer layers remain warn-only while remaining violations are migrated)
   {
     files: ["src/core/domain/**/*.{ts,tsx}"],
     rules: {
       "@typescript-eslint/no-restricted-imports": [
-        "warn",
+        "error",
         {
           patterns: [
             {
@@ -156,8 +157,7 @@ export default [
                 "@/interface-adapters/**",
                 "@/infrastructure/**",
                 "@/lib/**",
-                // Exception: structured logger (cross-cutting observability,
-                // same precedent as the LogExecution decorator)
+                // Exception: structured logger (cross-cutting observability)
                 "!@/lib/logger",
                 "@/config/**",
                 "@/core/use-cases/**",
@@ -243,7 +243,7 @@ export default [
     files: ["src/infrastructure/**/*.{ts,tsx}"],
     rules: {
       "@typescript-eslint/no-restricted-imports": [
-        "warn",
+        "error",
         {
           patterns: [
             {

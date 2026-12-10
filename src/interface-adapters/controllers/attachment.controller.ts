@@ -20,7 +20,6 @@ import type {
 import {
   CreateAttachmentSchema,
   UpdateAttachmentSchema,
-  type CreateAttachmentDTO,
   type UpdateAttachmentDTO,
 } from "@/interface-adapters/dtos/generated/attachment.dto";
 import {
@@ -186,43 +185,6 @@ export async function uploadAttachmentFile(
       success: false,
       error:
         error instanceof Error ? error.message : "Failed to upload attachment",
-    };
-  }
-}
-
-/**
- * Create a new attachment
- */
-export async function createAttachment(
-  data: CreateAttachmentDTO,
-): Promise<ActionResponse<AttachmentDTO>> {
-  try {
-    await requirePermission(PERMISSIONS.ATTACHMENTS_CREATE);
-
-    // Validate input
-    const validatedData = CreateAttachmentSchema.parse(data);
-
-    // Get use case from DI container
-    const container = getContainer();
-    const useCase = container.get<CreateAttachmentUseCase>(
-      DI_TOKENS.CreateAttachmentUseCase,
-    );
-
-    // Execute use case
-    const attachment = await useCase.execute(validatedData);
-
-    // Revalidate relevant paths
-    revalidatePath("/attachments");
-
-    return {
-      success: true,
-      data: AttachmentPresenter.toDTO(attachment),
-    };
-  } catch (error) {
-    return {
-      success: false,
-      error:
-        error instanceof Error ? error.message : "Failed to create attachment",
     };
   }
 }

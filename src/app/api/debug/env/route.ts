@@ -1,4 +1,8 @@
 import { NextResponse } from "next/server";
+import { requirePermission } from "@/lib/permissions/server";
+import { PERMISSIONS } from "@/core/domain/value-objects/permission-key";
+
+export const dynamic = "force-dynamic";
 
 /**
  * Safe env snapshot for ops: which config source and whether critical vars are set.
@@ -16,6 +20,12 @@ export async function GET() {
       { error: "Env debug disabled. Set ALLOW_ENV_DEBUG=true to enable." },
       { status: 403 },
     );
+  }
+
+  try {
+    await requirePermission(PERMISSIONS.SETTINGS_MANAGE);
+  } catch {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
   const payload = {
