@@ -36,7 +36,7 @@ export function Header() {
       {/* Manifest-driven Breadcrumbs */}
       <AppBreadcrumb />
 
-      {/* Header Actions: Search & Notifications always here; Theme & User Menu only when Sidebar is hidden */}
+      {/* Header Actions: Search, Notifications & Theme always here; User Menu only when Sidebar is hidden */}
       <div className="flex shrink-0 items-center gap-2">
         {/* Search Button */}
         <Button
@@ -59,11 +59,11 @@ export function Header() {
         {/* Central notification bell for TechHub's workflow messages. */}
         <NotificationBell />
 
+        {/* Theme Toggle */}
+        <ThemeToggle className="text-header-muted hover:text-header-foreground hover:bg-header-accent h-12 w-12 md:h-9 md:w-9" />
+
         {isSidebarHidden && (
           <>
-            {/* Theme Toggle */}
-            <ThemeToggle className="text-header-muted hover:text-header-foreground hover:bg-header-accent h-12 w-12 md:h-9 md:w-9" />
-
             {/* User Menu */}
             <DropdownMenu>
               <DropdownMenuTrigger asChild suppressHydrationWarning>

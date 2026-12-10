@@ -1,17 +1,15 @@
 /**
  * Sidebar Footer Component
  *
- * Displays the User account menu (with an icons-only theme switcher inside the menu)
- * in both expanded and collapsed sidebar states.
+ * Displays the User account menu in both expanded and collapsed sidebar states.
  */
 
 "use client";
 
 import * as React from "react";
-import { useCallback, useSyncExternalStore } from "react";
+import { useCallback } from "react";
 import { useRouter } from "next/navigation";
-import { useTheme } from "next-themes";
-import { User, LogOut, ChevronsUpDown, Sun, Moon, Monitor } from "lucide-react";
+import { User, LogOut, ChevronsUpDown } from "lucide-react";
 import { authClient } from "@/lib/auth/client";
 import { useSessionContext } from "@/contexts/session-context";
 import { UserAvatar } from "@/components/shared/user-avatar";
@@ -24,15 +22,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { cn } from "@/lib/utils";
-
-const emptySubscribe = () => () => {};
-
-const THEME_TABS = [
-  { value: "light", label: "Light", icon: Sun },
-  { value: "dark", label: "Dark", icon: Moon },
-  { value: "system", label: "System", icon: Monitor },
-] as const;
 
 interface SidebarFooterProps {
   /** Whether the sidebar is collapsed */
@@ -44,12 +33,6 @@ export const SidebarFooter = React.memo(function SidebarFooter({
 }: SidebarFooterProps) {
   const router = useRouter();
   const { user } = useSessionContext();
-  const { theme, setTheme } = useTheme();
-  const mounted = useSyncExternalStore(
-    emptySubscribe,
-    () => true,
-    () => false,
-  );
 
   const handleSignOut = useCallback(async () => {
     await authClient.signOut();
@@ -80,37 +63,6 @@ export const SidebarFooter = React.memo(function SidebarFooter({
         <User className="mr-2 h-4 w-4" />
         <span>Profile &amp; Settings</span>
       </DropdownMenuItem>
-      <DropdownMenuSeparator />
-      <div className="px-2 py-1.5">
-        <div
-          role="tablist"
-          aria-label="Theme"
-          className="bg-muted grid grid-cols-3 gap-1 rounded-md p-1"
-        >
-          {THEME_TABS.map(({ value, label, icon: Icon }) => {
-            const isSelected = mounted && theme === value;
-            return (
-              <button
-                key={value}
-                type="button"
-                role="tab"
-                aria-selected={isSelected}
-                aria-label={label}
-                title={label}
-                onClick={() => setTheme(value)}
-                className={cn(
-                  "flex items-center justify-center rounded-sm py-1.5 transition-all",
-                  isSelected
-                    ? "bg-background text-foreground shadow-sm"
-                    : "text-muted-foreground hover:text-foreground",
-                )}
-              >
-                <Icon className="h-4 w-4" aria-hidden="true" />
-              </button>
-            );
-          })}
-        </div>
-      </div>
       <DropdownMenuSeparator />
       <DropdownMenuItem
         onClick={handleSignOut}
