@@ -6,8 +6,8 @@ import { DI_TOKENS } from "@/di/types";
 import { getCurrentUserId } from "@/lib/auth/session";
 import { FEATURE_FLAGS } from "@/lib/features/feature-flag-keys";
 import { isFeatureEnabled } from "@/lib/features/server";
+import { handleApiError } from "@/lib/api/error-handler";
 import type { IEmailActionTokenService } from "@/core/services/email-action-token.service.interface";
-import { WorkflowEngineError } from "@/core/domain/workflow";
 
 export const dynamic = "force-dynamic";
 
@@ -63,12 +63,9 @@ export async function POST(request: NextRequest) {
     await service.consume(parsed.data.token, parsed.data.comment);
     return NextResponse.json({ ok: true });
   } catch (error) {
-    if (error instanceof WorkflowEngineError) {
-      return NextResponse.json(
-        { error: error.code, message: error.message },
-        { status: error.code === "NOT_FOUND" ? 404 : 400 },
-      );
-    }
-    throw error;
+    return handleApiError(error, {
+      route: "POST /api/workflow/email-tokens/consume",
+      userId,
+    });
   }
 }

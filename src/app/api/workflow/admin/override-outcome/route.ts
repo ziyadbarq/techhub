@@ -2,9 +2,10 @@ import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 
 import { PERMISSIONS } from "@/core/domain/value-objects/permission-key";
+import { handleApiError } from "@/lib/api/error-handler";
 import { requireWorkflowApi } from "@/lib/workflows/api-guard";
 import { getWorkflowEngine } from "@/interface-adapters/commands/workflow-engine.command";
-import { WorkflowEngineError, type ActorContext } from "@/core/domain/workflow";
+import type { ActorContext } from "@/core/domain/workflow";
 
 export const dynamic = "force-dynamic";
 
@@ -52,12 +53,10 @@ export async function POST(request: NextRequest) {
     );
     return NextResponse.json({ ok: true });
   } catch (error) {
-    if (error instanceof WorkflowEngineError) {
-      return NextResponse.json(
-        { error: error.code, message: error.message },
-        { status: 400 },
-      );
-    }
-    throw error;
+    return handleApiError(error, {
+      route: "POST /api/workflow/admin/override-outcome",
+      userId,
+      workflowRequestId: parsed.data.requestId,
+    });
   }
 }

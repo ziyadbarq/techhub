@@ -17,6 +17,7 @@ import { toast } from "sonner";
 
 import { Button, Select, TextArea } from "@/components/design";
 import { FormRenderer } from "@/components/workflows/form-renderer";
+import { parseApiError, showApiErrorToast } from "@/lib/api/client-error";
 import {
   fieldStateAt,
   isEmptyValue,
@@ -204,10 +205,13 @@ export function RequestActions({
         body: body ? JSON.stringify(body) : undefined,
       });
       if (!response.ok) {
-        const text = await response.json().catch(() => ({}));
-        throw new Error(
-          text.message || text.error || `Request failed (${response.status})`,
-        );
+        const parsed = await parseApiError(response, "Action failed");
+        const inlineMsg = parsed.requestId
+          ? `${parsed.message} (Ref: ${parsed.requestId})`
+          : parsed.message;
+        setError(inlineMsg);
+        showApiErrorToast(parsed);
+        return false;
       }
       if (done) toast.success(done);
       router.refresh();
@@ -215,7 +219,12 @@ export function RequestActions({
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       setError(message);
-      toast.error(message);
+      showApiErrorToast({
+        status: 0,
+        error: "NETWORK_ERROR",
+        message,
+        url: path,
+      });
       return false;
     } finally {
       setBusy(null);

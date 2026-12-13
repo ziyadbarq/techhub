@@ -2751,8 +2751,58 @@ export async function createTaskAction(
 
 - Zod validation errors
 - Domain errors (ValidationError, NotFoundError)
-- Prisma errors
-- Unknown errors
+- Prisma errors (foreign key violations get a friendly message; other causes include the underlying message)
+- Unknown errors (the underlying message is included so users can report it)
+
+### API Route Error Handling
+
+**Utility**: `src/lib/api/error-handler.ts` (`handleApiError`)
+
+Route handlers under `src/app/api/**` never rethrow. Every `catch` returns `handleApiError(error, context)`, which produces one JSON envelope:
+
+```json
+{
+  "error": "DB_TRANSACTION_TIMEOUT",
+  "message": "The operation timed out while waiting on a database transaction.",
+  "detail": "Prisma P2028: Transaction already closed",
+  "hint": "An external integration or slow query may have held the transaction open.",
+  "requestId": "req_1a2b3c4d"
+}
+```
+
+| Error                                                | Status | `error` code                         |
+| ---------------------------------------------------- | ------ | ------------------------------------ |
+| `WorkflowEngineError` (NOT_FOUND / FORBIDDEN / other) | 404 / 403 / 400 | the engine code                |
+| `ZodError`                                           | 400    | `INVALID_INPUT` (+ `issues`)         |
+| `InsufficientPermissionsError`                       | 403    | `FORBIDDEN` (`hint` names the permission) |
+| Domain `NotFound` / `Conflict` / `Validation`        | 404 / 409 / 400 | class name                  |
+| Prisma `P2028` (transaction timeout)                 | 504    | `DB_TRANSACTION_TIMEOUT`             |
+| Prisma `P2002` / `P2003` / `P2025`                   | 409 / 400 / 404 | `DUPLICATE_RECORD` / `REFERENCE_CONFLICT` / `NOT_FOUND` |
+| `PrismaClientInitializationError`                    | 503    | `DATABASE_UNAVAILABLE`               |
+| Timeout / network errors (Graph, Intune, Redis)      | 502    | `UPSTREAM_UNAVAILABLE`               |
+| Anything else                                        | 500    | `INTERNAL_SERVER_ERROR` (+ `detail`) |
+
+- `5xx` and unexpected errors are logged with `logger.error`, which records them in the admin alerts inbox. Expected client errors pass `skipAdminAlert: true`.
+- Route handlers pass context (`route`, `userId`, entity ids) so the log entry is traceable.
+- Auth guards (`requireWorkflowApi`) return JSON `401`/`403`/`503` themselves; `requirePermission` throwing from a route is a bug.
+
+**Client side**: `src/lib/api/client-error.ts` parses failed responses and shows a copyable error toast:
+
+```tsx
+import { parseApiError, showApiErrorToast } from "@/lib/api/client-error";
+
+const response = await fetch(path, { method: "POST", body });
+if (!response.ok) {
+  showApiErrorToast(await parseApiError(response, "Action failed"));
+  return;
+}
+```
+
+`parseApiError` also handles non-JSON responses (HTML 500 pages, proxy errors) by falling back to the HTTP status.
+
+### External Calls
+
+Every call to Microsoft Graph, Intune, webhooks or any other network service must have a timeout (Graph calls use a 15s `withTimeout` wrapper). Never perform external I/O inside `prisma.$transaction`; defer it with `schedulePostCommit` or the workflow queue. A hung dependency otherwise turns into a database transaction timeout (`P2028`) and a failed user action.
 
 ### Admin Alerts
 
@@ -2774,6 +2824,8 @@ async function handleSubmit() {
   }
 }
 ```
+
+**Error pages**: `src/app/(dashboard)/error.tsx` and `src/app/global-error.tsx` show the error name, message, and digest with a "Copy error details" button, so users can paste a report into a ticket.
 
 ---
 

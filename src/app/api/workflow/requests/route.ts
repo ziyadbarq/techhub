@@ -3,15 +3,13 @@ import { z } from "zod";
 import { RequestStatus } from "@/generated/prisma";
 
 import { prepareRequesterLineManager } from "@/lib/workflows/prepare-line-manager";
-import { FEATURE_FLAGS } from "@/lib/features/feature-flag-keys";
-import { requireFeature } from "@/lib/features/server";
 import { PERMISSIONS } from "@/core/domain/value-objects/permission-key";
-import { requirePermission } from "@/lib/permissions/server";
-import { getCurrentUserId } from "@/lib/auth/session";
+import { handleApiError } from "@/lib/api/error-handler";
+import { requireWorkflowApi } from "@/lib/workflows/api-guard";
 import { parseLimitParam } from "@/lib/pagination";
 import { getWorkflowEngine } from "@/interface-adapters/commands/workflow-engine.command";
 import { listRequestsForApi } from "@/interface-adapters/queries/workflow-requests.query";
-import { WorkflowEngineError, type ActorContext } from "@/core/domain/workflow";
+import type { ActorContext } from "@/core/domain/workflow";
 
 export const dynamic = "force-dynamic";
 
@@ -21,13 +19,9 @@ const submitSchema = z.object({
 });
 
 export async function GET(request: NextRequest) {
-  await requireFeature(FEATURE_FLAGS.WORKFLOW_ENGINE);
-  await requirePermission(PERMISSIONS.WORKFLOWS_REQUESTS_VIEW);
-
-  const userId = await getCurrentUserId();
-  if (!userId) {
-    return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
-  }
+  const guard = await requireWorkflowApi(PERMISSIONS.WORKFLOWS_REQUESTS_VIEW);
+  if (!guard.ok) return guard.response;
+  const { userId } = guard;
 
   const url = new URL(request.url);
   const scope = url.searchParams.get("scope") ?? "all"; // all | mine
@@ -68,13 +62,9 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  await requireFeature(FEATURE_FLAGS.WORKFLOW_ENGINE);
-  await requirePermission(PERMISSIONS.WORKFLOWS_REQUESTS_SUBMIT);
-
-  const userId = await getCurrentUserId();
-  if (!userId) {
-    return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
-  }
+  const guard = await requireWorkflowApi(PERMISSIONS.WORKFLOWS_REQUESTS_SUBMIT);
+  if (!guard.ok) return guard.response;
+  const { userId } = guard;
 
   const parsed = submitSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {
@@ -84,25 +74,23 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  // The line manager from Active Directory, with an account, so a
-  // "line manager" approval reaches them.
-  await prepareRequesterLineManager(userId, { ensureAccount: true });
-
-  const actor: ActorContext = { userId };
-  const engine = getWorkflowEngine();
   try {
+    // The line manager from Active Directory, with an account, so a
+    // "line manager" approval reaches them.
+    await prepareRequesterLineManager(userId, { ensureAccount: true });
+
+    const actor: ActorContext = { userId };
+    const engine = getWorkflowEngine();
     const r = await engine.submit(
       { formId: parsed.data.formId, fieldValues: parsed.data.fieldValues },
       actor,
     );
     return NextResponse.json(r, { status: 201 });
   } catch (error) {
-    if (error instanceof WorkflowEngineError) {
-      return NextResponse.json(
-        { error: error.code, message: error.message },
-        { status: error.code === "NOT_FOUND" ? 404 : 400 },
-      );
-    }
-    throw error;
+    return handleApiError(error, {
+      route: "POST /api/workflow/requests",
+      userId,
+      formId: parsed.data.formId,
+    });
   }
 }

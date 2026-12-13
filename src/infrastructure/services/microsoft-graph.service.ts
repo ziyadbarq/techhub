@@ -99,6 +99,30 @@ const INTUNE_SELECT_FIELDS = [
   "lastSyncDateTime",
 ].join(",");
 
+const GRAPH_API_TIMEOUT_MS = 15_000;
+
+function withTimeout<T>(
+  promise: Promise<T>,
+  ms: number,
+  label: string,
+): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => {
+      reject(new Error(`${label} timed out after ${ms}ms`));
+    }, ms);
+    promise.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (err: unknown) => {
+        clearTimeout(timer);
+        reject(err);
+      },
+    );
+  });
+}
+
 @injectable()
 export class MicrosoftGraphService implements IMicrosoftGraphService {
   private client: Client | null = null;
@@ -176,8 +200,10 @@ export class MicrosoftGraphService implements IMicrosoftGraphService {
     // Create custom auth provider since the built-in one has type issues
     const authProvider = {
       getAccessToken: async (): Promise<string> => {
-        const token = await credential.getToken(
-          "https://graph.microsoft.com/.default",
+        const token = await withTimeout(
+          credential.getToken("https://graph.microsoft.com/.default"),
+          GRAPH_API_TIMEOUT_MS,
+          "Microsoft Graph token acquisition",
         );
         return token.token;
       },
@@ -426,7 +452,11 @@ export class MicrosoftGraphService implements IMicrosoftGraphService {
     try {
       const client = await this.getClient();
       // Try to fetch a minimal amount of data to verify connection
-      await client.api("/users").select("id").top(1).get();
+      await withTimeout(
+        client.api("/users").select("id").top(1).get(),
+        GRAPH_API_TIMEOUT_MS,
+        "Microsoft Graph connection test",
+      );
       this.logger.info("Graph API connection successful");
       return true;
     } catch (error) {

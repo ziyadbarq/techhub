@@ -3,16 +3,14 @@ import { NextResponse, type NextRequest } from "next/server";
 
 import { FEATURE_FLAGS } from "@/lib/features/feature-flag-keys";
 import { isFeatureEnabled } from "@/lib/features/server";
+import { handleApiError } from "@/lib/api/error-handler";
 import { getWorkflowEngine } from "@/interface-adapters/commands/workflow-engine.command";
 import {
   findActiveStepInstance,
   findRequestForEventCallback,
   findWorkflowGraphJson,
 } from "@/interface-adapters/queries/workflow-requests.query";
-import {
-  WorkflowEngineError,
-  type WorkflowGraph,
-} from "@/core/domain/workflow";
+import type { WorkflowGraph } from "@/core/domain/workflow";
 
 export const dynamic = "force-dynamic";
 
@@ -109,13 +107,11 @@ export async function POST(
     });
     return NextResponse.json({ ok: true });
   } catch (error) {
-    if (error instanceof WorkflowEngineError) {
-      return NextResponse.json(
-        { error: error.code, message: error.message },
-        { status: 400 },
-      );
-    }
-    throw error;
+    return handleApiError(error, {
+      route: "POST /api/workflow/events/[requestId]/[eventKey]",
+      requestId,
+      eventKey,
+    });
   }
 }
 

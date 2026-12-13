@@ -27,6 +27,30 @@ import type { ILoggerService } from "@/core/services/logger.service.interface";
 import type { IConfigService } from "@/core/services/config.service.interface";
 import { DI_TOKENS } from "@/di/types";
 
+const GRAPH_EMAIL_TIMEOUT_MS = 15_000;
+
+function withTimeout<T>(
+  promise: Promise<T>,
+  ms: number,
+  label: string,
+): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => {
+      reject(new Error(`${label} timed out after ${ms}ms`));
+    }, ms);
+    promise.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (err: unknown) => {
+        clearTimeout(timer);
+        reject(err);
+      },
+    );
+  });
+}
+
 /**
  * Microsoft Graph Email Service
  *
@@ -78,8 +102,10 @@ export class MicrosoftGraphEmailService implements IEmailService {
     // Create custom auth provider
     const authProvider = {
       getAccessToken: async (): Promise<string> => {
-        const token = await credential.getToken(
-          "https://graph.microsoft.com/.default",
+        const token = await withTimeout(
+          credential.getToken("https://graph.microsoft.com/.default"),
+          GRAPH_EMAIL_TIMEOUT_MS,
+          "Microsoft Graph email token acquisition",
         );
         return token.token;
       },
@@ -128,10 +154,14 @@ export class MicrosoftGraphEmailService implements IEmailService {
 
       // Send email using Graph API
       // POST /users/{from}/sendMail
-      await client.api(`/users/${from}/sendMail`).post({
-        message: graphMessage,
-        saveToSentItems: true,
-      });
+      await withTimeout(
+        client.api(`/users/${from}/sendMail`).post({
+          message: graphMessage,
+          saveToSentItems: true,
+        }),
+        GRAPH_EMAIL_TIMEOUT_MS,
+        "Microsoft Graph sendMail",
+      );
 
       this.emailsSent++;
 
@@ -438,7 +468,11 @@ export class MicrosoftGraphEmailService implements IEmailService {
 
       // Test by fetching user profile to verify credentials
       // GET /users/{from}
-      await client.api(`/users/${from}`).select("id,mail").get();
+      await withTimeout(
+        client.api(`/users/${from}`).select("id,mail").get(),
+        GRAPH_EMAIL_TIMEOUT_MS,
+        "Microsoft Graph email connection test",
+      );
 
       this.logger.debug("Email service connection test successful", { from });
       return true;

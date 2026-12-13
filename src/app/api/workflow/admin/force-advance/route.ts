@@ -1,26 +1,22 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 
-import { FEATURE_FLAGS } from "@/lib/features/feature-flag-keys";
-import { requireFeature } from "@/lib/features/server";
 import { PERMISSIONS } from "@/core/domain/value-objects/permission-key";
-import { requirePermission } from "@/lib/permissions/server";
-import { getCurrentUserId } from "@/lib/auth/session";
+import { handleApiError } from "@/lib/api/error-handler";
+import { requireWorkflowApi } from "@/lib/workflows/api-guard";
 import { getWorkflowEngine } from "@/interface-adapters/commands/workflow-engine.command";
-import { WorkflowEngineError, type ActorContext } from "@/core/domain/workflow";
+import type { ActorContext } from "@/core/domain/workflow";
 
 export const dynamic = "force-dynamic";
 
 const schema = z.object({ stepInstanceId: z.string().min(1) });
 
 export async function POST(request: NextRequest) {
-  await requireFeature(FEATURE_FLAGS.WORKFLOW_ENGINE);
-  await requirePermission(PERMISSIONS.WORKFLOWS_REQUESTS_OVERRIDE);
-
-  const userId = await getCurrentUserId();
-  if (!userId) {
-    return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
-  }
+  const guard = await requireWorkflowApi(
+    PERMISSIONS.WORKFLOWS_REQUESTS_OVERRIDE,
+  );
+  if (!guard.ok) return guard.response;
+  const { userId } = guard;
 
   const parsed = schema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {
@@ -37,12 +33,10 @@ export async function POST(request: NextRequest) {
     await engine.forceAdvance(parsed.data.stepInstanceId, actor);
     return NextResponse.json({ ok: true });
   } catch (error) {
-    if (error instanceof WorkflowEngineError) {
-      return NextResponse.json(
-        { error: error.code, message: error.message },
-        { status: 400 },
-      );
-    }
-    throw error;
+    return handleApiError(error, {
+      route: "POST /api/workflow/admin/force-advance",
+      userId,
+      stepInstanceId: parsed.data.stepInstanceId,
+    });
   }
 }

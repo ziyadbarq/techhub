@@ -3,9 +3,10 @@ import { z } from "zod";
 
 import { prepareRequesterLineManager } from "@/lib/workflows/prepare-line-manager";
 import { PERMISSIONS } from "@/core/domain/value-objects/permission-key";
+import { handleApiError } from "@/lib/api/error-handler";
 import { requireWorkflowApi } from "@/lib/workflows/api-guard";
 import { getWorkflowEngine } from "@/interface-adapters/commands/workflow-engine.command";
-import { WorkflowEngineError, type ActorContext } from "@/core/domain/workflow";
+import type { ActorContext } from "@/core/domain/workflow";
 
 export const dynamic = "force-dynamic";
 
@@ -30,21 +31,18 @@ export async function POST(
     );
   }
 
-  await prepareRequesterLineManager(userId, { ensureAccount: true });
-
-  const actor: ActorContext = { userId };
-
   try {
+    await prepareRequesterLineManager(userId, { ensureAccount: true });
+
+    const actor: ActorContext = { userId };
     const engine = getWorkflowEngine();
     await engine.resubmit(id, parsed.data.fieldUpdates, actor);
     return NextResponse.json({ ok: true });
   } catch (error) {
-    if (error instanceof WorkflowEngineError) {
-      return NextResponse.json(
-        { error: error.code, message: error.message },
-        { status: error.code === "NOT_FOUND" ? 404 : 400 },
-      );
-    }
-    throw error;
+    return handleApiError(error, {
+      route: "POST /api/workflow/requests/[id]/resubmit",
+      userId,
+      workflowRequestId: id,
+    });
   }
 }

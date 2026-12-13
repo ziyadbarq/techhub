@@ -176,9 +176,14 @@ export function handleControllerError<T = unknown>(
       ...context,
     });
 
+    const detail = error.message?.trim();
     return {
       success: false,
-      error: isInternalError(error) ? fallbackMessage : error.message,
+      error: isInternalError(error)
+        ? detail
+          ? `${fallbackMessage}: ${detail}`
+          : fallbackMessage
+        : detail || fallbackMessage,
     };
   }
 
