@@ -63,16 +63,18 @@ export function useBreadcrumbLabel(
   path?: string,
 ): void {
   const context = React.useContext(BreadcrumbContext);
+  const setOverride = context?.setOverride;
+  const clearOverride = context?.clearOverride;
   const pathname = usePathname();
   const targetPath = path ?? pathname;
 
   React.useEffect(() => {
-    if (!context || !targetPath || !label) return;
-    context.setOverride(targetPath, label);
+    if (!setOverride || !clearOverride || !targetPath || !label) return;
+    setOverride(targetPath, label);
     return () => {
-      context.clearOverride(targetPath);
+      clearOverride(targetPath);
     };
-  }, [context, targetPath, label]);
+  }, [setOverride, clearOverride, targetPath, label]);
 }
 
 /**
