@@ -9,6 +9,13 @@ include:
     file:
       - "/templates/profiles/node.yml"
 
+# Pipelines only from GitLab UI (web). Git pushes create no pipeline.
+workflow:
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "web"'
+      when: always
+    - when: never
+
 variables:
   PROJECT: "techhub"
   REPO_URL: "git@gitlab.dev.baraq.com.internal:baraq-engineering/webdev/techhub.git"
