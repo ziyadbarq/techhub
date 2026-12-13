@@ -115,6 +115,13 @@ function toIntegrationErrorMessage(error: unknown, integrationName: string) {
   return message || `${integrationName} check failed`;
 }
 
+interface IntegrationProbe {
+  configured: boolean;
+  connected: boolean;
+  error?: string;
+  responseTimeMs?: number;
+}
+
 @injectable()
 export class CheckSystemHealthUseCase {
   constructor(
@@ -163,6 +170,71 @@ export class CheckSystemHealthUseCase {
           : undefined),
       projectUrl,
     };
+  }
+
+  private async probeIntune(): Promise<IntegrationProbe> {
+    let configured = false;
+    let connected = false;
+    let error: string | undefined;
+    let responseTimeMs: number | undefined;
+    try {
+      const readiness = await getConfigReadiness(this.configService, [
+        "AZURE_TENANT_ID",
+        "AZURE_CLIENT_ID",
+        "AZURE_CLIENT_SECRET",
+      ]);
+      configured = readiness.configured;
+      error = readiness.message;
+
+      if (readiness.configured && !this.graphService) {
+        error =
+          "Microsoft Graph integration service is not loaded in this runtime.";
+      }
+
+      if (readiness.configured && this.graphService) {
+        const start = performance.now();
+        connected = await this.graphService.testIntuneConnection();
+        responseTimeMs = Math.round(performance.now() - start);
+
+        if (!connected) {
+          error =
+            "Intune is configured, but the connectivity check did not succeed.";
+        }
+      }
+    } catch (caught) {
+      error = toIntegrationErrorMessage(caught, "Intune");
+    }
+    return { configured, connected, error, responseTimeMs };
+  }
+
+  private async probeEmail(): Promise<IntegrationProbe> {
+    let configured = false;
+    let connected = false;
+    let error: string | undefined;
+    let responseTimeMs: number | undefined;
+    try {
+      const readiness = await getConfigReadiness(this.configService, [
+        "AZURE_EMAIL_TENANT_ID",
+        "AZURE_EMAIL_CLIENT_ID",
+        "AZURE_EMAIL_CLIENT_SECRET",
+        "AZURE_EMAIL_FROM",
+      ]);
+      configured = readiness.configured;
+      error = readiness.message;
+
+      if (readiness.configured && !this.emailService) {
+        error = "Email integration service is not loaded in this runtime.";
+      }
+
+      if (readiness.configured && this.emailService) {
+        const start = performance.now();
+        connected = await this.emailService.testConnection();
+        responseTimeMs = Math.round(performance.now() - start);
+      }
+    } catch (caught) {
+      error = toIntegrationErrorMessage(caught, "Email");
+    }
+    return { configured, connected, error, responseTimeMs };
   }
 
   @LogExecution("system.health.check")
@@ -237,66 +309,25 @@ export class CheckSystemHealthUseCase {
       msGraphSSOError = toIntegrationErrorMessage(error, "Microsoft Graph SSO");
     }
 
-    // Check Intune connection (uses AZURE_* credentials)
-    let intuneConfigured = false;
-    let intuneConnected = false;
-    let intuneError: string | undefined;
-    let intuneResponseTime: number | undefined;
-    try {
-      const readiness = await getConfigReadiness(this.configService, [
-        "AZURE_TENANT_ID",
-        "AZURE_CLIENT_ID",
-        "AZURE_CLIENT_SECRET",
-      ]);
-      intuneConfigured = readiness.configured;
-      intuneError = readiness.message;
-
-      if (readiness.configured && !this.graphService) {
-        intuneError =
-          "Microsoft Graph integration service is not loaded in this runtime.";
-      }
-
-      if (readiness.configured && this.graphService) {
-        const intuneStart = performance.now();
-        intuneConnected = await this.graphService.testIntuneConnection();
-        intuneResponseTime = Math.round(performance.now() - intuneStart);
-
-        if (!intuneConnected) {
-          intuneError =
-            "Intune is configured, but the connectivity check did not succeed.";
-        }
-      }
-    } catch (error) {
-      intuneError = toIntegrationErrorMessage(error, "Intune");
-    }
-
-    // Check Email service connection
-    let emailConfigured = false;
-    let emailConnected = false;
-    let emailError: string | undefined;
-    let emailResponseTime: number | undefined;
-    try {
-      const readiness = await getConfigReadiness(this.configService, [
-        "AZURE_EMAIL_TENANT_ID",
-        "AZURE_EMAIL_CLIENT_ID",
-        "AZURE_EMAIL_CLIENT_SECRET",
-        "AZURE_EMAIL_FROM",
-      ]);
-      emailConfigured = readiness.configured;
-      emailError = readiness.message;
-
-      if (readiness.configured && !this.emailService) {
-        emailError = "Email integration service is not loaded in this runtime.";
-      }
-
-      if (readiness.configured && this.emailService) {
-        const emailStart = performance.now();
-        emailConnected = await this.emailService.testConnection();
-        emailResponseTime = Math.round(performance.now() - emailStart);
-      }
-    } catch (error) {
-      emailError = toIntegrationErrorMessage(error, "Email");
-    }
+    // Intune and Email probes run concurrently: each can wait for its Graph
+    // timeout, and running them back to back doubles the wait when the
+    // network path to Microsoft is blocked.
+    const [intune, email] = await Promise.all([
+      this.probeIntune(),
+      this.probeEmail(),
+    ]);
+    const {
+      configured: intuneConfigured,
+      connected: intuneConnected,
+      error: intuneError,
+      responseTimeMs: intuneResponseTime,
+    } = intune;
+    const {
+      configured: emailConfigured,
+      connected: emailConnected,
+      error: emailError,
+      responseTimeMs: emailResponseTime,
+    } = email;
 
     // Core services health (deployment gate - excludes worker)
     const coreServicesHealthy = core.coreServicesHealthy;

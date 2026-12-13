@@ -536,7 +536,11 @@ describe("Setup Controller", () => {
 
       expect(first).toEqual({
         success: true,
-        data: { coreServicesHealthy: true, overall: false },
+        data: {
+          coreServicesHealthy: true,
+          overall: false,
+          integrationsHealthy: true,
+        },
       });
       expect(second).toEqual(first);
       expect(mockCheckSystemHealthUseCase.execute).toHaveBeenCalledTimes(1);

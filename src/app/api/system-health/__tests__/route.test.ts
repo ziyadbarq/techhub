@@ -70,6 +70,43 @@ describe("system health endpoint", () => {
     expect(body.status).toBe("degraded");
   });
 
+  it("reports degraded with HTTP 200 when an integration fails even though core and worker are healthy", async () => {
+    mocks.hasPermission.mockResolvedValue(false);
+    mocks.statusAction.mockResolvedValue({
+      success: true,
+      data: {
+        coreServicesHealthy: true,
+        overall: true,
+        integrationsHealthy: false,
+      },
+    });
+
+    const response = await GET();
+    const body = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(body.status).toBe("degraded");
+    expect(body).not.toHaveProperty("data");
+  });
+
+  it("reports healthy only when core, worker and integrations are all healthy", async () => {
+    mocks.hasPermission.mockResolvedValue(false);
+    mocks.statusAction.mockResolvedValue({
+      success: true,
+      data: {
+        coreServicesHealthy: true,
+        overall: true,
+        integrationsHealthy: true,
+      },
+    });
+
+    const response = await GET();
+    const body = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(body.status).toBe("healthy");
+  });
+
   it("returns 500 when the status check fails for anonymous callers", async () => {
     mocks.hasPermission.mockResolvedValue(false);
     mocks.statusAction.mockResolvedValue({

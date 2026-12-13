@@ -6,11 +6,46 @@ import { SystemHealthPage } from "../SystemHealthPage";
 
 afterEach(() => vi.unstubAllGlobals());
 
+it("shows the gateway reason when the health endpoint returns plain text", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn().mockResolvedValue(
+      new Response("upstream request timeout", {
+        status: 504,
+        statusText: "Gateway Timeout",
+        headers: { "content-type": "text/plain" },
+      }),
+    ),
+  );
+
+  render(<SystemHealthPage />);
+
+  expect(
+    await screen.findByText(
+      "Health check failed (HTTP 504 Gateway Timeout): upstream request timeout",
+    ),
+  ).toBeTruthy();
+  expect(screen.queryByText(/is not valid JSON/)).toBeNull();
+  expect(screen.queryByText("Operational")).toBeNull();
+});
+
+it("never reports Operational when the health request fails", async () => {
+  vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("Network down")));
+
+  render(<SystemHealthPage />);
+
+  expect(
+    await screen.findByText("Unable to load health status"),
+  ).toBeTruthy();
+  expect(screen.queryByText("Operational")).toBeNull();
+});
+
 it("shows storage diagnostics from an authenticated unhealthy response", async () => {
   vi.stubGlobal(
     "fetch",
     vi.fn().mockResolvedValue({
       ok: false,
+      headers: new Headers({ "content-type": "application/json" }),
       json: async () => ({
         success: true,
         status: "unhealthy",

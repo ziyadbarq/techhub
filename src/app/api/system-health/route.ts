@@ -14,12 +14,15 @@ type HealthLevel = "healthy" | "degraded" | "unhealthy";
 function getHealthLevel(
   coreServicesHealthy: boolean,
   overall: boolean,
+  integrationsHealthy: boolean,
 ): HealthLevel {
   if (!coreServicesHealthy) {
     return "unhealthy";
   }
 
-  if (!overall) {
+  // A failing worker or configured integration (Email, Intune, SSO) means
+  // the platform is running but degraded, never reported as operational.
+  if (!overall || !integrationsHealthy) {
     return "degraded";
   }
 
@@ -27,13 +30,20 @@ function getHealthLevel(
 }
 
 function healthResponse(
-  flags: Pick<SystemHealthCheckDto, "coreServicesHealthy" | "overall">,
+  flags: Pick<
+    SystemHealthCheckDto,
+    "coreServicesHealthy" | "overall" | "integrationsHealthy"
+  >,
   details: SystemHealthCheckDto | undefined,
 ) {
   return NextResponse.json(
     {
       success: true,
-      status: getHealthLevel(flags.coreServicesHealthy, flags.overall),
+      status: getHealthLevel(
+        flags.coreServicesHealthy,
+        flags.overall,
+        flags.integrationsHealthy,
+      ),
       checkedAt: new Date().toISOString(),
       ...(details ? { data: details } : {}),
     },

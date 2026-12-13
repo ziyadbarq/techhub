@@ -25,10 +25,16 @@ export async function parseApiError(
   const url = response.url || undefined;
 
   let body: Record<string, unknown> | null = null;
+  let textDetail: string | undefined;
   try {
     const contentType = response.headers.get("content-type") ?? "";
     if (contentType.includes("application/json")) {
       body = (await response.json()) as Record<string, unknown>;
+    } else if (contentType.includes("text/plain")) {
+      // Gateways and proxies answer with a short plain-text reason, for
+      // example "upstream request timeout". HTML pages are not echoed.
+      const text = (await response.text()).trim();
+      textDetail = text ? text.slice(0, 200) : undefined;
     }
   } catch {
     body = null;
@@ -74,6 +80,7 @@ export async function parseApiError(
     message: statusText
       ? `${fallbackMessage} (HTTP ${status} ${statusText})`
       : `${fallbackMessage} (HTTP ${status})`,
+    detail: textDetail,
     url,
   };
 }

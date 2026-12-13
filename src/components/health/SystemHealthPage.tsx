@@ -27,6 +27,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type { SystemHealthCheckDto } from "@/interface-adapters/dtos/system-setup.dto";
+import { parseApiError } from "@/lib/api/client-error";
 import { formatDateTime } from "@/lib/utils/date-format";
 
 type HealthLevel = "checking" | "healthy" | "degraded" | "unhealthy" | "error";
@@ -207,6 +208,24 @@ export function SystemHealthPage() {
         const response = await fetch("/api/system-health", {
           cache: "no-store",
         });
+
+        // Gateway and proxy failures (for example an upstream timeout) arrive
+        // as plain text rather than the health JSON envelope.
+        const contentType = response.headers.get("content-type") ?? "";
+        if (!contentType.includes("application/json")) {
+          const parsed = await parseApiError(response, "Health check failed");
+          if (!active) {
+            return;
+          }
+          setHealth({
+            status: "error",
+            checkedAt: new Date().toISOString(),
+            error: parsed.detail
+              ? `${parsed.message}: ${parsed.detail}`
+              : parsed.message,
+          });
+          return;
+        }
 
         const payload = (await response.json()) as HealthApiResponse;
 

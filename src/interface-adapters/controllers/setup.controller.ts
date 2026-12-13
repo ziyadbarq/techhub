@@ -45,7 +45,7 @@ const SYSTEM_ADMIN_ROLE_NAME = "system-administrator";
 
 type SystemHealthStatus = Pick<
   SystemHealthCheckDto,
-  "coreServicesHealthy" | "overall"
+  "coreServicesHealthy" | "overall" | "integrationsHealthy"
 >;
 
 async function ensureSystemHealthIntegrationModulesLoaded(): Promise<void> {
@@ -563,6 +563,7 @@ async function runSystemHealthStatusCheck(): Promise<
       data: {
         coreServicesHealthy: result.coreServicesHealthy,
         overall: result.overall,
+        integrationsHealthy: result.integrationsHealthy,
       },
     };
   } catch (error) {

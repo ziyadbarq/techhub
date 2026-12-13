@@ -44,6 +44,21 @@ describe("parseApiError", () => {
     });
   });
 
+  it("surfaces a plain-text gateway reason as the detail", async () => {
+    const res = new Response("upstream request timeout", {
+      status: 504,
+      statusText: "Gateway Timeout",
+      headers: { "content-type": "text/plain" },
+    });
+
+    const parsed = await parseApiError(res, "Health check failed");
+    expect(parsed).toMatchObject({
+      status: 504,
+      error: "HTTP_504",
+      detail: "upstream request timeout",
+    });
+  });
+
   it("formats a copyable diagnostic report", () => {
     const report = formatErrorReport({
       status: 504,
