@@ -4,7 +4,7 @@ import { ExternalLink, Layers, List } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 
-import { Card } from "@/components/design";
+import { Card } from "@/components/ui/card";
 import { UserQuickList } from "@/components/workflows/user-quick-card";
 import type { WorkflowFormOption } from "@/interface-adapters/queries/workflow-analytics.query";
 import {
@@ -261,9 +261,9 @@ export function PendingQueueTab({
       </Card>
 
       {filtered.length === 0 ? (
-        <Card className="py-12 text-center">
-          <p className="text-body-md text-ink">No matching pending steps</p>
-          <p className="text-caption text-stone mt-1">
+        <Card className="p-5 py-12 text-center">
+          <p className="text-foreground text-sm">No matching pending steps</p>
+          <p className="text-muted-foreground mt-1 text-xs">
             Try clearing the step, SLA bucket, or search filter.
           </p>
         </Card>

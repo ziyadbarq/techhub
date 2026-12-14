@@ -39,7 +39,7 @@ export function DashboardLayoutClient({
   // — and nothing on a page (side panels, docs navigation) could stay in
   // view while scrolling.
   const mainClasses = isPrintPage
-    ? "flex-1 bg-neutral-200 py-6 print:bg-white print:py-0"
+    ? "flex-1 bg-muted py-6 print:bg-white print:py-0"
     : isDocsPage
       ? "flex-1 bg-muted/40"
       : "flex-1 bg-muted/40 p-4 md:p-6 lg:p-8";

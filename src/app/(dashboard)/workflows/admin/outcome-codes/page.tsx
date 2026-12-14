@@ -17,8 +17,8 @@ export default async function OutcomeCodesPage() {
   return (
     <div className="space-y-6">
       <header className="space-y-1">
-        <h1 className="text-h2">Outcome codes</h1>
-        <p className="text-subtitle text-slate max-w-2xl">
+        <h1 className="text-3xl font-bold tracking-tight">Outcome codes</h1>
+        <p className="text-muted-foreground max-w-2xl text-base">
           Domain-specific outcome labels that admins can attach when closing or
           cancelling a request — alongside the canonical generic outcome.
           Examples: <code className="font-mono">ROLLED_BACK</code>,{" "}

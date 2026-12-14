@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { ColumnDef } from "@tanstack/react-table";
 
-import { Badge } from "@/components/design";
+import { Badge } from "@/components/ui/badge";
 import {
   DataTable,
   DataTableColumnHeader,
@@ -22,7 +22,7 @@ export interface AdminFormRow {
   name: string;
   isBuiltIn: boolean;
   statusLabel: string;
-  statusTone: "neutral" | "yellow" | "success";
+  statusTone: "outline" | "warning" | "success";
   workflowId: string;
   workflowName: string;
   liveVersion: string | null;
@@ -45,7 +45,9 @@ const columns: ColumnDef<AdminFormRow>[] = [
     cell: ({ row }) => (
       <span className="inline-flex items-center gap-2 font-medium">
         {row.original.name}
-        {row.original.isBuiltIn ? <Badge tone="neutral">Built-in</Badge> : null}
+        {row.original.isBuiltIn ? (
+          <Badge variant="outline">Built-in</Badge>
+        ) : null}
       </span>
     ),
     meta: { label: "Name" },
@@ -56,7 +58,9 @@ const columns: ColumnDef<AdminFormRow>[] = [
       <DataTableColumnHeader column={column} title="Status" />
     ),
     cell: ({ row }) => (
-      <Badge tone={row.original.statusTone}>{row.original.statusLabel}</Badge>
+      <Badge variant={row.original.statusTone}>
+        {row.original.statusLabel}
+      </Badge>
     ),
     meta: { label: "Status" },
   },

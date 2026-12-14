@@ -14,7 +14,9 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 
-import { AnimatedCount, Card, PillTab, PillTabs } from "@/components/design";
+import { AnimatedCount } from "@/components/ui/animated-count";
+import { Card } from "@/components/ui/card";
+import { PillTab, PillTabs } from "@/components/ui/pill-tabs";
 import { PERMISSIONS } from "@/core/domain/value-objects/permission-key";
 import {
   getWorkflowAnalyticsData,
@@ -135,8 +137,10 @@ export default async function AnalyticsPage({
       {/* Page header + global filters */}
       <div className="flex flex-wrap items-end justify-between gap-4">
         <header className="space-y-1">
-          <h1 className="text-h2">Workflow analytics</h1>
-          <p className="text-subtitle text-slate">
+          <h1 className="text-3xl font-bold tracking-tight">
+            Workflow analytics
+          </h1>
+          <p className="text-muted-foreground text-base">
             {range === "all" ? "All time" : `Last ${range} days`} ·{" "}
             <AnimatedCount value={summary.totalRequests} /> total requests ·{" "}
             <AnimatedCount value={summary.totalPendingSteps} /> active pending
@@ -295,13 +299,13 @@ export default async function AnalyticsPage({
           </div>
 
           {/* Cycle time & request totals bar */}
-          <Card className="grid grid-cols-1 gap-4 md:grid-cols-3">
+          <Card className="grid grid-cols-1 gap-4 p-5 md:grid-cols-3">
             <div>
-              <span className="text-micro-uppercase text-stone">
+              <span className="text-muted-foreground text-xs font-medium uppercase">
                 Avg cycle time (
                 {range === "all" ? "all time" : `last ${range}d`})
               </span>
-              <p className="text-h3 text-ink mt-1.5">
+              <p className="text-foreground mt-1.5 text-2xl font-semibold tracking-tight">
                 {summary.closedInRangeCount === 0 ? (
                   "—"
                 ) : summary.avgCycleHours < 1 ? (
@@ -309,47 +313,47 @@ export default async function AnalyticsPage({
                     <AnimatedCount
                       value={Math.round(summary.avgCycleHours * 60)}
                     />{" "}
-                    <span className="text-body-md text-stone">min</span>
+                    <span className="text-muted-foreground text-sm">min</span>
                   </>
                 ) : summary.avgCycleHours < 24 ? (
                   <>
                     <AnimatedCount
                       value={Math.round(summary.avgCycleHours * 10) / 10}
                     />{" "}
-                    <span className="text-body-md text-stone">hours</span>
+                    <span className="text-muted-foreground text-sm">hours</span>
                   </>
                 ) : (
                   <>
                     <AnimatedCount
                       value={Math.round((summary.avgCycleHours / 24) * 10) / 10}
                     />{" "}
-                    <span className="text-body-md text-stone">days</span>
+                    <span className="text-muted-foreground text-sm">days</span>
                   </>
                 )}
               </p>
             </div>
             <div>
-              <span className="text-micro-uppercase text-stone">
+              <span className="text-muted-foreground text-xs font-medium uppercase">
                 Open / On hold
               </span>
-              <p className="text-h3 text-ink mt-1.5">
+              <p className="text-foreground mt-1.5 text-2xl font-semibold tracking-tight">
                 <AnimatedCount value={summary.openRequests} />{" "}
-                <span className="text-body-md text-stone">open</span>{" "}
-                <span className="text-stone mx-1">·</span>
+                <span className="text-muted-foreground text-sm">open</span>{" "}
+                <span className="text-muted-foreground mx-1">·</span>
                 <AnimatedCount value={summary.onHoldRequests} />{" "}
-                <span className="text-body-md text-stone">on hold</span>
+                <span className="text-muted-foreground text-sm">on hold</span>
               </p>
             </div>
             <div>
-              <span className="text-micro-uppercase text-stone">
+              <span className="text-muted-foreground text-xs font-medium uppercase">
                 Closed / Cancelled
               </span>
-              <p className="text-h3 text-ink mt-1.5">
+              <p className="text-foreground mt-1.5 text-2xl font-semibold tracking-tight">
                 <AnimatedCount value={summary.closedRequests} />{" "}
-                <span className="text-body-md text-stone">closed</span>{" "}
-                <span className="text-stone mx-1">·</span>
+                <span className="text-muted-foreground text-sm">closed</span>{" "}
+                <span className="text-muted-foreground mx-1">·</span>
                 <AnimatedCount value={summary.cancelledRequests} />{" "}
-                <span className="text-body-md text-stone">cancelled</span>
+                <span className="text-muted-foreground text-sm">cancelled</span>
               </p>
             </div>
           </Card>
@@ -368,12 +372,12 @@ export default async function AnalyticsPage({
 
           {/* Per-Form SLA Exposure */}
           {analytics.formSlaExposure.length > 0 ? (
-            <Card className="space-y-3">
+            <Card className="space-y-3 p-5">
               <div>
-                <h3 className="text-body-md-medium text-ink">
+                <h3 className="text-foreground text-sm font-medium">
                   SLA exposure & primary bottleneck by form
                 </h3>
-                <p className="text-caption text-stone">
+                <p className="text-muted-foreground text-xs">
                   Pending aging distribution and slowest active step per form
                 </p>
               </div>
@@ -505,7 +509,7 @@ const STAT_TONES: Record<string, string> = {
     "bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-200",
   mint: "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-200",
   blush: "bg-rose-100 text-rose-700 dark:bg-rose-900/40 dark:text-rose-200",
-  sand: "bg-stone-200 text-stone-700 dark:bg-stone-800 dark:text-stone-200",
+  sand: "bg-amber-100 text-amber-800 dark:bg-amber-400/15 dark:text-amber-300",
   lavender:
     "bg-violet-100 text-violet-700 dark:bg-violet-900/40 dark:text-violet-200",
   white: "bg-muted text-foreground",

@@ -51,7 +51,7 @@ const MODES: ReadonlyArray<{
     label: "Can edit",
     icon: Pencil,
     // The default: quiet, so Read only / Hidden exceptions stand out.
-    tone: "border border-hairline-strong text-ink bg-transparent",
+    tone: "border border-input text-foreground bg-transparent",
   },
   {
     value: "READ_ONLY",
@@ -209,9 +209,11 @@ export function FieldStateTab({
 
   if (linkedForms.length === 0) {
     return (
-      <div className="border-hairline bg-canvas rounded-xl border p-8 text-center">
-        <p className="text-ink font-semibold">No form uses this workflow yet</p>
-        <p className="text-stone mx-auto mt-2 max-w-md text-sm">
+      <div className="border-border bg-card rounded-xl border p-8 text-center">
+        <p className="text-foreground font-semibold">
+          No form uses this workflow yet
+        </p>
+        <p className="text-muted-foreground mx-auto mt-2 max-w-md text-sm">
           Field visibility belongs to a form. Choose this approval path in a
           form&apos;s Settings, then come back here.
         </p>
@@ -223,10 +225,10 @@ export function FieldStateTab({
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-ink text-sm font-semibold">
+          <p className="text-foreground text-sm font-semibold">
             What people see at each step
           </p>
-          <p className="text-stone text-xs">
+          <p className="text-muted-foreground text-xs">
             The requester fills every field when submitting. Choose what each
             later step can change. Click a cell to switch.
           </p>
@@ -248,13 +250,13 @@ export function FieldStateTab({
           ) : (
             <Link
               href={`/workflows/admin/forms/${linkedForms[0]!.id}`}
-              className="text-ink text-sm font-medium hover:underline"
+              className="text-foreground text-sm font-medium hover:underline"
             >
               {linkedForms[0]!.name}
             </Link>
           )}
           <span
-            className="text-stone inline-flex min-w-28 items-center gap-1.5 text-xs"
+            className="text-muted-foreground inline-flex min-w-28 items-center gap-1.5 text-xs"
             aria-live="polite"
           >
             {loading ? (
@@ -299,26 +301,26 @@ export function FieldStateTab({
       ) : null}
 
       {loading || !draft ? (
-        <div className="border-hairline bg-canvas text-stone rounded-xl border p-8 text-center text-sm">
+        <div className="border-border bg-card text-muted-foreground rounded-xl border p-8 text-center text-sm">
           {loading ? "Loading the form…" : "Pick a form to start."}
         </div>
       ) : draft.fields.length === 0 ? (
-        <p className="border-hairline bg-canvas text-stone rounded-xl border p-6 text-sm">
+        <p className="border-border bg-card text-muted-foreground rounded-xl border p-6 text-sm">
           The form has no fields yet. Add them in the form builder first.
         </p>
       ) : humanSteps.length === 0 ? (
-        <p className="border-hairline bg-canvas text-stone rounded-xl border p-6 text-sm">
+        <p className="border-border bg-card text-muted-foreground rounded-xl border p-6 text-sm">
           Visibility applies to steps people work on (approval, task,
           acknowledgement). Add one in the Path tab.
         </p>
       ) : (
-        <div className="border-hairline bg-canvas overflow-x-auto rounded-xl border">
+        <div className="border-border bg-card overflow-x-auto rounded-xl border">
           <table className="w-full min-w-max border-collapse text-sm">
             <thead>
-              <tr className="border-hairline border-b">
+              <tr className="border-border border-b">
                 <th
                   scope="col"
-                  className="bg-canvas text-stone sticky left-0 z-10 min-w-56 px-4 py-3 text-left text-xs font-semibold"
+                  className="bg-card text-muted-foreground sticky left-0 z-10 min-w-56 px-4 py-3 text-left text-xs font-semibold"
                 >
                   Field
                 </th>
@@ -340,16 +342,16 @@ export function FieldStateTab({
                         >
                           <Icon className="h-3.5 w-3.5" />
                         </span>
-                        <span className="text-ink max-w-40 truncate text-xs font-semibold">
+                        <span className="text-foreground max-w-40 truncate text-xs font-semibold">
                           {stepName(step)}
                         </span>
                       </div>
                       <DropdownMenu>
-                        <DropdownMenuTrigger className="text-stone hover:text-ink mt-1 inline-flex items-center gap-0.5 text-[11px] font-medium">
+                        <DropdownMenuTrigger className="text-muted-foreground hover:text-foreground mt-1 inline-flex items-center gap-0.5 text-[11px] font-medium">
                           Set all <ChevronDown className="h-3 w-3" />
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="start">
-                          <DropdownMenuLabel className="text-stone text-xs">
+                          <DropdownMenuLabel className="text-muted-foreground text-xs">
                             Every field at “{stepName(step)}”
                           </DropdownMenuLabel>
                           {MODES.map((mode) => (
@@ -382,13 +384,13 @@ export function FieldStateTab({
               {draft.fields.map((field) => (
                 <tr
                   key={field.key}
-                  className="border-hairline-soft hover:bg-surface/40 border-b last:border-0"
+                  className="border-border hover:bg-muted/40 border-b last:border-0"
                 >
                   <th
                     scope="row"
-                    className="bg-canvas sticky left-0 z-10 px-4 py-2 text-left font-normal"
+                    className="bg-card sticky left-0 z-10 px-4 py-2 text-left font-normal"
                   >
-                    <span className="text-ink block max-w-64 truncate text-sm">
+                    <span className="text-foreground block max-w-64 truncate text-sm">
                       {field.label || field.key}
                     </span>
                   </th>

@@ -16,8 +16,10 @@ export default async function WatcherSubscriptionsPage() {
   return (
     <div className="space-y-6">
       <header className="space-y-1">
-        <h1 className="text-h2">Watcher subscriptions</h1>
-        <p className="text-subtitle text-slate max-w-2xl">
+        <h1 className="text-3xl font-bold tracking-tight">
+          Watcher subscriptions
+        </h1>
+        <p className="text-muted-foreground max-w-2xl text-base">
           Auto-add every member of a role as a watcher on every request
           submitted through a given form.
         </p>

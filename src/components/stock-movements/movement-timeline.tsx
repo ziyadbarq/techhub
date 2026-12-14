@@ -69,7 +69,7 @@ const movementTypeColors: Record<MovementType, string> = {
   ADJUSTMENT: "border-orange-600 bg-orange-600",
 };
 
-const voidedColors = "border-gray-400 bg-gray-400";
+const voidedColors = "border-muted-foreground/50 bg-muted-foreground/50";
 
 const sourceLabels: Record<StockMovementSource, string> = {
   MANUAL: "Manual Entry",
@@ -158,7 +158,7 @@ export function MovementTimeline({
               <div
                 className={`rounded-lg border p-3 ${
                   isVoided
-                    ? "border-dashed border-gray-300 bg-gray-50 dark:border-gray-700 dark:bg-gray-900/50"
+                    ? "border-dashed border-border bg-muted/50"
                     : "bg-background"
                 }`}
               >
@@ -168,7 +168,7 @@ export function MovementTimeline({
                     <div
                       className={`rounded-md p-1.5 ${
                         isVoided
-                          ? "bg-gray-200 text-gray-500 dark:bg-gray-800"
+                          ? "bg-muted text-muted-foreground"
                           : `bg-${type === "IN" ? "green" : type === "OUT" ? "blue" : type === "TRANSFER" ? "purple" : "orange"}-500/10 text-${type === "IN" ? "green" : type === "OUT" ? "blue" : type === "TRANSFER" ? "purple" : "orange"}-700 dark:text-${type === "IN" ? "green" : type === "OUT" ? "blue" : type === "TRANSFER" ? "purple" : "orange"}-400`
                       }`}
                     >

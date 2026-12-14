@@ -241,7 +241,7 @@ export function ProductAddonsPanel({
                     ) : (
                       <Badge
                         variant="secondary"
-                        className="gap-1 bg-gray-500/10 text-xs text-gray-500"
+                        className="gap-1 bg-muted text-xs text-muted-foreground"
                       >
                         <PowerOff className="h-2.5 w-2.5" />
                         Inactive

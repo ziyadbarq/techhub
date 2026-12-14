@@ -30,8 +30,10 @@ export function EmailsAccordion({
       >
         <AccordionTrigger className="hover:no-underline">
           <span className="flex flex-col items-start gap-0.5 text-left">
-            <span className="text-body-md-medium text-ink">Email settings</span>
-            <span className="text-caption text-stone font-normal">
+            <span className="text-foreground text-sm font-medium">
+              Email settings
+            </span>
+            <span className="text-muted-foreground text-xs font-normal">
               {settingsSummary}
             </span>
           </span>
@@ -45,8 +47,10 @@ export function EmailsAccordion({
       >
         <AccordionTrigger className="hover:no-underline">
           <span className="flex flex-col items-start gap-0.5 text-left">
-            <span className="text-body-md-medium text-ink">Sent emails</span>
-            <span className="text-caption text-stone font-normal">
+            <span className="text-foreground text-sm font-medium">
+              Sent emails
+            </span>
+            <span className="text-muted-foreground text-xs font-normal">
               {logSummary}
             </span>
           </span>

@@ -112,7 +112,7 @@ export function AttachmentList({
     if (attachment.isPDF) {
       return <FileText className="size-8 text-red-500" />;
     }
-    return <File className="size-8 text-gray-500" />;
+    return <File className="size-8 text-muted-foreground" />;
   };
 
   if (isLoading) {

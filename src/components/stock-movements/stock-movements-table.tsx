@@ -187,7 +187,7 @@ export function StockMovementsTable({
 
           let colorClass = "";
           if (movement.isVoided) {
-            colorClass = "bg-gray-500/10 text-gray-500 line-through opacity-60";
+            colorClass = "bg-muted text-muted-foreground line-through opacity-60";
           } else if (movement.isReceiving) {
             colorClass = "bg-green-500/10 text-green-700 dark:text-green-400";
           } else if (movement.isIssuing) {

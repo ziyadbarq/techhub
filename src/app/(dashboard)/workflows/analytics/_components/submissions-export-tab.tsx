@@ -21,7 +21,8 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { toast } from "sonner";
 
-import { Badge, Card } from "@/components/design";
+import { Badge } from "@/components/ui/badge";
+import { Card } from "@/components/ui/card";
 import {
   Popover,
   PopoverContent,
@@ -319,13 +320,13 @@ export function SubmissionsExportTab({
         header: "Status",
         cell: ({ row }) => (
           <Badge
-            tone={
+            variant={
               row.original.status === "CLOSED"
                 ? "success"
                 : row.original.status === "CANCELLED"
                   ? "danger"
                   : row.original.status === "ON_HOLD"
-                    ? "yellow"
+                    ? "warning"
                     : "purple"
             }
           >
@@ -430,13 +431,13 @@ export function SubmissionsExportTab({
 
   return (
     <div className="space-y-4">
-      <Card className="space-y-4">
+      <Card className="space-y-4 p-5">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="space-y-1">
-            <h3 className="text-body-md-medium text-ink">
+            <h3 className="text-foreground text-sm font-medium">
               Workflow Submissions Data & Export Builder
             </h3>
-            <p className="text-caption text-stone">
+            <p className="text-muted-foreground text-xs">
               Filter and export full submission records. Select a specific form
               to choose custom form fields as columns.
             </p>
@@ -734,8 +735,8 @@ export function SubmissionsExportTab({
       <Card className="overflow-hidden p-0">
         {rows.length === 0 ? (
           <div className="py-12 text-center">
-            <p className="text-body-md text-ink">No matching submissions</p>
-            <p className="text-caption text-stone mt-1">
+            <p className="text-foreground text-sm">No matching submissions</p>
+            <p className="text-muted-foreground mt-1 text-xs">
               Try widening the date range or clearing filters.
             </p>
           </div>

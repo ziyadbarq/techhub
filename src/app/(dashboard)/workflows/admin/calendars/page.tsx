@@ -17,8 +17,10 @@ export default async function CalendarsPage() {
   return (
     <div className="space-y-6">
       <header className="space-y-1">
-        <h1 className="text-h2">Business calendars</h1>
-        <p className="text-subtitle text-slate max-w-2xl">
+        <h1 className="text-3xl font-bold tracking-tight">
+          Business calendars
+        </h1>
+        <p className="text-muted-foreground max-w-2xl text-base">
           Working hours and holidays used by SLA computations.
         </p>
       </header>

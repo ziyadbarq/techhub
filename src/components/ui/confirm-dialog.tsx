@@ -3,7 +3,7 @@
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { useEffect, useState } from "react";
 
-import { Button } from "./Button";
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 export interface ConfirmOptions {
@@ -13,17 +13,17 @@ export interface ConfirmOptions {
   confirmLabel?: string;
   /** Label for the cancel button. Defaults to "Cancel". */
   cancelLabel?: string;
-  /** Render confirm button as danger (red) — for destructive actions. */
+  /** Render confirm button as destructive (red) — for destructive actions. */
   danger?: boolean;
 }
 
-const OPEN_EVENT = "flowbit:confirm:open";
+const OPEN_EVENT = "techhub:confirm:open";
 let pendingResolve: ((value: boolean) => void) | null = null;
 
 /**
  * Imperative confirm() — returns a Promise<boolean>. Replace browser
  * `confirm()` calls with `await confirm({...})`. The dialog is rendered
- * by `<ConfirmHost />` mounted once near the app root.
+ * by `<ConfirmHost />` mounted once in the root layout.
  */
 export function confirm(options: ConfirmOptions): Promise<boolean> {
   if (typeof window === "undefined") return Promise.resolve(false);
@@ -40,9 +40,8 @@ export function confirm(options: ConfirmOptions): Promise<boolean> {
 }
 
 /**
- * Mount this once per app — usually in the dashboard layout. Listens for
- * confirm() invocations and renders a themed Radix Dialog. Multiple mounts
- * are safe but redundant.
+ * Mount once near the app root. Listens for confirm() invocations and renders
+ * a themed Radix Dialog using core semantic design tokens.
  */
 export function ConfirmHost() {
   const [open, setOpen] = useState(false);
@@ -78,7 +77,7 @@ export function ConfirmHost() {
       <DialogPrimitive.Portal>
         <DialogPrimitive.Overlay
           className={cn(
-            "fixed inset-0 z-50 bg-[var(--color-ink-deep)]/40 backdrop-blur-sm dark:bg-black/60",
+            "fixed inset-0 z-50 bg-foreground/40 backdrop-blur-sm dark:bg-black/60",
             "data-[state=open]:animate-in data-[state=open]:fade-in-0",
             "data-[state=closed]:animate-out data-[state=closed]:fade-out-0",
           )}
@@ -86,17 +85,17 @@ export function ConfirmHost() {
         <DialogPrimitive.Content
           className={cn(
             "fixed top-1/2 left-1/2 z-50 w-full max-w-md -translate-x-1/2 -translate-y-1/2",
-            "rounded-xl border border-[var(--color-hairline)] bg-[var(--color-canvas)] p-5 shadow-[var(--shadow-3)]",
+            "surface-floating border-border text-card-foreground rounded-xl border p-5",
             "focus:outline-none",
             "data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95",
             "data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95",
           )}
         >
-          <DialogPrimitive.Title className="text-h5 text-[var(--color-ink)]">
+          <DialogPrimitive.Title className="text-foreground text-base font-semibold">
             {opts.title}
           </DialogPrimitive.Title>
           {opts.message ? (
-            <DialogPrimitive.Description className="text-body-sm mt-2 text-[var(--color-slate)]">
+            <DialogPrimitive.Description className="text-muted-foreground mt-2 text-sm">
               {opts.message}
             </DialogPrimitive.Description>
           ) : (
@@ -110,7 +109,7 @@ export function ConfirmHost() {
             </Button>
             <Button
               onClick={() => close(true)}
-              variant={opts.danger ? "danger" : "primary"}
+              variant={opts.danger ? "destructive" : "default"}
               size="sm"
               autoFocus
             >

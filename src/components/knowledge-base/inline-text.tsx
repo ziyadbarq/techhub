@@ -69,7 +69,7 @@ export function Anchor({
     <a
       href={href}
       {...(external ? { target: "_blank", rel: "noreferrer noopener" } : {})}
-      className="font-medium text-[var(--color-brand-blue)] underline-offset-2 hover:underline"
+      className="text-info font-medium underline-offset-2 hover:underline"
     >
       {children}
     </a>

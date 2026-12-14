@@ -7,7 +7,10 @@ import type { ColumnDef } from "@tanstack/react-table";
 
 import { DataTable, DataTableColumnHeader } from "@/components/ui/data-table";
 
-import { Button, Card, confirm, Select } from "@/components/design";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { confirm } from "@/components/ui/confirm-dialog";
+import { NativeSelect } from "@/components/ui/native-select";
 
 interface NamedRef {
   id: string;
@@ -78,35 +81,35 @@ export function WatcherSubscriptionsClient({
 
   return (
     <div className="space-y-4">
-      <Card>
-        <h3 className="text-h5">Add subscription</h3>
+      <Card className="p-5">
+        <h3 className="text-base font-semibold">Add subscription</h3>
         <div className="mt-3 grid gap-3 md:grid-cols-3">
-          <Select value={formId} onChange={(e) => setFormId(e.target.value)}>
+          <NativeSelect
+            value={formId}
+            onChange={(e) => setFormId(e.target.value)}
+          >
             {forms.map((f) => (
               <option key={f.id} value={f.id}>
                 {f.name}
               </option>
             ))}
-          </Select>
-          <Select value={roleId} onChange={(e) => setRoleId(e.target.value)}>
+          </NativeSelect>
+          <NativeSelect
+            value={roleId}
+            onChange={(e) => setRoleId(e.target.value)}
+          >
             {roles.map((r) => (
               <option key={r.id} value={r.id}>
                 {r.name}
               </option>
             ))}
-          </Select>
-          <Button
-            onClick={add}
-            disabled={!formId || !roleId || busy}
-            variant="primary"
-          >
+          </NativeSelect>
+          <Button onClick={add} disabled={!formId || !roleId || busy}>
             {busy ? "Adding…" : "Subscribe role"}
           </Button>
         </div>
         {error ? (
-          <p className="text-body-sm mt-3 text-[var(--color-coral-dark)]">
-            {error}
-          </p>
+          <p className="text-destructive mt-3 text-sm">{error}</p>
         ) : null}
       </Card>
 
@@ -139,7 +142,7 @@ export function WatcherSubscriptionsClient({
                   <button
                     type="button"
                     onClick={() => remove(row.original.id)}
-                    className="text-body-sm-medium text-[var(--color-coral-dark)] hover:underline"
+                    className="text-destructive text-sm font-medium hover:underline"
                   >
                     Remove
                   </button>

@@ -1018,7 +1018,7 @@ function MyTable<T>({ data }: { data: T[] }) {
 
 ## Related Documentation
 
-- [Architecture Guide](../ARCHITECTURE.md)
+- [Architecture Guide](../architecture/ARCHITECTURE.md)
 - [Developer Guide](./DEVELOPER_GUIDE.md)
-- [Theme System](../THEME_SYSTEM.md)
+- [Theme System](../architecture/THEME_SYSTEM.md) — unified OKLCH tokens, `Badge` semantic variants, `Button` (`brand`/`success`), `ConfirmHost`/`confirm`, `NativeSelect`, `PillTabs`, `AnimatedCount`, `FieldLabel`, and `npm run check:design`
 - [Controller Error Handling](../../src/interface-adapters/controllers/README.md)

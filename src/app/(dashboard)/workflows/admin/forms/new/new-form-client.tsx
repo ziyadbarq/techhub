@@ -179,9 +179,9 @@ export function NewFormClient({
 
   return (
     <div className="grid max-w-5xl gap-6">
-      <section className="border-hairline bg-canvas rounded-2xl border p-6">
-        <h2 className="text-ink flex items-center gap-2 font-semibold">
-          <span className="bg-ink text-canvas flex h-6 w-6 items-center justify-center rounded-full text-xs">
+      <section className="border-border bg-card rounded-2xl border p-6">
+        <h2 className="text-foreground flex items-center gap-2 font-semibold">
+          <span className="bg-foreground text-background flex h-6 w-6 items-center justify-center rounded-full text-xs">
             1
           </span>
           What is it?
@@ -196,7 +196,7 @@ export function NewFormClient({
               placeholder="e.g. Laptop request"
               autoFocus
             />
-            <p className="text-stone text-xs">
+            <p className="text-muted-foreground text-xs">
               What employees look for in Browse forms.
             </p>
           </div>
@@ -213,14 +213,14 @@ export function NewFormClient({
         </div>
       </section>
 
-      <section className="border-hairline bg-canvas rounded-2xl border p-6">
-        <h2 className="text-ink flex items-center gap-2 font-semibold">
-          <span className="bg-ink text-canvas flex h-6 w-6 items-center justify-center rounded-full text-xs">
+      <section className="border-border bg-card rounded-2xl border p-6">
+        <h2 className="text-foreground flex items-center gap-2 font-semibold">
+          <span className="bg-foreground text-background flex h-6 w-6 items-center justify-center rounded-full text-xs">
             2
           </span>
           How is it approved?
         </h2>
-        <p className="text-stone mt-1 text-sm">
+        <p className="text-muted-foreground mt-1 text-sm">
           You can change every step afterwards in the approval path.
         </p>
 
@@ -258,23 +258,23 @@ export function NewFormClient({
                 className={cn(
                   "flex items-start gap-3 rounded-xl border p-4 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-50",
                   active
-                    ? "border-ink bg-surface/60"
-                    : "border-hairline hover:border-hairline-strong",
+                    ? "border-foreground bg-muted/60"
+                    : "border-border hover:border-input",
                 )}
               >
-                <Icon className="text-ink mt-0.5 h-5 w-5 shrink-0" />
+                <Icon className="text-foreground mt-0.5 h-5 w-5 shrink-0" />
                 <span className="min-w-0 flex-1">
-                  <span className="text-ink block text-sm font-semibold">
+                  <span className="text-foreground block text-sm font-semibold">
                     {option.title}
                   </span>
-                  <span className="text-stone block text-xs leading-5">
+                  <span className="text-muted-foreground block text-xs leading-5">
                     {option.disabled && option.value === "new"
                       ? "Your role can't create approval paths."
                       : option.hint}
                   </span>
                 </span>
                 {active ? (
-                  <Check className="text-ink h-4 w-4 shrink-0" />
+                  <Check className="text-foreground h-4 w-4 shrink-0" />
                 ) : null}
               </button>
             );
@@ -302,8 +302,8 @@ export function NewFormClient({
                   className={cn(
                     "rounded-xl border p-4 text-left transition-colors",
                     active
-                      ? "border-ink ring-ink/10 ring-4"
-                      : "border-hairline hover:border-hairline-strong",
+                      ? "border-foreground ring-foreground/10 ring-4"
+                      : "border-border hover:border-input",
                   )}
                 >
                   {template.withFields ? (
@@ -311,10 +311,10 @@ export function NewFormClient({
                       Includes the form
                     </span>
                   ) : null}
-                  <span className="text-ink block text-sm font-semibold">
+                  <span className="text-foreground block text-sm font-semibold">
                     {template.name}
                   </span>
-                  <span className="text-stone mt-1 block text-xs leading-5">
+                  <span className="text-muted-foreground mt-1 block text-xs leading-5">
                     {template.description}
                   </span>
                 </button>
@@ -335,7 +335,7 @@ export function NewFormClient({
                 {workflows.map((w) => (
                   <SelectItem key={w.id} value={w.id}>
                     {w.name}
-                    <span className="text-stone">
+                    <span className="text-muted-foreground">
                       {" · "}
                       {w.published
                         ? `used by ${w.formCount} form${w.formCount === 1 ? "" : "s"}`
@@ -355,7 +355,7 @@ export function NewFormClient({
         )}
 
         <Collapsible className="mt-6">
-          <CollapsibleTrigger className="text-stone hover:text-ink group inline-flex items-center gap-1 text-xs font-medium">
+          <CollapsibleTrigger className="text-muted-foreground hover:text-foreground group inline-flex items-center gap-1 text-xs font-medium">
             <ChevronDown className="h-3.5 w-3.5 transition-transform group-data-[state=open]:rotate-180" />
             Advanced: reference number
           </CollapsibleTrigger>
@@ -369,7 +369,7 @@ export function NewFormClient({
               onChange={(e) => setReferenceNumberFormat(e.target.value)}
               className="font-mono text-sm"
             />
-            <p className="text-stone text-xs">
+            <p className="text-muted-foreground text-xs">
               Tokens: {"{YYYY}"}, {"{YY}"}, {"{MM}"}, {"{DD}"}, {"{seq:04}"}.
             </p>
           </CollapsibleContent>
@@ -390,12 +390,12 @@ export function NewFormClient({
           type="button"
           onClick={() => void handleCreate()}
           disabled={!ready || !!busy}
-          className="bg-ink text-canvas inline-flex items-center gap-2 rounded-lg px-5 py-2.5 text-sm font-semibold transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
+          className="bg-foreground text-background inline-flex items-center gap-2 rounded-lg px-5 py-2.5 text-sm font-semibold transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
         >
           {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
           {busy ?? "Create and add fields"}
         </button>
-        <p className="text-stone text-xs">
+        <p className="text-muted-foreground text-xs">
           Nothing is visible to employees until you publish.
         </p>
       </div>

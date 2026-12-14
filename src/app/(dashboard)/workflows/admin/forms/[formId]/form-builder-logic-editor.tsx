@@ -193,24 +193,26 @@ export function ConditionalLogicEditor({
   // round-trip it. Show a read-only warning + JSON instead of editing UI.
   if (hasUnparseableRule) {
     return (
-      <div className="border-hairline-soft bg-surface-soft space-y-2 rounded-xl border p-3">
+      <div className="border-border bg-muted space-y-2 rounded-xl border p-3">
         <div className="flex items-center justify-between gap-2">
-          <span className="text-ink font-semibold">Conditional logic</span>
+          <span className="text-foreground font-semibold">
+            Conditional logic
+          </span>
           <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold tracking-wide text-amber-800 uppercase dark:bg-amber-400/15 dark:text-amber-300">
             Advanced
           </span>
         </div>
-        <p className="text-caption text-stone">
+        <p className="text-muted-foreground text-xs">
           This field has an advanced visibility rule that can&apos;t be edited
           here. Clear it to use the visual builder, or edit through the API.
         </p>
-        <pre className="border-hairline-soft bg-canvas text-charcoal overflow-x-auto rounded-md border p-2 font-mono text-[11px]">
+        <pre className="border-border bg-card text-foreground overflow-x-auto rounded-md border p-2 font-mono text-[11px]">
           {JSON.stringify(field.visibilityRules, null, 2)}
         </pre>
         <button
           type="button"
           onClick={() => onChange({ visibilityRules: undefined })}
-          className="text-caption-bold text-coral-dark hover:underline"
+          className="text-destructive text-xs font-semibold hover:underline"
         >
           Clear advanced rule
         </button>
@@ -219,9 +221,9 @@ export function ConditionalLogicEditor({
   }
 
   return (
-    <div className="border-hairline-soft bg-surface-soft space-y-3 rounded-xl border p-3">
+    <div className="border-border bg-muted space-y-3 rounded-xl border p-3">
       <label className="flex cursor-pointer items-center justify-between gap-2">
-        <span className="text-ink font-semibold">Conditional logic</span>
+        <span className="text-foreground font-semibold">Conditional logic</span>
         <input
           type="checkbox"
           checked={enabled}
@@ -230,31 +232,31 @@ export function ConditionalLogicEditor({
       </label>
 
       {!enabled ? (
-        <p className="text-caption text-stone">
+        <p className="text-muted-foreground text-xs">
           Field is always visible (subject to step state). Toggle on to make it
           appear only when conditions are met.
         </p>
       ) : (
         <div className="space-y-2">
-          <div className="text-caption text-stone flex flex-wrap items-center gap-1.5">
+          <div className="text-muted-foreground flex flex-wrap items-center gap-1.5 text-xs">
             <span>Show this field when</span>
             {state.rules.length > 1 ? (
               <select
                 value={state.combinator}
                 onChange={(e) => setCombinator(e.target.value as "and" | "or")}
-                className="border-hairline bg-canvas text-caption-bold text-ink rounded-md border px-2 py-0.5"
+                className="border-border bg-card text-foreground rounded-md border px-2 py-0.5 text-xs font-semibold"
               >
                 <option value="and">all</option>
                 <option value="or">any</option>
               </select>
             ) : (
-              <span className="text-charcoal font-semibold">the</span>
+              <span className="text-foreground font-semibold">the</span>
             )}
             <span>of these rules match:</span>
           </div>
 
           {state.rules.length === 0 ? (
-            <p className="border-hairline-soft bg-canvas text-caption text-stone rounded-md border border-dashed px-3 py-2">
+            <p className="border-border bg-card text-muted-foreground rounded-md border border-dashed px-3 py-2 text-xs">
               No rules yet — click <b>Add rule</b> below.
             </p>
           ) : null}
@@ -264,10 +266,10 @@ export function ConditionalLogicEditor({
             return (
               <div
                 key={i}
-                className="border-hairline-soft bg-canvas rounded-lg border p-2"
+                className="border-border bg-card rounded-lg border p-2"
               >
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="bg-surface-soft text-charcoal rounded-md px-2 py-1 font-mono text-[11px]">
+                  <span className="bg-muted text-foreground rounded-md px-2 py-1 font-mono text-[11px]">
                     {peer?.label || r.fieldKey}
                   </span>
                   <select
@@ -275,7 +277,7 @@ export function ConditionalLogicEditor({
                     onChange={(e) =>
                       updateRule(i, { op: e.target.value as LogicRule["op"] })
                     }
-                    className="border-hairline bg-canvas text-caption text-ink rounded-md border px-2 py-1"
+                    className="border-border bg-card text-foreground rounded-md border px-2 py-1 text-xs"
                     aria-label="Operator"
                   >
                     {(serviceFieldKeys.has(r.fieldKey)
@@ -296,7 +298,7 @@ export function ConditionalLogicEditor({
                       value={r.value}
                       onChange={(e) => updateRule(i, { value: e.target.value })}
                       aria-label="Service"
-                      className="border-hairline bg-canvas text-caption text-ink min-w-0 flex-1 rounded-md border px-2 py-1"
+                      className="border-border bg-card text-foreground min-w-0 flex-1 rounded-md border px-2 py-1 text-xs"
                     >
                       <option value="">Choose a service…</option>
                       {services.map((svc) => (
@@ -316,20 +318,20 @@ export function ConditionalLogicEditor({
                       value={r.value}
                       onChange={(e) => updateRule(i, { value: e.target.value })}
                       placeholder="value"
-                      className="border-hairline bg-canvas text-caption text-ink min-w-0 flex-1 rounded-md border px-2 py-1"
+                      className="border-border bg-card text-foreground min-w-0 flex-1 rounded-md border px-2 py-1 text-xs"
                     />
                   )}
                   <button
                     type="button"
                     onClick={() => removeRule(i)}
-                    className="text-stone hover:bg-brand-red hover:text-coral-dark inline-flex h-6 w-6 items-center justify-center rounded-full"
+                    className="text-muted-foreground hover:bg-destructive/15 hover:text-destructive inline-flex h-6 w-6 items-center justify-center rounded-full"
                     aria-label="Remove rule"
                   >
                     ×
                   </button>
                 </div>
                 <details className="mt-1.5">
-                  <summary className="text-stone hover:text-ink cursor-pointer text-[11px]">
+                  <summary className="text-muted-foreground hover:text-foreground cursor-pointer text-[11px]">
                     Change reference field
                   </summary>
                   <select
@@ -341,7 +343,7 @@ export function ConditionalLogicEditor({
                         value: "",
                       })
                     }
-                    className="border-hairline bg-canvas text-caption text-ink mt-1.5 w-full rounded-md border px-2 py-1"
+                    className="border-border bg-card text-foreground mt-1.5 w-full rounded-md border px-2 py-1 text-xs"
                   >
                     {peers.map((p) => (
                       <option key={p.key} value={p.key}>
@@ -358,13 +360,13 @@ export function ConditionalLogicEditor({
             type="button"
             onClick={addRule}
             disabled={peers.length === 0}
-            className="border-hairline text-caption-bold text-brand-blue hover:border-brand-blue hover:bg-canvas disabled:border-hairline-soft disabled:text-stone inline-flex items-center gap-1 rounded-full border border-dashed px-3 py-1 transition disabled:cursor-not-allowed"
+            className="border-border text-info hover:border-info hover:bg-card disabled:border-border disabled:text-muted-foreground inline-flex items-center gap-1 rounded-full border border-dashed px-3 py-1 text-xs font-semibold transition disabled:cursor-not-allowed"
           >
             + Add rule
           </button>
 
           {peers.length === 0 ? (
-            <p className="text-caption text-stone">
+            <p className="text-muted-foreground text-xs">
               Add another field to this form first to reference it here.
             </p>
           ) : null}

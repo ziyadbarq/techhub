@@ -281,7 +281,7 @@ export function FormRenderer({
       return (
         <div
           key={field.key}
-          className="text-h5 mt-4 border-t border-[var(--color-hairline-soft)] pt-3 text-[var(--color-ink)]"
+          className="border-border text-foreground mt-4 border-t pt-3 text-base font-semibold"
         >
           {field.label}
         </div>
@@ -290,7 +290,7 @@ export function FormRenderer({
     if (field.type === "CHECKBOX") {
       return (
         <div key={field.key} className="space-y-1">
-          <label className="text-body-sm-medium inline-flex items-center gap-2 text-[var(--color-ink)]">
+          <label className="text-foreground inline-flex items-center gap-2 text-sm font-medium">
             <input
               type="checkbox"
               checked={value === true}
@@ -301,7 +301,7 @@ export function FormRenderer({
             <span>
               {field.label}
               {field.required ? (
-                <span className="text-[var(--color-brand-blue)]"> *</span>
+                <span className="text-info"> *</span>
               ) : null}
             </span>
           </label>
@@ -317,29 +317,29 @@ export function FormRenderer({
         id={`field-${field.key}`}
         className="min-w-0 scroll-mt-24 space-y-2"
       >
-        <label className="text-body-sm-medium flex flex-wrap items-center gap-2 text-[var(--color-ink)]">
+        <label className="text-foreground flex flex-wrap items-center gap-2 text-sm font-medium">
           <span>
             {field.label}
             {field.required ? (
-              <span className="text-[var(--color-brand-blue)]"> *</span>
+              <span className="text-info"> *</span>
             ) : null}
           </span>
           {isAdminOnly ? (
-            <span className="rounded-full bg-[var(--color-yellow-light)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--color-yellow-dark)]">
+            <span className="bg-warning/15 rounded-full px-1.5 py-0.5 text-[10px] font-semibold text-amber-800 dark:text-amber-300">
               Admin only
             </span>
           ) : null}
         </label>
         {typeof field.config?.helpText === "string" &&
         field.config.helpText.trim() ? (
-          <p className="text-caption -mt-1 whitespace-pre-line text-[var(--color-stone)]">
+          <p className="text-muted-foreground -mt-1 text-xs whitespace-pre-line">
             {field.config.helpText.trim()}
           </p>
         ) : null}
         <div
           className={
             isInvalid
-              ? "rounded-md ring-2 ring-[var(--color-brand-red-dark)] ring-offset-2 ring-offset-[var(--color-canvas)]"
+              ? "ring-destructive ring-offset-card rounded-md ring-2 ring-offset-2"
               : ""
           }
         >
@@ -360,7 +360,7 @@ export function FormRenderer({
           />
         </div>
         {isInvalid ? (
-          <p className="text-caption text-[var(--color-coral-dark)]">
+          <p className="text-destructive text-xs">
             This field is required.
           </p>
         ) : null}
@@ -440,11 +440,11 @@ function FieldInput({
   routeTarget?: HTMLElement | null;
 }) {
   const inputBase =
-    "h-11 w-full rounded-md border border-[var(--color-hairline-strong)] bg-[var(--color-canvas)] px-4 text-body-md text-[var(--color-ink)] outline-none transition-colors placeholder:text-[var(--color-stone)] focus:border-[var(--color-brand-blue)] focus:ring-1 focus:ring-[var(--color-brand-blue)]";
+    "h-11 w-full rounded-md border border-input bg-card px-4 text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground focus:border-ring focus:ring-1 focus:ring-ring";
   const textareaBase =
-    "w-full rounded-md border border-[var(--color-hairline-strong)] bg-[var(--color-canvas)] px-4 py-3 text-body-md text-[var(--color-ink)] outline-none transition-colors placeholder:text-[var(--color-stone)] focus:border-[var(--color-brand-blue)] focus:ring-1 focus:ring-[var(--color-brand-blue)]";
+    "w-full rounded-md border border-input bg-card px-4 py-3 text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground focus:border-ring focus:ring-1 focus:ring-ring";
   const ro = readOnly
-    ? " bg-[var(--color-surface-soft)] text-[var(--color-stone)] cursor-not-allowed"
+    ? " bg-muted text-muted-foreground cursor-not-allowed"
     : "";
 
   switch (field.type) {
@@ -499,7 +499,7 @@ function FieldInput({
         "";
       if (!targetFormId) {
         return (
-          <p className="text-caption rounded-md border border-[var(--color-hairline)] bg-[var(--color-surface-soft)] px-3 py-2 text-[var(--color-stone)]">
+          <p className="border-border bg-muted text-muted-foreground rounded-md border px-3 py-2 text-xs">
             REQUEST_LINK target form is not configured. Set
             <code className="mx-1">config.targetFormName</code> on this field.
           </p>
@@ -566,14 +566,14 @@ function FieldInput({
             return (
               <label
                 key={o}
-                className={`text-body-sm flex min-h-11 items-center gap-2.5 rounded-lg border px-3.5 py-2 transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[var(--color-brand-blue)] ${
+                className={`has-[:focus-visible]:ring-ring flex min-h-11 items-center gap-2.5 rounded-lg border px-3.5 py-2 text-sm transition-colors has-[:focus-visible]:ring-2 ${
                   checked
-                    ? "border-[var(--color-ink)] bg-[var(--color-surface-soft)] font-medium text-[var(--color-ink)]"
-                    : "border-[var(--color-hairline-strong)] bg-[var(--color-canvas)] text-[var(--color-charcoal)]"
+                    ? "border-foreground bg-muted text-foreground font-medium"
+                    : "border-input bg-card text-foreground"
                 } ${
                   readOnly
                     ? "cursor-not-allowed opacity-70"
-                    : "cursor-pointer hover:border-[var(--color-charcoal)] hover:text-[var(--color-ink)]"
+                    : "hover:border-foreground hover:text-foreground cursor-pointer"
                 }`}
               >
                 <input
@@ -589,12 +589,12 @@ function FieldInput({
                   aria-hidden
                   className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border transition-colors ${
                     checked
-                      ? "border-[var(--color-ink)]"
-                      : "border-[var(--color-stone)]"
+                      ? "border-foreground"
+                      : "border-muted-foreground"
                   }`}
                 >
                   {checked ? (
-                    <span className="h-2 w-2 rounded-full bg-[var(--color-ink)]" />
+                    <span className="bg-foreground h-2 w-2 rounded-full" />
                   ) : null}
                 </span>
                 {o}
@@ -614,10 +614,10 @@ function FieldInput({
             return (
               <label
                 key={o}
-                className={`text-body-sm inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3.5 py-1.5 transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[var(--color-brand-blue)] ${
+                className={`has-[:focus-visible]:ring-ring inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-sm transition-colors has-[:focus-visible]:ring-2 ${
                   checked
-                    ? "border-[var(--color-ink)] bg-[var(--color-ink)] font-medium text-[var(--color-canvas)]"
-                    : "border-[var(--color-hairline-strong)] bg-[var(--color-canvas)] text-[var(--color-charcoal)] hover:border-[var(--color-charcoal)] hover:text-[var(--color-ink)]"
+                    ? "border-foreground bg-foreground text-background font-medium"
+                    : "border-input bg-card text-foreground hover:border-foreground hover:text-foreground"
                 } ${readOnly ? "cursor-not-allowed opacity-70" : "cursor-pointer"}`}
               >
                 {checked ? (
@@ -677,7 +677,7 @@ function FieldInput({
         <div
           className={
             inputBase +
-            " flex cursor-not-allowed items-center bg-[var(--color-surface-soft)] text-[var(--color-charcoal)]"
+            " bg-muted text-foreground flex cursor-not-allowed items-center"
           }
         >
           {value === null || value === undefined ? "—" : String(value)}
@@ -692,7 +692,7 @@ function FieldInput({
         <div
           className={
             inputBase +
-            " flex cursor-not-allowed items-center bg-[var(--color-surface-soft)] text-[var(--color-charcoal)]"
+            " bg-muted text-foreground flex cursor-not-allowed items-center"
           }
         >
           {displayValue}
@@ -776,7 +776,7 @@ function FieldInput({
       return (
         <div className="space-y-2">
           {rows.length === 0 ? (
-            <p className="text-caption text-[var(--color-stone)]">
+            <p className="text-muted-foreground text-xs">
               No rows yet.
             </p>
           ) : (
@@ -784,17 +784,17 @@ function FieldInput({
               {rows.map((row, idx) => (
                 <li
                   key={idx}
-                  className="rounded-md border border-[var(--color-hairline)] bg-[var(--color-surface-soft)] p-3"
+                  className="border-border bg-muted rounded-md border p-3"
                 >
                   <div className="flex items-center justify-between">
-                    <span className="text-caption text-[var(--color-stone)]">
+                    <span className="text-muted-foreground text-xs">
                       Row {idx + 1}
                     </span>
                     <button
                       type="button"
                       disabled={readOnly || rows.length <= minRows}
                       onClick={() => removeRow(idx)}
-                      className="rounded-full border border-[var(--color-hairline)] px-2 py-0.5 text-[10px] text-[var(--color-coral-dark)] disabled:opacity-30"
+                      className="border-border text-destructive rounded-full border px-2 py-0.5 text-[10px] disabled:opacity-30"
                     >
                       Remove
                     </button>
@@ -802,7 +802,7 @@ function FieldInput({
                   <div className="mt-2 grid gap-2 md:grid-cols-2">
                     {subFields.map((sf) => (
                       <div key={sf.key} className="space-y-1">
-                        <label className="text-caption text-[var(--color-charcoal)]">
+                        <label className="text-foreground text-xs">
                           {sf.label}
                         </label>
                         <input
@@ -833,7 +833,7 @@ function FieldInput({
             type="button"
             disabled={readOnly || rows.length >= maxRows}
             onClick={addRow}
-            className="text-caption-bold inline-flex items-center rounded-full border border-[var(--color-hairline)] bg-[var(--color-canvas)] px-3 py-1 text-[var(--color-charcoal)] hover:bg-[var(--color-surface-soft)] disabled:opacity-50"
+            className="border-border bg-card text-foreground hover:bg-muted inline-flex items-center rounded-full border px-3 py-1 text-xs font-semibold disabled:opacity-50"
           >
             + Add row
           </button>
@@ -861,21 +861,21 @@ function FieldInput({
       }
 
       return (
-        <div className="rounded-md border border-[var(--color-hairline)] bg-[var(--color-canvas)] p-3">
+        <div className="border-border bg-card rounded-md border p-3">
           {rows.length === 0 || columns.length === 0 ? (
-            <p className="text-caption text-[var(--color-stone)]">
+            <p className="text-muted-foreground text-xs">
               Configure rows and columns in the field settings.
             </p>
           ) : (
             <div className="overflow-x-auto">
-              <table className="text-caption">
+              <table className="text-xs">
                 <thead>
                   <tr>
                     <th className="px-2 py-1"></th>
                     {columns.map((c) => (
                       <th
                         key={c.key}
-                        className="px-2 py-1 font-medium text-[var(--color-charcoal)]"
+                        className="text-foreground px-2 py-1 font-medium"
                       >
                         {c.label}
                       </th>
@@ -885,7 +885,7 @@ function FieldInput({
                 <tbody>
                   {rows.map((r) => (
                     <tr key={r.key}>
-                      <td className="px-2 py-1 font-medium text-[var(--color-charcoal)]">
+                      <td className="text-foreground px-2 py-1 font-medium">
                         {r.label}
                       </td>
                       {columns.map((c) => {
@@ -900,8 +900,8 @@ function FieldInput({
                               className={
                                 "h-9 min-w-[44px] rounded-md border px-3 transition-colors " +
                                 (checked
-                                  ? "border-[var(--color-brand-blue)] bg-[var(--color-surface-featured)] text-[var(--color-brand-blue)]"
-                                  : "border-[var(--color-hairline-soft)] bg-[var(--color-canvas)] hover:bg-[var(--color-surface-soft)]")
+                                  ? "border-info bg-info/10 text-info"
+                                  : "border-border bg-card hover:bg-muted")
                               }
                             >
                               {(r.weight ?? 0) * (c.weight ?? 0) || ""}
@@ -916,9 +916,9 @@ function FieldInput({
             </div>
           )}
           {sel.score !== undefined ? (
-            <p className="text-caption mt-3 text-[var(--color-stone)]">
+            <p className="text-muted-foreground mt-3 text-xs">
               Score:{" "}
-              <span className="text-h5 text-[var(--color-ink)]">
+              <span className="text-foreground text-base font-semibold">
                 {sel.score}
               </span>
             </p>
@@ -1009,11 +1009,11 @@ function ServiceApprovers({
   ];
   let number = 0;
   return (
-    <div className="mt-3 rounded-lg border border-[var(--color-hairline-soft)] bg-[var(--color-surface-soft)] px-4 py-4">
-      <p className="text-body-sm-medium text-[var(--color-ink)]">
+    <div className="border-border bg-muted mt-3 rounded-lg border px-4 py-4">
+      <p className="text-foreground text-sm font-medium">
         Who will handle this request
       </p>
-      <p className="text-caption mt-0.5 text-[var(--color-stone)]">
+      <p className="text-muted-foreground mt-0.5 text-xs">
         Your request goes through these steps, in order.
       </p>
       <ol className="mt-4">
@@ -1028,32 +1028,32 @@ function ServiceApprovers({
               {!last ? (
                 <span
                   aria-hidden
-                  className="absolute top-7 bottom-0 left-[13px] w-px bg-[var(--color-hairline)]"
+                  className="bg-border absolute top-7 bottom-0 left-[13px] w-px"
                 />
               ) : null}
               <span
                 className={`relative z-[1] flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${
                   stage.skipped
-                    ? "border border-dashed border-[var(--color-hairline-strong)] bg-[var(--color-surface-soft)] text-[var(--color-stone)]"
+                    ? "border-input bg-muted text-muted-foreground border border-dashed"
                     : stage.warning
-                      ? "bg-[var(--color-coral-dark)] text-white"
-                      : "bg-[var(--color-ink)] text-[var(--color-canvas)]"
+                      ? "bg-destructive text-destructive-foreground"
+                      : "bg-foreground text-background"
                 }`}
               >
                 {stage.skipped ? "–" : number}
               </span>
               <div className="min-w-0 flex-1 pt-1">
                 <p
-                  className={`text-body-sm-medium ${
+                  className={`text-sm font-medium ${
                     stage.skipped
-                      ? "text-[var(--color-stone)]"
-                      : "text-[var(--color-ink)]"
+                      ? "text-muted-foreground"
+                      : "text-foreground"
                   }`}
                 >
                   {stage.title}
                 </p>
                 {stage.people.length > 1 ? (
-                  <p className="text-caption text-[var(--color-stone)]">
+                  <p className="text-muted-foreground text-xs">
                     Any one of them
                   </p>
                 ) : null}
@@ -1068,10 +1068,10 @@ function ServiceApprovers({
                   </div>
                 ) : (
                   <p
-                    className={`text-caption mt-1 ${
+                    className={`mt-1 text-xs ${
                       stage.warning
-                        ? "font-medium text-[var(--color-coral-dark)]"
-                        : "text-[var(--color-stone)]"
+                        ? "text-destructive font-medium"
+                        : "text-muted-foreground"
                     }`}
                   >
                     {stage.note ??
@@ -1098,11 +1098,11 @@ function PersonChip({ person }: { person: UserQuickRef }) {
   const chip = (
     <span
       title={person.name}
-      className="text-caption inline-flex max-w-full items-center gap-1.5 rounded-full border border-[var(--color-hairline)] bg-[var(--color-canvas)] py-0.5 pr-2.5 pl-0.5 text-[var(--color-ink)] transition-colors hover:border-[var(--color-hairline-strong)]"
+      className="border-border bg-card text-foreground hover:border-input inline-flex max-w-full items-center gap-1.5 rounded-full border py-0.5 pr-2.5 pl-0.5 text-xs transition-colors"
     >
       <span
         aria-hidden
-        className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[var(--color-hairline)] text-[9px] font-semibold text-[var(--color-charcoal)]"
+        className="bg-border text-foreground flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[9px] font-semibold"
       >
         {initialsOf(person.name)}
       </span>
@@ -1149,20 +1149,20 @@ function RequesterDetails({
   const identity = !!(nameField || emailField);
 
   return (
-    <div className="rounded-lg border border-[var(--color-hairline-soft)] bg-[var(--color-surface-soft)] px-4 py-3">
+    <div className="border-border bg-muted rounded-lg border px-4 py-3">
       {identity ? (
         <div className="flex items-center gap-3">
           <span
             aria-hidden
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--color-ink)] text-sm font-semibold text-[var(--color-canvas)]"
+            className="bg-foreground text-background flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-sm font-semibold"
           >
             {initialsOf(name || email || "?")}
           </span>
           <div className="min-w-0 flex-1">
-            <p className="text-caption text-[var(--color-stone)]">
+            <p className="text-muted-foreground text-xs">
               Requested by
             </p>
-            <p className="text-body-sm-medium truncate text-[var(--color-ink)]">
+            <p className="text-foreground truncate text-sm font-medium">
               {name || email ? (
                 <UserQuickCard
                   userId={requesterIdentity?.requesterUserId}
@@ -1173,13 +1173,13 @@ function RequesterDetails({
               )}
             </p>
             {name && email ? (
-              <p className="text-caption truncate text-[var(--color-stone)]">
+              <p className="text-muted-foreground truncate text-xs">
                 {email}
               </p>
             ) : null}
           </div>
           {stacked ? null : (
-            <span className="text-caption hidden shrink-0 text-[var(--color-stone)] sm:block">
+            <span className="text-muted-foreground hidden shrink-0 text-xs sm:block">
               From your account
             </span>
           )}
@@ -1188,9 +1188,7 @@ function RequesterDetails({
       {others.length > 0 ? (
         <dl
           className={`grid gap-x-6 gap-y-2 ${stacked ? "" : "sm:grid-cols-2"} ${
-            identity
-              ? "mt-3 border-t border-[var(--color-hairline-soft)] pt-3"
-              : ""
+            identity ? "border-border mt-3 border-t pt-3" : ""
           }`}
         >
           {others.map((f) => {
@@ -1199,14 +1197,14 @@ function RequesterDetails({
             const isManager = systemKey === "REQUESTER_MANAGER_NAME";
             return (
               <div key={f.key} className="min-w-0">
-                <dt className="text-caption text-[var(--color-stone)]">
+                <dt className="text-muted-foreground text-xs">
                   {f.label}
                 </dt>
                 <dd
-                  className={`text-body-sm-medium truncate ${
+                  className={`truncate text-sm font-medium ${
                     value
-                      ? "text-[var(--color-ink)]"
-                      : "font-normal text-[var(--color-stone)]"
+                      ? "text-foreground"
+                      : "text-muted-foreground font-normal"
                   }`}
                 >
                   {value ? (
@@ -1359,7 +1357,7 @@ function AccessServiceCombobox({
       <div
         className={
           inputBase +
-          " flex cursor-not-allowed items-center bg-[var(--color-surface-soft)] text-[var(--color-charcoal)]"
+          " bg-muted text-foreground flex cursor-not-allowed items-center"
         }
       >
         {selected?.label ?? (value || "—")}
@@ -1395,25 +1393,25 @@ function AccessServiceCombobox({
             <span
               className={
                 selected
-                  ? "truncate font-medium text-[var(--color-ink)]"
-                  : "truncate text-[var(--color-stone)]"
+                  ? "text-foreground truncate font-medium"
+                  : "text-muted-foreground truncate"
               }
             >
               {selected ? selected.label : "Select a service"}
             </span>
-            <ChevronsUpDown className="h-4 w-4 shrink-0 text-[var(--color-stone)]" />
+            <ChevronsUpDown className="text-muted-foreground h-4 w-4 shrink-0" />
           </button>
         </PopoverTrigger>
         <PopoverContent
           align="start"
-          className="z-[70] w-[--radix-popover-trigger-width] overflow-hidden rounded-lg border border-[var(--color-hairline-strong)] bg-[var(--color-canvas)] p-0 shadow-lg"
+          className="border-input bg-card z-[70] w-[--radix-popover-trigger-width] overflow-hidden rounded-lg border p-0 shadow-lg"
         >
-          <div className="relative border-b border-[var(--color-hairline-soft)] p-2">
-            <Search className="pointer-events-none absolute top-1/2 left-5 h-4 w-4 -translate-y-1/2 text-[var(--color-stone)]" />
+          <div className="border-border relative border-b p-2">
+            <Search className="text-muted-foreground pointer-events-none absolute top-1/2 left-5 h-4 w-4 -translate-y-1/2" />
             <input
               autoFocus
               type="text"
-              className="text-body-sm h-10 w-full rounded-md border border-[var(--color-hairline-strong)] bg-[var(--color-canvas)] pr-3 pl-9 text-[var(--color-ink)] outline-none focus:border-transparent focus:ring-2 focus:ring-[var(--color-brand-yellow)]"
+              className="border-input bg-card text-foreground focus:ring-ring h-10 w-full rounded-md border pr-3 pl-9 text-sm outline-none focus:border-transparent focus:ring-2"
               placeholder="Search by service name…"
               value={query}
               onChange={(e) => {
@@ -1429,12 +1427,12 @@ function AccessServiceCombobox({
           </div>
           <ul className="max-h-64 overflow-y-auto p-1">
             {loading ? (
-              <li className="text-body-sm flex items-center justify-center gap-2 px-3 py-8 text-[var(--color-stone)]">
+              <li className="text-muted-foreground flex items-center justify-center gap-2 px-3 py-8 text-sm">
                 <LoaderCircle className="h-4 w-4 animate-spin" />
                 Loading services…
               </li>
             ) : options.length === 0 ? (
-              <li className="text-body-sm px-3 py-8 text-center text-[var(--color-stone)]">
+              <li className="text-muted-foreground px-3 py-8 text-center text-sm">
                 {query ? "No matching services found" : "No services available"}
               </li>
             ) : (
@@ -1442,7 +1440,7 @@ function AccessServiceCombobox({
                 <li key={opt.id}>
                   <button
                     type="button"
-                    className="text-body-sm flex w-full cursor-pointer items-start gap-2 rounded-md px-3 py-2.5 text-left text-[var(--color-ink)] hover:bg-[var(--color-surface-soft)] focus:bg-[var(--color-surface-soft)] focus:outline-none"
+                    className="text-foreground hover:bg-muted focus:bg-muted flex w-full cursor-pointer items-start gap-2 rounded-md px-3 py-2.5 text-left text-sm focus:outline-none"
                     onClick={() => {
                       setResolved((prev) => ({ ...prev, [opt.id]: opt }));
                       onChange(opt.id);
@@ -1453,7 +1451,7 @@ function AccessServiceCombobox({
                     <Check
                       className={
                         value === opt.id
-                          ? "mt-0.5 h-4 w-4 shrink-0 text-[var(--color-brand-blue)]"
+                          ? "text-info mt-0.5 h-4 w-4 shrink-0"
                           : "mt-0.5 h-4 w-4 shrink-0 opacity-0"
                       }
                     />
@@ -1462,7 +1460,7 @@ function AccessServiceCombobox({
                         {opt.label}
                       </span>
                       {opt.publicMetadata.instructions ? (
-                        <span className="text-caption mt-0.5 line-clamp-2 block text-[var(--color-stone)]">
+                        <span className="text-muted-foreground mt-0.5 line-clamp-2 block text-xs">
                           {opt.publicMetadata.instructions}
                         </span>
                       ) : null}
@@ -1473,10 +1471,10 @@ function AccessServiceCombobox({
             )}
           </ul>
           {selected && (
-            <div className="border-t border-[var(--color-hairline-soft)] p-2">
+            <div className="border-border border-t p-2">
               <button
                 type="button"
-                className="text-caption flex w-full items-center justify-center gap-1.5 rounded-md px-3 py-2 text-[var(--color-coral-dark)] hover:bg-[var(--color-surface-soft)]"
+                className="text-destructive hover:bg-muted flex w-full items-center justify-center gap-1.5 rounded-md px-3 py-2 text-xs"
                 onClick={() => {
                   onChange("");
                   setOpen(false);
@@ -1508,8 +1506,8 @@ function AccessServiceCombobox({
         )
       ) : null}
       {instructions ? (
-        <div className="mt-2 rounded-md border border-[var(--color-hairline-soft)] bg-[var(--color-surface-soft)] px-3 py-2">
-          <p className="text-caption text-[var(--color-stone)]">
+        <div className="border-border bg-muted mt-2 rounded-md border px-3 py-2">
+          <p className="text-muted-foreground text-xs">
             {instructions}
           </p>
         </div>

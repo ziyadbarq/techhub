@@ -88,7 +88,7 @@ const criticalityColors: Record<string, string> = {
   CRITICAL: "border-red-500 bg-red-50 dark:bg-red-950",
   HIGH: "border-orange-500 bg-orange-50 dark:bg-orange-950",
   MEDIUM: "border-blue-500 bg-blue-50 dark:bg-blue-950",
-  LOW: "border-slate-400 bg-slate-50 dark:bg-slate-900",
+  LOW: "border-border bg-muted/60",
 };
 
 function CINodeComponent({ data }: { data: CINodeData }) {
@@ -221,7 +221,7 @@ export function CITopologyGraph({ ciId }: CITopologyGraphProps) {
       { label: "Critical", color: "bg-red-500" },
       { label: "High", color: "bg-orange-500" },
       { label: "Medium", color: "bg-blue-500" },
-      { label: "Low", color: "bg-slate-400" },
+      { label: "Low", color: "bg-muted-foreground/60" },
     ],
     [],
   );

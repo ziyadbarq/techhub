@@ -2,7 +2,8 @@ import Link from "next/link";
 
 import { ChevronRight, FileText } from "lucide-react";
 
-import { Badge, Card } from "@/components/design";
+import { Badge } from "@/components/ui/badge";
+import { Card } from "@/components/ui/card";
 import { RequestSearchInput } from "@/app/(dashboard)/workflows/requests/request-search-input";
 import { FEATURE_FLAGS } from "@/lib/features/feature-flag-keys";
 import { requireFeature } from "@/lib/features/server";
@@ -27,8 +28,8 @@ export default async function WorkflowFormsPage(props: {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <header className="space-y-1">
-          <h1 className="text-h1">Browse Forms</h1>
-          <p className="text-subtitle text-slate max-w-2xl">
+          <h1 className="text-3xl font-bold tracking-tight">Browse Forms</h1>
+          <p className="text-base text-muted-foreground max-w-2xl">
             Pick a request type to fill it out and send it for approval.
           </p>
         </header>
@@ -43,8 +44,8 @@ export default async function WorkflowFormsPage(props: {
       </div>
 
       {forms.length === 0 ? (
-        <Card>
-          <p className="text-body-md text-slate">
+        <Card className="p-5">
+          <p className="text-sm text-muted-foreground">
             {q
               ? `No forms match "${q}".`
               : "No published forms are available yet. An administrator can publish an active form from Workflow Admin to make it available here."}
@@ -73,9 +74,9 @@ export default async function WorkflowFormsPage(props: {
               </div>
               <div className="mt-auto flex items-center justify-between pt-5">
                 {f.publishedVersionId ? (
-                  <Badge tone="success">Published</Badge>
+                  <Badge variant="success">Published</Badge>
                 ) : (
-                  <Badge tone="neutral">Draft only</Badge>
+                  <Badge variant="outline">Draft only</Badge>
                 )}
                 <span className="flex items-center gap-1 text-sm font-medium">
                   Start

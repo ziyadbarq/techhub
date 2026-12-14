@@ -84,9 +84,11 @@ function Section({
   return (
     <section className="space-y-2.5">
       <div>
-        <h4 className="text-ink text-sm font-semibold">{title}</h4>
+        <h4 className="text-foreground text-sm font-semibold">{title}</h4>
         {hint ? (
-          <p className="text-stone mt-0.5 text-xs leading-5">{hint}</p>
+          <p className="text-muted-foreground mt-0.5 text-xs leading-5">
+            {hint}
+          </p>
         ) : null}
       </div>
       {children}
@@ -156,19 +158,19 @@ function OptionUsersEditor({
     );
   }
   return (
-    <ul className="divide-hairline-soft divide-y">
+    <ul className="divide-border divide-y">
       {options.map((option) => {
         const people = Array.isArray(mapping[option]) ? mapping[option] : [];
         const available = directory.users.filter((u) => !people.includes(u.id));
         return (
           <li key={option} className="space-y-1.5 py-2 first:pt-0 last:pb-0">
-            <p className="text-ink text-xs font-medium">{option}</p>
+            <p className="text-foreground text-xs font-medium">{option}</p>
             {people.length > 0 ? (
               <div className="flex flex-wrap gap-1">
                 {people.map((id) => (
                   <span
                     key={id}
-                    className="bg-surface text-ink border-hairline inline-flex items-center gap-1 rounded-full border py-0.5 pr-1 pl-2 text-[11px]"
+                    className="bg-muted text-foreground border-border inline-flex items-center gap-1 rounded-full border py-0.5 pr-1 pl-2 text-[11px]"
                   >
                     {nameOf(id)}
                     <button
@@ -180,7 +182,7 @@ function OptionUsersEditor({
                           people.filter((p) => p !== id),
                         )
                       }
-                      className="text-stone hover:text-coral-dark rounded-full p-0.5"
+                      className="text-muted-foreground hover:text-destructive rounded-full p-0.5"
                     >
                       <X className="h-3 w-3" />
                     </button>
@@ -188,7 +190,7 @@ function OptionUsersEditor({
                 ))}
               </div>
             ) : (
-              <p className="text-stone text-[11px]">
+              <p className="text-muted-foreground text-[11px]">
                 Nobody: choosing it adds no one.
               </p>
             )}
@@ -265,16 +267,16 @@ function AssigneeRow({
     );
 
   return (
-    <li className="border-hairline-soft bg-surface/40 space-y-2 rounded-lg border p-2.5">
+    <li className="border-border bg-muted/40 space-y-2 rounded-lg border p-2.5">
       <div className="flex items-start justify-between gap-2">
-        <p className="text-ink text-xs leading-5 font-medium">
+        <p className="text-foreground text-xs leading-5 font-medium">
           {describeAssignee(assignee, directory)}
         </p>
         <button
           type="button"
           onClick={onRemove}
           aria-label="Remove"
-          className="text-stone hover:text-coral-dark -m-1 rounded p-1"
+          className="text-muted-foreground hover:text-destructive -m-1 rounded p-1"
         >
           <X className="h-3.5 w-3.5" />
         </button>
@@ -479,17 +481,19 @@ export function StepSettings({
           <Icon className="h-4 w-4" strokeWidth={1.9} />
         </span>
         <div className="min-w-0 flex-1">
-          <p className="text-stone text-xs">
+          <p className="text-muted-foreground text-xs">
             {meta.title}
             {isFirst ? " · First step" : ""}
           </p>
-          <h3 className="text-ink truncate font-semibold">{stepName(step)}</h3>
+          <h3 className="text-foreground truncate font-semibold">
+            {stepName(step)}
+          </h3>
         </div>
         <button
           type="button"
           onClick={onClose}
           aria-label="Close step settings"
-          className="text-stone hover:text-ink rounded p-1"
+          className="text-muted-foreground hover:text-foreground rounded p-1"
         >
           <X className="h-4 w-4" />
         </button>
@@ -513,7 +517,7 @@ export function StepSettings({
           placeholder={stepName(step)}
           onChange={(event) => onChange({ ...step, name: event.target.value })}
         />
-        <p className="text-stone text-xs">
+        <p className="text-muted-foreground text-xs">
           Shown to approvers and on the request timeline.
         </p>
       </div>
@@ -554,7 +558,7 @@ export function StepSettings({
             <DropdownMenuTrigger asChild>
               <button
                 type="button"
-                className="border-hairline-strong text-ink hover:bg-surface inline-flex items-center gap-1.5 rounded-lg border border-dashed px-3 py-1.5 text-xs font-medium"
+                className="border-input text-foreground hover:bg-muted inline-flex items-center gap-1.5 rounded-lg border border-dashed px-3 py-1.5 text-xs font-medium"
               >
                 <Plus className="h-3.5 w-3.5" /> Add
               </button>
@@ -572,7 +576,9 @@ export function StepSettings({
                   className="flex-col items-start gap-0"
                 >
                   <span className="text-sm">{option.label}</span>
-                  <span className="text-stone text-xs">{option.hint}</span>
+                  <span className="text-muted-foreground text-xs">
+                    {option.hint}
+                  </span>
                 </DropdownMenuItem>
               ))}
             </DropdownMenuContent>
@@ -626,14 +632,14 @@ export function StepSettings({
                   className={cn(
                     "rounded-lg border px-3 py-2 text-left transition-colors",
                     active
-                      ? "border-ink bg-surface"
-                      : "border-hairline-soft hover:border-hairline-strong",
+                      ? "border-foreground bg-muted"
+                      : "border-border hover:border-input",
                   )}
                 >
-                  <span className="text-ink block text-xs font-semibold">
+                  <span className="text-foreground block text-xs font-semibold">
                     {rule.label}
                   </span>
-                  <span className="text-stone block text-[11px] leading-4">
+                  <span className="text-muted-foreground block text-[11px] leading-4">
                     {rule.hint}
                   </span>
                 </button>
@@ -642,7 +648,7 @@ export function StepSettings({
           </div>
           {config.multiAssigneePolicy === "QUORUM" ? (
             <div className="flex items-center gap-2 text-xs">
-              <span className="text-stone">At least</span>
+              <span className="text-muted-foreground">At least</span>
               <Input
                 type="number"
                 min={1}
@@ -655,7 +661,7 @@ export function StepSettings({
                 className="h-8 w-20"
                 aria-label="Approvals required"
               />
-              <span className="text-stone">approvals</span>
+              <span className="text-muted-foreground">approvals</span>
             </div>
           ) : null}
         </Section>
@@ -693,7 +699,7 @@ export function StepSettings({
                 {catalog.emailTemplates.map((template) => (
                   <SelectItem key={template.key} value={template.key}>
                     <span className="block text-sm">{template.subject}</span>
-                    <span className="text-stone block font-mono text-[11px]">
+                    <span className="text-muted-foreground block font-mono text-[11px]">
                       {template.key}
                     </span>
                   </SelectItem>
@@ -707,7 +713,7 @@ export function StepSettings({
           )}
           <Link
             href="/workflows/admin/email-templates"
-            className="text-stone hover:text-ink text-xs underline"
+            className="text-muted-foreground hover:text-foreground text-xs underline"
           >
             Manage email templates
           </Link>
@@ -765,7 +771,7 @@ export function StepSettings({
             />
           </div>
           <label className="flex items-center justify-between gap-3 text-xs">
-            <span className="text-stone">
+            <span className="text-muted-foreground">
               Stop the request if the call fails
             </span>
             <Switch
@@ -842,7 +848,7 @@ export function StepSettings({
             </SelectContent>
           </Select>
           <label className="flex items-center justify-between gap-3 text-xs">
-            <span className="text-stone">
+            <span className="text-muted-foreground">
               Wait until the sub-request finishes
             </span>
             <Switch
@@ -859,16 +865,16 @@ export function StepSettings({
         {step.type === "APPROVAL" ? (
           <>
             <div className="space-y-1.5">
-              <p className="text-stone text-xs font-medium">
+              <p className="text-muted-foreground text-xs font-medium">
                 When approved, go to
               </p>
               {routeSelect(next, (target) =>
                 onChange(withHappyNext(step, target)),
               )}
             </div>
-            <div className="border-hairline-soft rounded-lg border p-3">
+            <div className="border-border rounded-lg border p-3">
               <label className="flex items-center justify-between gap-3">
-                <span className="text-ink text-xs font-medium">
+                <span className="text-foreground text-xs font-medium">
                   Approvers can reject
                 </span>
                 <Switch
@@ -877,12 +883,12 @@ export function StepSettings({
                 />
               </label>
               {config.allowReject !== false ? (
-                <p className="text-stone mt-1.5 text-xs leading-5">
+                <p className="text-muted-foreground mt-1.5 text-xs leading-5">
                   A rejected request goes back to the requester to correct and
                   resubmit, as set in{" "}
                   <Link
                     href="/workflows/admin/rejection-policies"
-                    className="hover:text-ink underline"
+                    className="hover:text-foreground underline"
                   >
                     rejection policies
                   </Link>
@@ -893,12 +899,12 @@ export function StepSettings({
           </>
         ) : step.type === "CONDITIONAL_BRANCH" ? (
           <div className="space-y-1.5">
-            <p className="text-stone text-xs leading-5">
+            <p className="text-muted-foreground text-xs leading-5">
               {Array.isArray(config.branches) && config.branches.length > 0
                 ? `${config.branches.length} condition(s) are set. Edit conditions with “Draft with AI”.`
                 : "No conditions yet. Describe them with “Draft with AI”."}
             </p>
-            <p className="text-stone text-xs font-medium">
+            <p className="text-muted-foreground text-xs font-medium">
               When no condition matches, go to
             </p>
             <Select
@@ -929,7 +935,9 @@ export function StepSettings({
           </div>
         ) : (
           <div className="space-y-1.5">
-            <p className="text-stone text-xs font-medium">Then go to</p>
+            <p className="text-muted-foreground text-xs font-medium">
+              Then go to
+            </p>
             {routeSelect(next, (target) =>
               onChange(withHappyNext(step, target)),
             )}
@@ -937,12 +945,12 @@ export function StepSettings({
         )}
       </Section>
 
-      <div className="border-hairline-soft flex flex-wrap items-center gap-2 border-t pt-4">
+      <div className="border-border flex flex-wrap items-center gap-2 border-t pt-4">
         {!isFirst ? (
           <button
             type="button"
             onClick={onMakeFirst}
-            className="border-hairline-strong hover:bg-surface rounded-lg border px-3 py-1.5 text-xs font-medium"
+            className="border-input hover:bg-muted rounded-lg border px-3 py-1.5 text-xs font-medium"
           >
             Make this the first step
           </button>
@@ -952,7 +960,7 @@ export function StepSettings({
           onClick={() => onMove(-1)}
           disabled={index <= 0}
           aria-label="Move up in the list"
-          className="border-hairline-strong hover:bg-surface rounded-lg border p-1.5 disabled:opacity-40"
+          className="border-input hover:bg-muted rounded-lg border p-1.5 disabled:opacity-40"
         >
           <ArrowUp className="h-3.5 w-3.5" />
         </button>
@@ -961,7 +969,7 @@ export function StepSettings({
           onClick={() => onMove(1)}
           disabled={index === graph.steps.length - 1}
           aria-label="Move down in the list"
-          className="border-hairline-strong hover:bg-surface rounded-lg border p-1.5 disabled:opacity-40"
+          className="border-input hover:bg-muted rounded-lg border p-1.5 disabled:opacity-40"
         >
           <ArrowDown className="h-3.5 w-3.5" />
         </button>
@@ -975,7 +983,7 @@ export function StepSettings({
       </div>
 
       <Collapsible>
-        <CollapsibleTrigger className="text-stone hover:text-ink group inline-flex items-center gap-1 text-xs font-medium">
+        <CollapsibleTrigger className="text-muted-foreground hover:text-foreground group inline-flex items-center gap-1 text-xs font-medium">
           <ChevronDown className="h-3.5 w-3.5 transition-transform group-data-[state=open]:rotate-180" />
           Advanced
         </CollapsibleTrigger>
@@ -1001,7 +1009,7 @@ export function StepSettings({
                 if (onRename(clean)) setKeyDraft(clean);
                 else setKeyError("That key is already used.");
               }}
-              className="border-hairline-strong hover:bg-surface rounded-lg border px-3 text-xs font-medium disabled:opacity-40"
+              className="border-input hover:bg-muted rounded-lg border px-3 text-xs font-medium disabled:opacity-40"
             >
               Rename
             </button>
@@ -1009,7 +1017,7 @@ export function StepSettings({
           <p
             className={cn(
               "text-xs",
-              keyError ? "text-coral-dark" : "text-stone",
+              keyError ? "text-destructive" : "text-muted-foreground",
             )}
           >
             {keyError ??
@@ -1036,13 +1044,13 @@ function ServiceGate({
 }) {
   const enabled = value !== null;
   return (
-    <div className="border-hairline-soft space-y-2 rounded-lg border p-3">
+    <div className="border-border space-y-2 rounded-lg border p-3">
       <label className="flex items-start justify-between gap-3">
         <span>
-          <span className="text-ink block text-xs font-semibold">
+          <span className="text-foreground block text-xs font-semibold">
             Only when the chosen service requires it
           </span>
-          <span className="text-stone mt-0.5 block text-xs leading-5">
+          <span className="text-muted-foreground mt-0.5 block text-xs leading-5">
             Skipped for services whose catalog entry doesn&apos;t ask for
             manager approval. The request then continues as if approved.
           </span>
@@ -1076,7 +1084,7 @@ function ServiceGate({
           </p>
         )
       ) : serviceFields.length === 0 ? (
-        <p className="text-stone text-xs">
+        <p className="text-muted-foreground text-xs">
           Needs a service field (Lookup → Access Services) in the linked form.
         </p>
       ) : null}

@@ -185,9 +185,9 @@ export function KnowledgeBlocksView({
 export function CodeBlock({ code, lang }: { code: string; lang?: string }) {
   const [copied, setCopied] = useState(false);
   return (
-    <div className="overflow-hidden rounded-lg border bg-zinc-950 text-zinc-100 dark:bg-zinc-900">
+    <div className="bg-header text-header-foreground border-header-border overflow-hidden rounded-lg border">
       <div className="flex items-center justify-between border-b border-white/10 px-4 py-1.5">
-        <span className="font-mono text-[11px] tracking-wide text-zinc-400 uppercase">
+        <span className="text-header-muted font-mono text-[11px] tracking-wide uppercase">
           {lang || "code"}
         </span>
         <button
@@ -198,7 +198,7 @@ export function CodeBlock({ code, lang }: { code: string; lang?: string }) {
               setTimeout(() => setCopied(false), 1500);
             });
           }}
-          className="inline-flex items-center gap-1.5 rounded px-2 py-1 text-[11px] text-zinc-400 transition-colors hover:bg-white/10 hover:text-zinc-100"
+          className="text-header-muted hover:text-header-foreground inline-flex items-center gap-1.5 rounded px-2 py-1 text-[11px] transition-colors hover:bg-white/10"
         >
           {copied ? (
             <Check className="h-3.5 w-3.5" />

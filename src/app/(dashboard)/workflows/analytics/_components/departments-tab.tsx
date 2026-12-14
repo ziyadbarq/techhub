@@ -4,7 +4,7 @@ import { Building2, ExternalLink } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 
-import { Card } from "@/components/design";
+import { Card } from "@/components/ui/card";
 import { UserQuickList } from "@/components/workflows/user-quick-card";
 import {
   classifyEntrySeverity,
@@ -77,9 +77,9 @@ export function DepartmentsTab({
 
   if (departments.length === 0) {
     return (
-      <Card className="py-12 text-center">
-        <p className="text-body-md text-ink">No pending department backlog</p>
-        <p className="text-caption text-stone mt-1">
+      <Card className="p-5 py-12 text-center">
+        <p className="text-foreground text-sm">No pending department backlog</p>
+        <p className="text-muted-foreground mt-1 text-xs">
           Department backlog is grouped automatically from TechHub&apos;s
           Organization Units via assigned approvers.
         </p>
@@ -145,12 +145,12 @@ export function DepartmentsTab({
       {/* Selected department detail */}
       {selectedDept ? (
         <div className="space-y-4">
-          <Card className="flex flex-wrap items-center justify-between gap-4">
+          <Card className="flex flex-wrap items-center justify-between gap-4 p-5">
             <div className="space-y-1">
-              <h3 className="text-body-md-medium text-ink">
+              <h3 className="text-foreground text-sm font-medium">
                 {selectedDept.name}
               </h3>
-              <p className="text-caption text-stone">
+              <p className="text-muted-foreground text-xs">
                 {selectedDept.pendingCount} pending · Avg{" "}
                 {formatSmartBusinessDays(selectedDept.avgBusinessDays)} · Max{" "}
                 {formatSmartBusinessDays(selectedDept.maxBusinessDays)}

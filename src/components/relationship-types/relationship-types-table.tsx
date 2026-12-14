@@ -71,7 +71,7 @@ export function RelationshipTypesTable({
               </>
             ) : (
               <>
-                <ArrowRight className="h-4 w-4 text-gray-500" />
+                <ArrowRight className="h-4 w-4 text-muted-foreground" />
                 <span className="text-sm">Unidirectional</span>
               </>
             )}
@@ -87,7 +87,7 @@ export function RelationshipTypesTable({
         return isImpacting ? (
           <Check className="h-4 w-4 text-green-500" />
         ) : (
-          <X className="h-4 w-4 text-gray-400" />
+          <X className="h-4 w-4 text-muted-foreground" />
         );
       },
     },

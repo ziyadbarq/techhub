@@ -13,7 +13,7 @@ import {
   Sparkles,
 } from "lucide-react";
 
-import { confirm } from "@/components/design";
+import { confirm } from "@/components/ui/confirm-dialog";
 import { WorkflowAiAssistant } from "@/components/workflows/workflow-ai-assistant";
 import { formatTime } from "@/lib/utils/date-format";
 import { cn } from "@/lib/utils";
@@ -282,7 +282,7 @@ export function WorkflowBuilderClient({
 
   if (!loaded) {
     return (
-      <p className="text-stone flex items-center gap-2 text-sm">
+      <p className="text-muted-foreground flex items-center gap-2 text-sm">
         <Loader2 className="h-4 w-4 animate-spin" /> Loading the workflow…
       </p>
     );
@@ -291,7 +291,7 @@ export function WorkflowBuilderClient({
   const status = !definition.publishedVersionNumber
     ? {
         label: "Not published yet",
-        tone: "bg-zinc-100 text-zinc-700 dark:bg-white/10 dark:text-zinc-200",
+        tone: "bg-muted text-muted-foreground",
       }
     : unpublished
       ? {
@@ -309,14 +309,14 @@ export function WorkflowBuilderClient({
     <div className="space-y-5">
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
-          <p className="text-stone text-xs font-semibold tracking-[0.06em] uppercase">
+          <p className="text-muted-foreground text-xs font-semibold tracking-[0.06em] uppercase">
             Workflow
           </p>
-          <h1 className="text-ink mt-1 text-2xl font-semibold">
+          <h1 className="text-foreground mt-1 text-2xl font-semibold">
             {definition.name}
           </h1>
           {definition.description ? (
-            <p className="text-stone mt-1 max-w-2xl text-sm">
+            <p className="text-muted-foreground mt-1 max-w-2xl text-sm">
               {definition.description}
             </p>
           ) : null}
@@ -329,7 +329,7 @@ export function WorkflowBuilderClient({
             >
               {status.label}
             </span>
-            <span className="text-stone">
+            <span className="text-muted-foreground">
               {dirty ? (
                 <span className="inline-flex items-center gap-1.5 font-medium text-amber-700 dark:text-amber-300">
                   <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />{" "}
@@ -347,7 +347,7 @@ export function WorkflowBuilderClient({
           <button
             type="button"
             onClick={() => setAiOpen((v) => !v)}
-            className="border-hairline-strong hover:bg-surface inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-sm font-medium"
+            className="border-input hover:bg-muted inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-sm font-medium"
           >
             <Sparkles className="h-4 w-4" /> Draft with AI
           </button>
@@ -355,7 +355,7 @@ export function WorkflowBuilderClient({
             type="button"
             onClick={() => void save()}
             disabled={!!busy || !dirty}
-            className="border-hairline-strong hover:bg-surface rounded-lg border px-3 py-2 text-sm font-medium disabled:opacity-50"
+            className="border-input hover:bg-muted rounded-lg border px-3 py-2 text-sm font-medium disabled:opacity-50"
           >
             {busy === "save" ? "Saving…" : "Save draft"}
           </button>
@@ -370,7 +370,7 @@ export function WorkflowBuilderClient({
                   ? "Everything is already published."
                   : undefined
             }
-            className="bg-ink text-canvas rounded-lg px-4 py-2 text-sm font-semibold transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
+            className="bg-foreground text-background rounded-lg px-4 py-2 text-sm font-semibold transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
           >
             {busy === "publish" ? "Publishing…" : "Publish"}
           </button>
@@ -424,7 +424,7 @@ export function WorkflowBuilderClient({
       <div
         role="tablist"
         aria-label="Workflow sections"
-        className="border-hairline-soft flex gap-1 border-b"
+        className="border-border flex gap-1 border-b"
       >
         {(
           [
@@ -440,17 +440,19 @@ export function WorkflowBuilderClient({
             onClick={() => setTab(key)}
             className={cn(
               "relative px-3 py-2 text-sm font-medium transition-colors",
-              tab === key ? "text-ink" : "text-stone hover:text-ink",
+              tab === key
+                ? "text-foreground"
+                : "text-muted-foreground hover:text-foreground",
             )}
           >
             {label}
             {key === "fields" && linkedForms.length > 0 ? (
-              <span className="bg-surface text-stone ml-1.5 rounded-full px-1.5 py-0.5 text-[10px] font-semibold">
+              <span className="bg-muted text-muted-foreground ml-1.5 rounded-full px-1.5 py-0.5 text-[10px] font-semibold">
                 {linkedForms.length}
               </span>
             ) : null}
             {tab === key ? (
-              <span className="bg-ink absolute right-0 -bottom-px left-0 h-0.5" />
+              <span className="bg-foreground absolute right-0 -bottom-px left-0 h-0.5" />
             ) : null}
           </button>
         ))}
@@ -460,7 +462,7 @@ export function WorkflowBuilderClient({
         <FieldStateTab linkedForms={linkedForms} steps={graph.steps} />
       ) : (
         <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
-          <div className="border-hairline bg-surface/40 rounded-2xl border bg-[radial-gradient(circle,var(--color-hairline-strong)_1px,transparent_1px)] [background-size:20px_20px] px-4 py-10 sm:px-8">
+          <div className="border-border bg-muted/40 rounded-2xl border bg-[radial-gradient(circle,var(--border)_1px,transparent_1px)] [background-size:20px_20px] px-4 py-10 sm:px-8">
             {graph.steps.length === 0 ? (
               <EmptyPath
                 onTemplate={(id) => {
@@ -482,7 +484,7 @@ export function WorkflowBuilderClient({
             )}
           </div>
 
-          <aside className="border-hairline bg-canvas rounded-2xl border p-5 lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto">
+          <aside className="border-border bg-card rounded-2xl border p-5 lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto">
             {selected ? (
               <StepSettings
                 key={selected.key}
@@ -535,7 +537,9 @@ function Overview({
   return (
     <div className="space-y-6">
       <section>
-        <h3 className="text-ink text-sm font-semibold">Before you publish</h3>
+        <h3 className="text-foreground text-sm font-semibold">
+          Before you publish
+        </h3>
         {issues.length === 0 ? (
           <p className="mt-2 flex items-center gap-2 text-sm text-emerald-700 dark:text-emerald-400">
             <CheckCircle2 className="h-4 w-4" /> Everything is in place.
@@ -548,10 +552,10 @@ function Overview({
                   type="button"
                   disabled={!issue.stepKey}
                   onClick={() => issue.stepKey && onSelect(issue.stepKey)}
-                  className="hover:bg-surface flex w-full items-start gap-2 rounded-lg px-2 py-1.5 text-left text-xs leading-5 disabled:hover:bg-transparent"
+                  className="hover:bg-muted flex w-full items-start gap-2 rounded-lg px-2 py-1.5 text-left text-xs leading-5 disabled:hover:bg-transparent"
                 >
                   <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-700 dark:text-amber-300" />
-                  <span className="text-ink">{issue.message}</span>
+                  <span className="text-foreground">{issue.message}</span>
                 </button>
               </li>
             ))}
@@ -560,14 +564,16 @@ function Overview({
       </section>
 
       <section>
-        <h3 className="text-ink text-sm font-semibold">How a request moves</h3>
-        <ul className="text-stone mt-2 space-y-2 text-xs leading-5">
+        <h3 className="text-foreground text-sm font-semibold">
+          How a request moves
+        </h3>
+        <ul className="text-muted-foreground mt-2 space-y-2 text-xs leading-5">
           <li className="flex gap-2">
             <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-700 dark:text-emerald-400" />
             When a step is approved or done, it goes to the next step you chose.
           </li>
           <li className="flex gap-2">
-            <CornerUpLeft className="text-coral-dark mt-0.5 h-3.5 w-3.5 shrink-0" />
+            <CornerUpLeft className="text-destructive mt-0.5 h-3.5 w-3.5 shrink-0" />
             When it is rejected, it returns to the requester to correct and
             resubmit.
           </li>
@@ -576,19 +582,19 @@ function Overview({
             When there is no next step, the request is completed.
           </li>
         </ul>
-        <p className="text-stone mt-3 text-xs">
+        <p className="text-muted-foreground mt-3 text-xs">
           {graph.steps.length} step{graph.steps.length === 1 ? "" : "s"}. Click
           a step to change it, or{" "}
-          <span className="text-ink font-medium">+</span> to add one.
+          <span className="text-foreground font-medium">+</span> to add one.
         </p>
       </section>
 
       <section>
-        <h3 className="text-ink text-sm font-semibold">
+        <h3 className="text-foreground text-sm font-semibold">
           Forms using this workflow
         </h3>
         {linkedForms.length === 0 ? (
-          <p className="text-stone mt-2 text-xs">
+          <p className="text-muted-foreground mt-2 text-xs">
             No form uses it yet. Link it from a form&apos;s settings.
           </p>
         ) : (
@@ -597,9 +603,10 @@ function Overview({
               <li key={form.id}>
                 <Link
                   href={`/workflows/admin/forms/${form.id}`}
-                  className="text-ink hover:bg-surface flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm"
+                  className="text-foreground hover:bg-muted flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm"
                 >
-                  <FileText className="text-stone h-4 w-4" /> {form.name}
+                  <FileText className="text-muted-foreground h-4 w-4" />{" "}
+                  {form.name}
                 </Link>
               </li>
             ))}
@@ -619,10 +626,10 @@ function EmptyPath({
 }) {
   return (
     <div className="mx-auto max-w-2xl text-center">
-      <h2 className="text-ink text-lg font-semibold">
+      <h2 className="text-foreground text-lg font-semibold">
         How should requests be handled?
       </h2>
-      <p className="text-stone mt-1 text-sm">
+      <p className="text-muted-foreground mt-1 text-sm">
         Start from a common path, then adjust it.
       </p>
       <div className="mt-6 grid gap-3 text-left sm:grid-cols-3">
@@ -631,12 +638,12 @@ function EmptyPath({
             key={template.id}
             type="button"
             onClick={() => onTemplate(template.id)}
-            className="border-hairline bg-canvas hover:border-ink rounded-xl border p-4 transition-colors"
+            className="border-border bg-card hover:border-foreground rounded-xl border p-4 transition-colors"
           >
-            <span className="text-ink block text-sm font-semibold">
+            <span className="text-foreground block text-sm font-semibold">
               {template.name}
             </span>
-            <span className="text-stone mt-1 block text-xs leading-5">
+            <span className="text-muted-foreground mt-1 block text-xs leading-5">
               {template.description}
             </span>
           </button>

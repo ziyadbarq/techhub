@@ -27,7 +27,11 @@ import {
 } from "@/lib/workflows/builder/graph";
 import type { StepPeople } from "@/lib/workflows/step-people";
 
-import { STEP_STATUS, STEP_TYPE_TONE, TONE } from "./tones";
+import {
+  BADGE_TONE_CLASSES as TONE,
+  STEP_STATUS,
+  STEP_TYPE_TONE,
+} from "@/lib/utils/status-colors";
 import { UserQuickCard, UserQuickList } from "./user-quick-card";
 
 interface StepNode {
@@ -87,7 +91,7 @@ export function WorkflowGraph({
 }) {
   if (!graph?.steps?.length) {
     return (
-      <p className="text-body-sm text-[var(--color-stone)]">
+      <p className="text-muted-foreground text-sm">
         No workflow definition to render.
       </p>
     );
@@ -120,7 +124,7 @@ export function WorkflowGraph({
                   "absolute top-7 bottom-0 left-[13px] w-px",
                   done
                     ? "bg-emerald-600/40 dark:bg-emerald-400/40"
-                    : "bg-[var(--color-hairline)]",
+                    : "bg-border",
                 )}
               />
             ) : null}
@@ -134,8 +138,8 @@ export function WorkflowGraph({
                     : isActive
                       ? "bg-blue-600 text-white ring-4 ring-blue-600/15 dark:bg-blue-500"
                       : skipped
-                        ? "border border-dashed border-[var(--color-hairline-strong)] text-[var(--color-stone)]"
-                        : "border border-[var(--color-hairline-strong)] bg-[var(--color-canvas)] text-[var(--color-stone)]",
+                        ? "border-input text-muted-foreground border border-dashed"
+                        : "border-input bg-card text-muted-foreground border",
               )}
             >
               {done ? (
@@ -150,10 +154,10 @@ export function WorkflowGraph({
               <div className="flex items-center gap-2">
                 <p
                   className={cn(
-                    "text-body-sm-medium truncate",
+                    "truncate text-sm font-medium",
                     upcoming || skipped
-                      ? "text-[var(--color-stone)]"
-                      : "text-[var(--color-ink)]",
+                      ? "text-muted-foreground"
+                      : "text-foreground",
                   )}
                 >
                   {stepName(asStepDef(step))}
@@ -165,7 +169,7 @@ export function WorkflowGraph({
                 ) : null}
               </div>
               {skipped ? (
-                <p className="text-caption mt-0.5 text-[var(--color-stone)]">
+                <p className="text-muted-foreground mt-0.5 text-xs">
                   Not needed for this request
                 </p>
               ) : people?.[step.key] ? (
@@ -214,7 +218,7 @@ export function WorkflowGraph({
                     "absolute top-9 bottom-0 left-[17px] w-0.5 rounded-full",
                     done
                       ? "bg-emerald-600/40 dark:bg-emerald-400/40"
-                      : "bg-[var(--color-hairline)]",
+                      : "bg-border",
                   )}
                 />
               ) : null}
@@ -228,8 +232,8 @@ export function WorkflowGraph({
                       : isActive
                         ? "bg-blue-600 text-white ring-4 ring-blue-600/15 dark:bg-blue-500"
                         : skipped
-                          ? "border border-dashed border-[var(--color-hairline-strong)] bg-[var(--color-canvas)] text-[var(--color-stone)]"
-                          : "border border-[var(--color-hairline-strong)] bg-[var(--color-canvas)] text-[var(--color-stone)]",
+                          ? "border-input bg-card text-muted-foreground border border-dashed"
+                          : "border-input bg-card text-muted-foreground border",
                 )}
               >
                 {done ? (
@@ -245,16 +249,16 @@ export function WorkflowGraph({
                   "min-w-0 flex-1 rounded-lg px-4 py-3",
                   isActive
                     ? "bg-blue-50 ring-1 ring-blue-600/25 dark:bg-blue-400/10 dark:ring-blue-400/30"
-                    : "bg-[var(--color-surface-soft)]",
+                    : "bg-muted",
                 )}
               >
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                   <p
                     className={cn(
-                      "text-body-md min-w-0 font-medium",
+                      "min-w-0 text-sm font-medium",
                       upcoming || skipped
-                        ? "text-[var(--color-stone)]"
-                        : "text-[var(--color-ink)]",
+                        ? "text-muted-foreground"
+                        : "text-foreground",
                     )}
                   >
                     {stepName(asStepDef(step))}
@@ -268,14 +272,14 @@ export function WorkflowGraph({
                     {state.label}
                   </span>
                   {when ? (
-                    <span className="text-caption ml-auto text-[var(--color-stone)]">
+                    <span className="text-muted-foreground ml-auto text-xs">
                       {done ? "" : "Since "}
                       {format(new Date(when), "EEE d MMM, HH:mm")}
                     </span>
                   ) : null}
                 </div>
                 {skipped ? (
-                  <p className="text-caption mt-1 text-[var(--color-stone)]">
+                  <p className="text-muted-foreground mt-1 text-xs">
                     Not needed for this request
                   </p>
                 ) : people?.[step.key] ? (
@@ -311,23 +315,23 @@ export function WorkflowGraph({
                 isActive
                   ? "border-blue-600 bg-blue-50 dark:border-blue-400 dark:bg-blue-400/10"
                   : isCompleted
-                    ? "border-[var(--color-hairline-soft)] bg-[var(--color-surface-soft)]"
+                    ? "border-border bg-muted"
                     : isFailed
                       ? "border-rose-300 bg-rose-50 dark:border-rose-400/40 dark:bg-rose-400/10"
-                      : "border-[var(--color-hairline)] bg-[var(--color-canvas)]",
+                      : "border-border bg-card",
               )}
             >
               {/* Row 1 — number + step name + first-step / status pills */}
               <div className="flex min-w-0 items-center gap-3">
                 <span
                   className={cn(
-                    "text-caption-bold inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full",
+                    "inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold",
                     STEP_TYPE_TONE[step.type] ?? TONE.neutral,
                   )}
                 >
                   {i + 1}
                 </span>
-                <span className="text-body-sm-medium min-w-0 flex-1 truncate text-[var(--color-ink)]">
+                <span className="text-foreground min-w-0 flex-1 truncate text-sm font-medium">
                   {stepName(def)}
                 </span>
                 <div className="flex shrink-0 items-center gap-1.5">
@@ -350,7 +354,7 @@ export function WorkflowGraph({
               </div>
 
               {/* Row 2 — type */}
-              <p className="text-caption mt-1.5 pl-11 text-[var(--color-stone)]">
+              <p className="text-muted-foreground mt-1.5 pl-11 text-xs">
                 {STEP_TYPE_LABEL[def.type] ?? step.type}
               </p>
 
@@ -360,7 +364,7 @@ export function WorkflowGraph({
               ) : null}
 
               {/* Row 4 — where it goes */}
-              <div className="text-caption mt-1 space-y-0.5 pl-11 text-[var(--color-stone)]">
+              <div className="text-muted-foreground mt-1 space-y-0.5 pl-11 text-xs">
                 {status === "SKIPPED" ? (
                   <p>Not needed for this request, so it was skipped.</p>
                 ) : step.type === "APPROVAL" ? (
@@ -368,14 +372,12 @@ export function WorkflowGraph({
                     <p className="flex items-center gap-1.5">
                       <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
                       If approved →{" "}
-                      <span className="text-[var(--color-ink)]">
-                        {nameOf(next)}
-                      </span>
+                      <span className="text-foreground">{nameOf(next)}</span>
                     </p>
                     <p className="flex items-center gap-1.5">
                       <CornerUpLeft className="h-3.5 w-3.5 text-rose-600 dark:text-rose-400" />
                       If rejected →{" "}
-                      <span className="text-[var(--color-ink)]">
+                      <span className="text-foreground">
                         Back to the requester
                       </span>
                     </p>
@@ -383,9 +385,7 @@ export function WorkflowGraph({
                 ) : next ? (
                   <p>
                     Then →{" "}
-                    <span className="text-[var(--color-ink)]">
-                      {nameOf(next)}
-                    </span>
+                    <span className="text-foreground">{nameOf(next)}</span>
                   </p>
                 ) : (
                   <p className="flex items-center gap-1.5">
@@ -396,7 +396,7 @@ export function WorkflowGraph({
               </div>
             </div>
             {i < sorted.length - 1 ? (
-              <div className="my-0.5 ml-4 h-3 w-px bg-[var(--color-hairline)]" />
+              <div className="bg-border my-0.5 ml-4 h-3 w-px" />
             ) : null}
           </li>
         );
@@ -417,12 +417,12 @@ function StepPeopleLine({
     if (people.actors.length === 0) {
       return people.assigned.length > 0 ? (
         <p
-          className={`text-caption mt-1 flex items-start gap-1.5 ${indent} text-[var(--color-stone)]`}
+          className={`text-muted-foreground mt-1 flex items-start gap-1.5 text-xs ${indent}`}
         >
           <Users className="mt-0.5 h-3.5 w-3.5 shrink-0" />
           <span>
             Assigned to{" "}
-            <span className="text-[var(--color-ink)]">
+            <span className="text-foreground">
               <UserQuickList users={people.assigned} />
             </span>
           </span>
@@ -431,7 +431,7 @@ function StepPeopleLine({
     }
     return (
       <div
-        className={`text-caption mt-1 space-y-0.5 ${indent} text-[var(--color-stone)]`}
+        className={`text-muted-foreground mt-1 space-y-0.5 text-xs ${indent}`}
       >
         {people.actors.map((actor, index) => (
           <p
@@ -443,7 +443,7 @@ function StepPeopleLine({
             <UserQuickCard
               userId={actor.id}
               name={actor.name}
-              className="font-medium text-[var(--color-ink)]"
+              className="text-foreground font-medium"
             />
             {actor.asFormOwner ? (
               <span className="rounded-full bg-amber-100 px-1.5 py-px text-[10px] font-semibold text-amber-900 dark:bg-amber-400/15 dark:text-amber-200">
@@ -459,13 +459,13 @@ function StepPeopleLine({
   if (people.state === "waiting") {
     return (
       <p
-        className={`text-caption mt-1 flex items-start gap-1.5 ${indent} text-[var(--color-stone)]`}
+        className={`text-muted-foreground mt-1 flex items-start gap-1.5 text-xs ${indent}`}
       >
         <Hourglass className="mt-0.5 h-3.5 w-3.5 shrink-0 text-blue-600 dark:text-blue-400" />
         {people.assigned.length > 0 ? (
           <span title={people.assigned.map((p) => p.name).join(", ")}>
             Waiting for{" "}
-            <span className="font-medium text-[var(--color-ink)]">
+            <span className="text-foreground font-medium">
               <UserQuickList users={people.assigned} />
             </span>
           </span>
@@ -481,12 +481,12 @@ function StepPeopleLine({
   if (people.expected.length === 0) return null;
   return (
     <p
-      className={`text-caption mt-1 flex items-start gap-1.5 ${indent} text-[var(--color-stone)]`}
+      className={`text-muted-foreground mt-1 flex items-start gap-1.5 text-xs ${indent}`}
     >
       <Users className="mt-0.5 h-3.5 w-3.5 shrink-0" />
       <span title={people.expected.map((p) => p.name).join(", ")}>
         Goes to{" "}
-        <span className="text-[var(--color-ink)]">
+        <span className="text-foreground">
           <UserQuickList users={people.expected} />
         </span>
       </span>

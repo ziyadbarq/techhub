@@ -1,6 +1,7 @@
 import Link from "next/link";
 
-import { Badge, LinkButton } from "@/components/design";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import {
   WORKFLOW_EMAILS,
   isWorkflowEmailKey,
@@ -85,8 +86,8 @@ export default async function WorkflowEmailsPage(props: PageProps) {
   return (
     <div className="space-y-6">
       <header className="space-y-1">
-        <h1 className="text-h2">Workflow emails</h1>
-        <p className="text-subtitle text-slate max-w-2xl">
+        <h1 className="text-3xl font-bold tracking-tight">Workflow emails</h1>
+        <p className="text-muted-foreground max-w-2xl text-base">
           Turn each email on or off, and review what was sent. Off stops the
           email only — people still see the in-app notification.
         </p>
@@ -120,8 +121,8 @@ export default async function WorkflowEmailsPage(props: PageProps) {
 
             <div className="overflow-x-auto rounded-lg border">
               <table className="min-w-full text-left text-sm">
-                <thead className="border-b border-[var(--color-hairline-soft)] bg-[var(--color-surface-soft)]">
-                  <tr className="text-micro-uppercase text-stone">
+                <thead className="border-border bg-muted border-b">
+                  <tr className="text-muted-foreground text-xs font-medium uppercase">
                     <th className="px-4 py-3 font-medium">When</th>
                     <th className="px-4 py-3 font-medium">Email</th>
                     <th className="px-4 py-3 font-medium">To</th>
@@ -145,10 +146,10 @@ export default async function WorkflowEmailsPage(props: PageProps) {
                     rows.map((row) => (
                       <tr
                         key={row.id}
-                        className="border-b border-[var(--color-hairline-soft)] align-top last:border-0 hover:bg-[var(--color-surface-soft)]/50"
+                        className="border-border hover:bg-muted/50 border-b align-top last:border-0"
                       >
                         <td className="px-4 py-3 whitespace-nowrap">
-                          <p className="text-ink">
+                          <p className="text-foreground">
                             {riyadhShortDay(row.createdAt)}
                           </p>
                           <p className="text-muted-foreground text-xs tabular-nums">
@@ -156,7 +157,7 @@ export default async function WorkflowEmailsPage(props: PageProps) {
                           </p>
                         </td>
                         <td className="max-w-[20rem] px-4 py-3">
-                          <p className="text-ink font-medium">
+                          <p className="text-foreground font-medium">
                             {emailLabel(row.templateKey)}
                           </p>
                           <p
@@ -167,7 +168,7 @@ export default async function WorkflowEmailsPage(props: PageProps) {
                           </p>
                         </td>
                         <td className="px-4 py-3">
-                          <p className="text-ink font-medium">
+                          <p className="text-foreground font-medium">
                             {row.user.name || row.user.email}
                           </p>
                           <p className="text-muted-foreground text-xs">
@@ -188,11 +189,11 @@ export default async function WorkflowEmailsPage(props: PageProps) {
                         </td>
                         <td className="max-w-[16rem] px-4 py-3">
                           {row.emailStatus === "SENT" ? (
-                            <Badge tone="success">Sent</Badge>
+                            <Badge variant="success">Sent</Badge>
                           ) : row.emailStatus === "FAILED" ? (
                             <div className="space-y-1">
                               <div className="flex items-center gap-2">
-                                <Badge tone="danger">Not sent</Badge>
+                                <Badge variant="danger">Not sent</Badge>
                                 <RetryEmailButton notificationId={row.id} />
                               </div>
                               {row.emailError ? (
@@ -227,22 +228,14 @@ export default async function WorkflowEmailsPage(props: PageProps) {
                 </span>
                 <div className="flex gap-2">
                   {page > 1 ? (
-                    <LinkButton
-                      href={pageHref(page - 1)}
-                      variant="ghost"
-                      size="sm"
-                    >
-                      ← Newer
-                    </LinkButton>
+                    <Button asChild variant="ghost" size="sm">
+                      <Link href={pageHref(page - 1)}>← Newer</Link>
+                    </Button>
                   ) : null}
                   {page < pages ? (
-                    <LinkButton
-                      href={pageHref(page + 1)}
-                      variant="ghost"
-                      size="sm"
-                    >
-                      Older →
-                    </LinkButton>
+                    <Button asChild variant="ghost" size="sm">
+                      <Link href={pageHref(page + 1)}>Older →</Link>
+                    </Button>
                   ) : null}
                 </div>
               </nav>

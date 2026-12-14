@@ -1,6 +1,9 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 
-import { AnimatedCount, Card, LinkButton } from "@/components/design";
+import { AnimatedCount } from "@/components/ui/animated-count";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { AutoRefresh } from "@/components/workflows/auto-refresh";
 import { PERMISSIONS } from "@/core/domain/value-objects/permission-key";
 import { getUserNotificationsPage } from "@/interface-adapters/queries/workflow-notifications.query";
@@ -70,8 +73,10 @@ export default async function NotificationsPage(props: PageProps) {
       <AutoRefresh intervalMs={20_000} />
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div className="space-y-1">
-          <h1 className="text-h2">TechHub Notifications</h1>
-          <p className="text-subtitle text-slate">
+          <h1 className="text-3xl font-bold tracking-tight">
+            TechHub Notifications
+          </h1>
+          <p className="text-base text-muted-foreground">
             {unreadCount > 0 ? (
               <>
                 <AnimatedCount value={unreadCount} /> unread
@@ -82,20 +87,22 @@ export default async function NotificationsPage(props: PageProps) {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <LinkButton
-            href={buildHref({ unread: false })}
-            variant={!onlyUnread ? "primary" : "ghost"}
+          <Button
+            asChild
+            variant={!onlyUnread ? "default" : "ghost"}
             size="sm"
           >
-            All
-          </LinkButton>
-          <LinkButton
-            href={buildHref({ unread: true })}
-            variant={onlyUnread ? "primary" : "ghost"}
+            <Link href={buildHref({ unread: false })}>All</Link>
+          </Button>
+          <Button
+            asChild
+            variant={onlyUnread ? "default" : "ghost"}
             size="sm"
           >
-            Unread ({unreadCount})
-          </LinkButton>
+            <Link href={buildHref({ unread: true })}>
+              Unread ({unreadCount})
+            </Link>
+          </Button>
           {unreadCount > 0 ? <NotificationsActions /> : null}
         </div>
       </header>
@@ -103,8 +110,8 @@ export default async function NotificationsPage(props: PageProps) {
       <NotificationPreferencesPanel initial={preferenceRows} />
 
       {notifications.length === 0 ? (
-        <Card>
-          <p className="text-body-md text-slate">
+        <Card className="p-5">
+          <p className="text-sm text-muted-foreground">
             {onlyUnread ? "No unread notifications." : "No notifications yet."}
           </p>
         </Card>
@@ -141,22 +148,18 @@ export default async function NotificationsPage(props: PageProps) {
           </span>
           <div className="flex gap-2">
             {page > 1 ? (
-              <LinkButton
-                href={buildHref({ unread: onlyUnread, page: page - 1 })}
-                variant="ghost"
-                size="sm"
-              >
-                ← Newer
-              </LinkButton>
+              <Button asChild variant="ghost" size="sm">
+                <Link href={buildHref({ unread: onlyUnread, page: page - 1 })}>
+                  ← Newer
+                </Link>
+              </Button>
             ) : null}
             {page < pages ? (
-              <LinkButton
-                href={buildHref({ unread: onlyUnread, page: page + 1 })}
-                variant="ghost"
-                size="sm"
-              >
-                Older →
-              </LinkButton>
+              <Button asChild variant="ghost" size="sm">
+                <Link href={buildHref({ unread: onlyUnread, page: page + 1 })}>
+                  Older →
+                </Link>
+              </Button>
             ) : null}
           </div>
         </nav>

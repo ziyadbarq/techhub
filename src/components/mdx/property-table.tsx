@@ -102,7 +102,7 @@ export function Property({
         </code>
 
         {/* Type badge */}
-        <span className="text-muted-foreground rounded bg-slate-100 px-2 py-0.5 font-mono text-xs dark:bg-slate-800">
+        <span className="text-muted-foreground rounded bg-muted px-2 py-0.5 font-mono text-xs">
           {type}
         </span>
 

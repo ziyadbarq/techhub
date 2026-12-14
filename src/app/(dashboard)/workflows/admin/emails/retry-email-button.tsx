@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 
-import { Button } from "@/components/design";
+import { Button } from "@/components/ui/button";
 
 export function RetryEmailButton({
   notificationId,

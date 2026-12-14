@@ -33,14 +33,14 @@ export function AddStepMenu({
             type="button"
             aria-label={label}
             title={label}
-            className="border-hairline-strong bg-canvas text-stone hover:border-ink hover:text-ink focus-visible:ring-ink/20 flex h-7 w-7 items-center justify-center rounded-full border shadow-sm transition-colors focus-visible:ring-2 focus-visible:outline-none"
+            className="border-input bg-card text-muted-foreground hover:border-foreground hover:text-foreground focus-visible:ring-foreground/20 flex h-7 w-7 items-center justify-center rounded-full border shadow-sm transition-colors focus-visible:ring-2 focus-visible:outline-none"
           >
             <Plus className="h-3.5 w-3.5" />
           </button>
         ) : (
           <button
             type="button"
-            className="bg-ink text-canvas inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition-opacity hover:opacity-90"
+            className="bg-foreground text-background inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition-opacity hover:opacity-90"
           >
             <Plus className="h-4 w-4" /> {label}
           </button>
@@ -50,7 +50,7 @@ export function AddStepMenu({
         {STEP_GROUPS.map((group, index) => (
           <div key={group}>
             {index > 0 ? <DropdownMenuSeparator /> : null}
-            <DropdownMenuLabel className="text-stone px-2 pt-1.5 pb-1 text-[11px] font-semibold tracking-[0.05em] uppercase">
+            <DropdownMenuLabel className="text-muted-foreground px-2 pt-1.5 pb-1 text-[11px] font-semibold tracking-[0.05em] uppercase">
               {group}
             </DropdownMenuLabel>
             {Object.values(STEP_META)
@@ -72,10 +72,10 @@ export function AddStepMenu({
                       <Icon className="h-3.5 w-3.5" strokeWidth={1.9} />
                     </span>
                     <span className="min-w-0">
-                      <span className="text-ink block text-sm font-medium">
+                      <span className="text-foreground block text-sm font-medium">
                         {meta.title}
                       </span>
-                      <span className="text-stone block text-xs leading-5">
+                      <span className="text-muted-foreground block text-xs leading-5">
                         {meta.description}
                       </span>
                     </span>

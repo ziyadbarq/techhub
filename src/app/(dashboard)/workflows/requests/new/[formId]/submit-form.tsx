@@ -4,7 +4,8 @@ import { Check } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, useSyncExternalStore } from "react";
 
-import { Button, Card } from "@/components/design";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import {
   FormRenderer,
   type RequesterIdentityIds,
@@ -203,13 +204,13 @@ export function SubmitRequestForm({
   }
 
   const errorBox = error ? (
-    <p className="text-body-sm rounded-md border border-[var(--color-brand-red-dark)] bg-[var(--color-brand-red)]/40 px-3 py-2 text-[var(--color-coral-dark)]">
+    <p className="border-destructive/40 bg-destructive/10 text-destructive rounded-md border px-3 py-2 text-sm">
       {error}
     </p>
   ) : null;
   const unavailableBox =
     !error && (unavailable.length > 0 || missingWorkflowLineManager) ? (
-      <p className="text-body-sm rounded-md border border-[var(--color-brand-red-dark)] bg-[var(--color-brand-red)]/40 px-3 py-2 text-[var(--color-coral-dark)]">
+      <p className="border-destructive/40 bg-destructive/10 text-destructive rounded-md border px-3 py-2 text-sm">
         {unavailable.length > 0
           ? `Required requester information is unavailable: ${unavailable.map((f) => f.label).join(", ")}. Contact your administrator.`
           : "You cannot submit this request because you do not have an active line manager assigned in your profile. Contact your administrator."}
@@ -219,7 +220,7 @@ export function SubmitRequestForm({
     <Button
       onClick={handleSubmit}
       disabled={submitting || !canSubmit}
-      variant="primary"
+      variant="default"
       title={
         canSubmit
           ? undefined
@@ -238,7 +239,7 @@ export function SubmitRequestForm({
 
   return (
     <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start lg:gap-8">
-      <Card size="feature" className="min-w-0">
+      <Card className="min-w-0 p-6">
         <FormRenderer
           schema={schema}
           // The submission's own field states (perStepFieldState.SUBMIT), as
@@ -275,7 +276,7 @@ export function SubmitRequestForm({
           {unavailableBox}
           {submitButton}
           {toAnswer.length > 0 ? (
-            <p className="text-caption text-[var(--color-stone)]">
+            <p className="text-muted-foreground text-xs">
               To submit, answer:{" "}
               {toAnswer.map((f, i) => (
                 <span key={f.key}>
@@ -283,7 +284,7 @@ export function SubmitRequestForm({
                   <button
                     type="button"
                     onClick={() => goTo(f.key)}
-                    className="text-[var(--color-charcoal)] underline underline-offset-2"
+                    className="text-foreground underline underline-offset-2"
                   >
                     {f.label}
                   </button>
@@ -299,20 +300,20 @@ export function SubmitRequestForm({
         // while scrolling; only the details under it scroll, and only when
         // they are taller than the screen.
         <aside className="sticky top-20 flex max-h-[calc(100vh-6rem)] flex-col gap-4">
-          <div className="shrink-0 rounded-lg border border-[var(--color-hairline)] bg-[var(--color-canvas)] p-4 shadow-sm">
+          <div className="border-border bg-card shrink-0 rounded-lg border p-4 shadow-sm">
             <div className="flex items-baseline justify-between gap-2">
-              <p className="text-body-sm-medium text-[var(--color-ink)]">
+              <p className="text-foreground text-sm font-medium">
                 {remaining.length === 0
                   ? "Ready to submit"
                   : `${remaining.length} required ${remaining.length === 1 ? "field" : "fields"} left`}
               </p>
-              <p className="text-caption text-[var(--color-stone)]">
+              <p className="text-muted-foreground text-xs">
                 {answered.length}/{requiredShown.length}
               </p>
             </div>
-            <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[var(--color-surface-soft)]">
+            <div className="bg-muted mt-2 h-1.5 overflow-hidden rounded-full">
               <div
-                className="h-full rounded-full bg-[var(--color-ink)] transition-[width] duration-300"
+                className="bg-foreground h-full rounded-full transition-[width] duration-300"
                 style={{
                   width: `${requiredShown.length ? (answered.length / requiredShown.length) * 100 : 100}%`,
                 }}
@@ -323,14 +324,14 @@ export function SubmitRequestForm({
                 {remaining.slice(0, MAX_LISTED).map((f) => (
                   <li key={f.key}>
                     {f.type === "SYSTEM_FIELD" ? (
-                      <span className="text-caption block px-1.5 py-1 text-[var(--color-charcoal)]">
+                      <span className="text-foreground block px-1.5 py-1 text-xs">
                         {f.label} (unavailable)
                       </span>
                     ) : (
                       <button
                         type="button"
                         onClick={() => goTo(f.key)}
-                        className="text-caption w-full truncate rounded px-1.5 py-1 text-left text-[var(--color-charcoal)] hover:bg-[var(--color-surface-soft)] hover:text-[var(--color-ink)]"
+                        className="text-foreground hover:bg-muted w-full truncate rounded px-1.5 py-1 text-left text-xs"
                       >
                         {f.label}
                       </button>
@@ -338,13 +339,13 @@ export function SubmitRequestForm({
                   </li>
                 ))}
                 {remaining.length > MAX_LISTED ? (
-                  <li className="text-caption px-1.5 py-1 text-[var(--color-stone)]">
+                  <li className="text-muted-foreground px-1.5 py-1 text-xs">
                     and {remaining.length - MAX_LISTED} more
                   </li>
                 ) : null}
               </ul>
             ) : (
-              <p className="text-caption mt-3 flex items-center gap-1.5 text-[var(--color-stone)]">
+              <p className="text-muted-foreground mt-3 flex items-center gap-1.5 text-xs">
                 <Check className="h-3.5 w-3.5" /> All required fields are
                 complete.
               </p>

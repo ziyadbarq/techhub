@@ -5,6 +5,26 @@ import reactCompiler from "eslint-plugin-react-compiler";
 import tseslint from "typescript-eslint";
 import globals from "globals";
 
+// Retired design-system layers — included in every no-restricted-imports rule
+// block so layer-specific rules never shadow these bans.
+const RETIRED_DESIGN_IMPORT_PATTERNS = [
+  {
+    group: ["@/components/design", "@/components/design/*"],
+    message:
+      "'@/components/design' has been retired. Import primitives from '@/components/ui/*' instead.",
+  },
+  {
+    group: ["@/lib/theme", "@/lib/theme/*"],
+    message:
+      "'@/lib/theme' has been retired. Use Tailwind utilities backed by CSS tokens in 'src/app/globals.css'.",
+  },
+  {
+    group: ["@/components/workflows/tones"],
+    message:
+      "'@/components/workflows/tones' has been retired. Import status and step tones from '@/lib/utils/status-colors'.",
+  },
+];
+
 export default [
   {
     ignores: [
@@ -90,7 +110,7 @@ export default [
           prefer: "type-imports",
         },
       ],
-      // Prevent imports from @prisma/client (use @/generated/prisma instead)
+      // Prevent imports from @prisma/client and retired design-system layers
       "@typescript-eslint/no-restricted-imports": [
         "error",
         {
@@ -100,6 +120,7 @@ export default [
               message:
                 "Import from '@/generated/prisma' (browser-safe) or '@/generated/prisma/server' (server-only). See PRISMA_GUIDE.md.",
             },
+            ...RETIRED_DESIGN_IMPORT_PATTERNS,
           ],
         },
       ],
@@ -134,6 +155,7 @@ export default [
               message:
                 "Import from '@/generated/prisma' (browser-safe) or '@/generated/prisma/enums'. See PRISMA_GUIDE.md.",
             },
+            ...RETIRED_DESIGN_IMPORT_PATTERNS,
           ],
         },
       ],
@@ -295,6 +317,7 @@ export default [
               message:
                 "Presentation should depend on controllers/queries, not core or infrastructure directly.",
             },
+            ...RETIRED_DESIGN_IMPORT_PATTERNS,
           ],
         },
       ],

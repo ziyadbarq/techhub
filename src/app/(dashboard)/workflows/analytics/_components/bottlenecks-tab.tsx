@@ -15,7 +15,7 @@ import {
   YAxis,
 } from "recharts";
 
-import { Card } from "@/components/design";
+import { Card } from "@/components/ui/card";
 import {
   formatBusinessDaysCompact,
   formatSmartBusinessDays,
@@ -43,9 +43,9 @@ export function BottlenecksTab({
 
   if (bottlenecks.length === 0) {
     return (
-      <Card className="py-12 text-center">
-        <p className="text-body-md text-ink">No active workflow bottlenecks</p>
-        <p className="text-caption text-stone mt-1">
+      <Card className="p-5 py-12 text-center">
+        <p className="text-foreground text-sm">No active workflow bottlenecks</p>
+        <p className="text-muted-foreground mt-1 text-xs">
           All workflow steps are currently clear with zero pending items.
         </p>
       </Card>
@@ -70,13 +70,13 @@ export function BottlenecksTab({
   return (
     <div className="space-y-6">
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-[1.5fr_0.8fr]">
-        <Card>
+        <Card className="p-5">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h3 className="text-body-md-medium text-ink">
+              <h3 className="text-foreground text-sm font-medium">
                 Pending volume & delay heat by step
               </h3>
-              <p className="text-caption text-stone">
+              <p className="text-muted-foreground text-xs">
                 Sorted by weighted severity score (volume + avg delay + max
                 delay)
               </p>
@@ -160,12 +160,12 @@ export function BottlenecksTab({
           </div>
         </Card>
 
-        <Card className="space-y-3">
+        <Card className="space-y-3 p-5">
           <div>
-            <h3 className="text-body-md-medium text-ink">
+            <h3 className="text-foreground text-sm font-medium">
               Top bottleneck hotspots
             </h3>
-            <p className="text-caption text-stone">
+            <p className="text-muted-foreground text-xs">
               Click any step to inspect its pending queue
             </p>
           </div>
@@ -208,10 +208,10 @@ export function BottlenecksTab({
 
       <Card className="overflow-hidden p-0">
         <div className="border-b px-5 py-4">
-          <h3 className="text-body-md-medium text-ink">
+          <h3 className="text-foreground text-sm font-medium">
             Step Bottleneck Heatmap
           </h3>
-          <p className="text-caption text-stone">
+          <p className="text-muted-foreground text-xs">
             Combines active backlog aging with historical completed-step cycle
             time (Riyadh business days)
           </p>

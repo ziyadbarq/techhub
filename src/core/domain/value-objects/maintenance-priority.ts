@@ -33,7 +33,7 @@ export function getMaintenancePriorityLabel(
 export function getPriorityBadgeColor(priority: MaintenancePriority): string {
   const colors: Record<MaintenancePriority, string> = {
     [MaintenancePriority.LOW]:
-      "bg-gray-500/10 text-gray-700 dark:text-gray-400 border-gray-500/20",
+      "bg-muted text-muted-foreground border-border",
     [MaintenancePriority.MEDIUM]:
       "bg-blue-500/10 text-blue-700 dark:text-blue-400 border-blue-500/20",
     [MaintenancePriority.HIGH]:

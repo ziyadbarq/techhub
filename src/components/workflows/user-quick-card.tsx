@@ -156,7 +156,7 @@ export function UserQuickCard({
           type="button"
           onClick={(e) => e.stopPropagation()}
           className={cn(
-            "inline cursor-pointer rounded-sm text-left underline decoration-current/40 decoration-dotted underline-offset-4 transition-colors hover:decoration-solid focus-visible:ring-2 focus-visible:ring-[var(--color-brand-blue)] focus-visible:outline-none",
+            "focus-visible:ring-ring inline cursor-pointer rounded-sm text-left underline decoration-current/40 decoration-dotted underline-offset-4 transition-colors hover:decoration-solid focus-visible:ring-2 focus-visible:outline-none",
             className,
           )}
         >
@@ -166,19 +166,17 @@ export function UserQuickCard({
       <PopoverContent
         align={align}
         onClick={(e) => e.stopPropagation()}
-        className="z-[80] w-80 rounded-lg border border-[var(--color-hairline-strong)] bg-[var(--color-canvas)] p-4 shadow-lg"
+        className="border-input bg-card z-[80] w-80 rounded-lg border p-4 shadow-lg"
       >
         {loading ? (
-          <div className="flex items-center gap-2 py-3 text-sm text-[var(--color-stone)]">
+          <div className="text-muted-foreground flex items-center gap-2 py-3 text-sm">
             <LoaderCircle className="h-4 w-4 animate-spin" />
             <span>Loading details…</span>
           </div>
         ) : failed || !data ? (
           <div className="space-y-1">
-            <p className="text-body-sm-medium text-[var(--color-ink)]">
-              {name}
-            </p>
-            <p className="text-caption text-[var(--color-stone)]">
+            <p className="text-foreground text-sm font-medium">{name}</p>
+            <p className="text-muted-foreground text-xs">
               Unable to load user details.
             </p>
           </div>
@@ -187,13 +185,13 @@ export function UserQuickCard({
             <div className="flex items-center gap-3">
               <span
                 aria-hidden
-                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--color-ink)] text-xs font-semibold text-[var(--color-canvas)]"
+                className="bg-foreground text-background flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-xs font-semibold"
               >
                 {initialsOf(data.name)}
               </span>
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-1.5">
-                  <p className="text-body-sm-medium truncate text-[var(--color-ink)]">
+                  <p className="text-foreground truncate text-sm font-medium">
                     {data.name}
                   </p>
                   {!data.isActive ? (
@@ -203,17 +201,17 @@ export function UserQuickCard({
                   ) : null}
                 </div>
                 {data.title ? (
-                  <p className="text-caption truncate text-[var(--color-stone)]">
+                  <p className="text-muted-foreground truncate text-xs">
                     {data.title}
                   </p>
                 ) : null}
               </div>
             </div>
 
-            <dl className="space-y-2 border-t border-[var(--color-hairline-soft)] pt-3 text-xs">
+            <dl className="border-border space-y-2 border-t pt-3 text-xs">
               {data.email ? (
-                <div className="flex items-center gap-2 text-[var(--color-charcoal)]">
-                  <Mail className="h-3.5 w-3.5 shrink-0 text-[var(--color-stone)]" />
+                <div className="text-foreground flex items-center gap-2">
+                  <Mail className="text-muted-foreground h-3.5 w-3.5 shrink-0" />
                   <a
                     href={`mailto:${data.email}`}
                     className="min-w-0 flex-1 truncate hover:underline"
@@ -224,7 +222,7 @@ export function UserQuickCard({
                     type="button"
                     onClick={() => copyEmail(data.email!)}
                     title="Copy email"
-                    className="shrink-0 rounded p-1 text-[var(--color-stone)] hover:bg-[var(--color-surface-soft)] hover:text-[var(--color-ink)]"
+                    className="text-muted-foreground hover:bg-muted hover:text-foreground shrink-0 rounded p-1"
                   >
                     {copied ? (
                       <Check className="h-3.5 w-3.5 text-emerald-600" />
@@ -236,31 +234,31 @@ export function UserQuickCard({
               ) : null}
 
               {data.title ? (
-                <div className="flex items-center gap-2 text-[var(--color-charcoal)]">
-                  <Briefcase className="h-3.5 w-3.5 shrink-0 text-[var(--color-stone)]" />
+                <div className="text-foreground flex items-center gap-2">
+                  <Briefcase className="text-muted-foreground h-3.5 w-3.5 shrink-0" />
                   <span className="min-w-0 truncate">{data.title}</span>
                 </div>
               ) : null}
 
               {data.department ? (
-                <div className="flex items-center gap-2 text-[var(--color-charcoal)]">
-                  <Building2 className="h-3.5 w-3.5 shrink-0 text-[var(--color-stone)]" />
+                <div className="text-foreground flex items-center gap-2">
+                  <Building2 className="text-muted-foreground h-3.5 w-3.5 shrink-0" />
                   <span className="min-w-0 truncate">{data.department}</span>
                 </div>
               ) : null}
 
               {!data.hasPerson ? (
-                <p className="text-[11px] text-[var(--color-stone)]">
+                <p className="text-muted-foreground text-[11px]">
                   No directory profile linked to this account.
                 </p>
               ) : null}
             </dl>
 
             {data.profileUrl ? (
-              <div className="border-t border-[var(--color-hairline-soft)] pt-2.5">
+              <div className="border-border border-t pt-2.5">
                 <Link
                   href={data.profileUrl}
-                  className="text-caption-bold inline-flex items-center gap-1.5 text-[var(--color-brand-blue)] hover:underline"
+                  className="text-info inline-flex items-center gap-1.5 text-xs font-semibold hover:underline"
                 >
                   View full profile
                   <ExternalLink className="h-3 w-3" />
@@ -303,13 +301,13 @@ export function UserQuickList({
             className={itemClassName}
           />
           {user.delegatedFrom ? (
-            <span className="font-normal text-[var(--color-stone)]">
+            <span className="text-muted-foreground font-normal">
               {" "}
               (delegated from{" "}
               <UserQuickCard
                 userId={user.delegatedFrom.id}
                 name={user.delegatedFrom.name}
-                className="text-[var(--color-charcoal)]"
+                className="text-foreground"
               />
               )
             </span>
@@ -332,19 +330,19 @@ export function UserQuickList({
             <PopoverContent
               align="start"
               onClick={(e) => e.stopPropagation()}
-              className="z-[75] w-64 rounded-lg border border-[var(--color-hairline-strong)] bg-[var(--color-canvas)] p-2 shadow-lg"
+              className="border-input bg-card z-[75] w-64 rounded-lg border p-2 shadow-lg"
             >
               <ul className="space-y-1">
                 {rest.map((user, index) => (
                   <li
                     key={`${user.id ?? user.personId ?? user.name}-${index}`}
-                    className="rounded px-2 py-1 text-xs hover:bg-[var(--color-surface-soft)]"
+                    className="hover:bg-muted rounded px-2 py-1 text-xs"
                   >
                     <UserQuickCard
                       userId={user.id}
                       personId={user.personId}
                       name={user.name}
-                      className="font-medium text-[var(--color-ink)]"
+                      className="text-foreground font-medium"
                     />
                   </li>
                 ))}

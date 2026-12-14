@@ -44,7 +44,7 @@ function Connector({
     >
       <span
         aria-hidden="true"
-        className="bg-hairline-strong absolute inset-y-0 left-1/2 w-px -translate-x-1/2"
+        className="bg-border absolute inset-y-0 left-1/2 w-px -translate-x-1/2"
       />
       <span className="relative">
         <AddStepMenu onAdd={onAdd} label={addLabel} />
@@ -67,9 +67,9 @@ function RouteLine({
   return (
     <p className="flex items-center gap-1.5 text-xs">
       <Icon className={cn("h-3.5 w-3.5 shrink-0", tone)} />
-      <span className="text-stone">{label}</span>
-      <ArrowRight className="text-stone h-3 w-3 shrink-0" />
-      <span className="text-ink truncate font-medium">{target}</span>
+      <span className="text-muted-foreground">{label}</span>
+      <ArrowRight className="text-muted-foreground h-3 w-3 shrink-0" />
+      <span className="text-foreground truncate font-medium">{target}</span>
     </p>
   );
 }
@@ -114,10 +114,10 @@ function StepCard({
       onClick={onSelect}
       aria-pressed={selected}
       className={cn(
-        "bg-canvas group w-full rounded-xl border p-4 text-left shadow-sm transition-all",
+        "bg-card group w-full rounded-xl border p-4 text-left shadow-sm transition-all",
         selected
-          ? "border-ink ring-ink/10 ring-4"
-          : "border-hairline hover:border-hairline-strong",
+          ? "border-foreground ring-foreground/10 ring-4"
+          : "border-border hover:border-input",
         unreachable && !selected && "opacity-60",
       )}
     >
@@ -132,14 +132,14 @@ function StepCard({
         </span>
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
-            <span className="text-stone font-mono text-[11px]">
+            <span className="text-muted-foreground font-mono text-[11px]">
               {index + 1}
             </span>
-            <h3 className="text-ink truncate text-[15px] font-semibold">
+            <h3 className="text-foreground truncate text-[15px] font-semibold">
               {stepName(step)}
             </h3>
           </div>
-          <p className="text-stone mt-0.5 text-xs">
+          <p className="text-muted-foreground mt-0.5 text-xs">
             {meta.title}
             {step.type === "APPROVAL" &&
             typeof step.config.onlyWhenServiceRequiresManagerApproval ===
@@ -159,7 +159,7 @@ function StepCard({
               : `${issues.length} issues`}
           </span>
         ) : unreachable ? (
-          <span className="bg-surface text-stone shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold">
+          <span className="bg-muted text-muted-foreground shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold">
             Not connected
           </span>
         ) : null}
@@ -167,16 +167,16 @@ function StepCard({
 
       {HUMAN_STEP_TYPES.has(step.type) ? (
         <p className="mt-3 flex items-center gap-1.5 text-xs">
-          <UserRound className="text-stone h-3.5 w-3.5 shrink-0" />
+          <UserRound className="text-muted-foreground h-3.5 w-3.5 shrink-0" />
           {who ? (
-            <span className="text-ink truncate">{who}</span>
+            <span className="text-foreground truncate">{who}</span>
           ) : (
             <span className="font-medium text-amber-700 dark:text-amber-300">
               Nobody assigned yet
             </span>
           )}
           {step.type === "APPROVAL" && who ? (
-            <span className="text-stone shrink-0">
+            <span className="text-muted-foreground shrink-0">
               ·{" "}
               {approvalRuleLabel(
                 step.config.multiAssigneePolicy,
@@ -187,7 +187,7 @@ function StepCard({
         </p>
       ) : null}
 
-      <div className="border-hairline-soft mt-3 space-y-1.5 border-t pt-3">
+      <div className="border-border mt-3 space-y-1.5 border-t pt-3">
         {step.type === "APPROVAL" ? (
           <>
             <RouteLine
@@ -199,7 +199,7 @@ function StepCard({
             {step.config.allowReject !== false ? (
               <RouteLine
                 icon={CornerUpLeft}
-                tone="text-coral-dark"
+                tone="text-destructive"
                 label="If rejected"
                 target="Back to the requester"
               />
@@ -216,7 +216,7 @@ function StepCard({
                 <RouteLine
                   key={i}
                   icon={GitBranch}
-                  tone="text-coral-dark"
+                  tone="text-destructive"
                   label={`Condition ${i + 1}`}
                   target={nameOf(branch.goTo ?? null)}
                 />
@@ -224,7 +224,7 @@ function StepCard({
             )}
             <RouteLine
               icon={ArrowRight}
-              tone="text-stone"
+              tone="text-muted-foreground"
               label="Otherwise"
               target={nameOf(
                 typeof step.config.default === "string"
@@ -236,7 +236,7 @@ function StepCard({
         ) : (
           <RouteLine
             icon={ArrowRight}
-            tone="text-stone"
+            tone="text-muted-foreground"
             label="Then"
             target={nameOf(next)}
           />
@@ -274,7 +274,7 @@ export function WorkflowPath({
   return (
     <div className="mx-auto flex w-full max-w-xl flex-col">
       <div className="flex justify-center">
-        <span className="bg-ink text-canvas inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold shadow-sm">
+        <span className="bg-foreground text-background inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold shadow-sm">
           <Send className="h-3.5 w-3.5" /> Request submitted
         </span>
       </div>

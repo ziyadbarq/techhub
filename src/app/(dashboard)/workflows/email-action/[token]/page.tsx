@@ -1,6 +1,8 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 
-import { Card, LinkButton } from "@/components/design";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { peekEmailActionToken } from "@/interface-adapters/queries/workflow-email-action.query";
 import { getCurrentUserId } from "@/lib/auth/session";
 import { FEATURE_FLAGS } from "@/lib/features/feature-flag-keys";
@@ -27,15 +29,17 @@ export default async function WorkflowEmailActionPage({
   if (!(await isFeatureEnabled(FEATURE_FLAGS.WORKFLOW_ENGINE))) {
     return (
       <div className="mx-auto max-w-lg py-10">
-        <Card className="space-y-4">
-          <h1 className="text-h3 text-ink">Requests are switched off</h1>
-          <p className="text-body-sm text-slate">
+        <Card className="space-y-4 p-5">
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">
+            Requests are switched off
+          </h1>
+          <p className="text-sm text-muted-foreground">
             The workflow engine is currently disabled. Contact an administrator
             to enable it.
           </p>
-          <LinkButton href="/dashboard" variant="secondary" size="sm">
-            Back to dashboard
-          </LinkButton>
+          <Button asChild variant="outline" size="sm">
+            <Link href="/dashboard">Back to dashboard</Link>
+          </Button>
         </Card>
       </div>
     );
@@ -46,14 +50,16 @@ export default async function WorkflowEmailActionPage({
   if (!details) {
     return (
       <div className="mx-auto max-w-lg py-10">
-        <Card className="space-y-4">
-          <h1 className="text-h3 text-ink">Link not valid</h1>
-          <p className="text-body-sm text-slate">
+        <Card className="space-y-4 p-5">
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">
+            Link not valid
+          </h1>
+          <p className="text-sm text-muted-foreground">
             This link isn&apos;t valid. Open your inbox in TechHub instead.
           </p>
-          <LinkButton href="/workflows/inbox" variant="secondary" size="sm">
-            Open inbox
-          </LinkButton>
+          <Button asChild variant="outline" size="sm">
+            <Link href="/workflows/inbox">Open inbox</Link>
+          </Button>
         </Card>
       </div>
     );
@@ -62,16 +68,18 @@ export default async function WorkflowEmailActionPage({
   if (details.userId !== userId) {
     return (
       <div className="mx-auto max-w-lg py-10">
-        <Card className="space-y-4">
-          <h1 className="text-h3 text-ink">This link isn&apos;t for you</h1>
-          <p className="text-body-sm text-slate">
+        <Card className="space-y-4 p-5">
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">
+            This link isn&apos;t for you
+          </h1>
+          <p className="text-sm text-muted-foreground">
             It was sent to someone else, so it can&apos;t be used from your
             account. If it&apos;s for you, sign in with the account it was sent
             to.
           </p>
-          <LinkButton href="/workflows/inbox" variant="secondary" size="sm">
-            Open inbox
-          </LinkButton>
+          <Button asChild variant="outline" size="sm">
+            <Link href="/workflows/inbox">Open inbox</Link>
+          </Button>
         </Card>
       </div>
     );
@@ -91,37 +99,41 @@ export default async function WorkflowEmailActionPage({
 
     return (
       <div className="mx-auto max-w-lg py-10">
-        <Card className="space-y-4">
-          <h1 className="text-h3 text-ink">{title}</h1>
-          <p className="text-body-sm text-slate">{message}</p>
-          <dl className="border-hairline-soft grid grid-cols-[120px_1fr] gap-x-3 gap-y-2 border-t pt-4 text-sm">
+        <Card className="space-y-4 p-5">
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">
+            {title}
+          </h1>
+          <p className="text-sm text-muted-foreground">{message}</p>
+          <dl className="border-border grid grid-cols-[120px_1fr] gap-x-3 gap-y-2 border-t pt-4 text-sm">
             {details.referenceNumber ? (
               <>
-                <dt className="text-stone">Reference</dt>
-                <dd className="text-ink font-medium">
+                <dt className="text-muted-foreground">Reference</dt>
+                <dd className="text-foreground font-medium">
                   {details.referenceNumber}
                 </dd>
               </>
             ) : null}
             {details.formName ? (
               <>
-                <dt className="text-stone">Request</dt>
-                <dd className="text-ink font-medium">{details.formName}</dd>
+                <dt className="text-muted-foreground">Request</dt>
+                <dd className="text-foreground font-medium">
+                  {details.formName}
+                </dd>
               </>
             ) : null}
             {details.requesterName ? (
               <>
-                <dt className="text-stone">Requested by</dt>
-                <dd className="text-ink font-medium">
+                <dt className="text-muted-foreground">Requested by</dt>
+                <dd className="text-foreground font-medium">
                   {details.requesterName}
                 </dd>
               </>
             ) : null}
           </dl>
           <div className="pt-2">
-            <LinkButton href={requestHref} variant="primary" size="sm">
-              Open request in TechHub
-            </LinkButton>
+            <Button asChild variant="default" size="sm">
+              <Link href={requestHref}>Open request in TechHub</Link>
+            </Button>
           </div>
         </Card>
       </div>

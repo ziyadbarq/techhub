@@ -3,7 +3,10 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-import { Badge, Button, Card, confirm } from "@/components/design";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { confirm } from "@/components/ui/confirm-dialog";
 
 type RecipientKind = "REQUESTER" | "STEP_ASSIGNEES" | "WATCHERS" | "ROLE";
 
@@ -192,7 +195,7 @@ export function NotificationBindingsClient({
   return (
     <div className="space-y-6">
       {error ? (
-        <div className="bg-brand-red/40 text-body-sm text-coral-dark rounded-md border border-(--color-brand-red-dark) px-3 py-2">
+        <div className="bg-destructive/10 text-destructive border-destructive/40 rounded-md border px-3 py-2 text-sm">
           {error}
         </div>
       ) : null}
@@ -200,8 +203,8 @@ export function NotificationBindingsClient({
       <Card className="overflow-hidden p-0">
         <div className="overflow-x-auto">
           <table className="min-w-full text-left">
-            <thead className="border-hairline-soft bg-surface-soft border-b">
-              <tr className="text-micro-uppercase text-stone">
+            <thead className="border-border bg-muted border-b">
+              <tr className="text-muted-foreground text-xs font-medium uppercase">
                 <th className="px-5 py-3">Event</th>
                 <th className="px-5 py-3">Email template</th>
                 <th className="px-5 py-3">Recipients</th>
@@ -214,7 +217,7 @@ export function NotificationBindingsClient({
                 <tr>
                   <td
                     colSpan={5}
-                    className="text-body-sm text-stone px-5 py-8 text-center"
+                    className="text-muted-foreground px-5 py-8 text-center text-sm"
                   >
                     No notifications attached to this form yet.
                   </td>
@@ -223,18 +226,18 @@ export function NotificationBindingsClient({
                 bindings.map((b) => (
                   <tr
                     key={b.id}
-                    className="border-hairline-soft border-b last:border-0"
+                    className="border-border border-b last:border-0"
                   >
-                    <td className="text-body-sm-medium text-ink px-5 py-3">
+                    <td className="text-foreground px-5 py-3 text-sm font-medium">
                       {eventLabel(b.event)}
-                      <p className="text-caption text-stone font-mono">
+                      <p className="text-muted-foreground font-mono text-xs">
                         {b.event}
                       </p>
                     </td>
-                    <td className="text-body-sm text-charcoal px-5 py-3 font-mono">
+                    <td className="text-foreground px-5 py-3 font-mono text-sm">
                       {b.emailTemplateKey}
                     </td>
-                    <td className="text-body-sm text-charcoal px-5 py-3">
+                    <td className="text-foreground px-5 py-3 text-sm">
                       {recipientLabel(b)}
                     </td>
                     <td className="px-5 py-3">
@@ -245,9 +248,9 @@ export function NotificationBindingsClient({
                         className="cursor-pointer disabled:cursor-not-allowed"
                       >
                         {b.isActive ? (
-                          <Badge tone="success">Active</Badge>
+                          <Badge variant="success">Active</Badge>
                         ) : (
-                          <Badge tone="neutral">Inactive</Badge>
+                          <Badge variant="outline">Inactive</Badge>
                         )}
                       </button>
                     </td>
@@ -256,7 +259,7 @@ export function NotificationBindingsClient({
                         type="button"
                         onClick={() => remove(b.id)}
                         disabled={isBuiltIn || busy}
-                        className="text-body-sm text-coral-dark disabled:text-stone hover:underline disabled:no-underline"
+                        className="text-destructive disabled:text-muted-foreground text-sm hover:underline disabled:no-underline"
                       >
                         Delete
                       </button>
@@ -270,15 +273,17 @@ export function NotificationBindingsClient({
       </Card>
 
       {!isBuiltIn ? (
-        <Card>
-          <h3 className="text-h5 text-ink">Add notification</h3>
+        <Card className="p-5">
+          <h3 className="text-foreground text-base font-semibold">
+            Add notification
+          </h3>
           <div className="mt-4 grid gap-3 md:grid-cols-2">
             <label className="block">
-              <span className="text-caption text-stone">Event</span>
+              <span className="text-muted-foreground text-xs">Event</span>
               <select
                 value={draft.event}
                 onChange={(e) => setDraft({ ...draft, event: e.target.value })}
-                className="border-hairline-strong bg-canvas text-body-sm text-ink mt-1 w-full rounded-md border px-3 py-2"
+                className="border-input bg-card text-foreground mt-1 w-full rounded-md border px-3 py-2 text-sm"
               >
                 {EVENT_OPTIONS.map((o) => (
                   <option key={o.value} value={o.value}>
@@ -288,13 +293,15 @@ export function NotificationBindingsClient({
               </select>
             </label>
             <label className="block">
-              <span className="text-caption text-stone">Email template</span>
+              <span className="text-muted-foreground text-xs">
+                Email template
+              </span>
               <select
                 value={draft.emailTemplateKey}
                 onChange={(e) =>
                   setDraft({ ...draft, emailTemplateKey: e.target.value })
                 }
-                className="border-hairline-strong bg-canvas text-body-sm text-ink mt-1 w-full rounded-md border px-3 py-2"
+                className="border-input bg-card text-foreground mt-1 w-full rounded-md border px-3 py-2 text-sm"
               >
                 {emailTemplates.map((t) => (
                   <option key={t.key} value={t.key}>
@@ -304,7 +311,7 @@ export function NotificationBindingsClient({
               </select>
             </label>
             <label className="block">
-              <span className="text-caption text-stone">Recipients</span>
+              <span className="text-muted-foreground text-xs">Recipients</span>
               <select
                 value={draft.recipientKind}
                 onChange={(e) =>
@@ -313,7 +320,7 @@ export function NotificationBindingsClient({
                     recipientKind: e.target.value as RecipientKind,
                   })
                 }
-                className="border-hairline-strong bg-canvas text-body-sm text-ink mt-1 w-full rounded-md border px-3 py-2"
+                className="border-input bg-card text-foreground mt-1 w-full rounded-md border px-3 py-2 text-sm"
               >
                 {RECIPIENT_OPTIONS.map((o) => (
                   <option key={o.value} value={o.value}>
@@ -324,13 +331,13 @@ export function NotificationBindingsClient({
             </label>
             {draft.recipientKind === "ROLE" ? (
               <label className="block">
-                <span className="text-caption text-stone">Role</span>
+                <span className="text-muted-foreground text-xs">Role</span>
                 <select
                   value={draft.recipientRoleId}
                   onChange={(e) =>
                     setDraft({ ...draft, recipientRoleId: e.target.value })
                   }
-                  className="border-hairline-strong bg-canvas text-body-sm text-ink mt-1 w-full rounded-md border px-3 py-2"
+                  className="border-input bg-card text-foreground mt-1 w-full rounded-md border px-3 py-2 text-sm"
                 >
                   <option value="">— Select role —</option>
                   {roles.map((r) => (
@@ -345,7 +352,7 @@ export function NotificationBindingsClient({
             )}
           </div>
           <div className="mt-4">
-            <Button onClick={addBinding} disabled={busy} variant="primary">
+            <Button onClick={addBinding} disabled={busy}>
               {busy ? "Saving…" : "Add binding"}
             </Button>
           </div>

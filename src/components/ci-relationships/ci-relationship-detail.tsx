@@ -74,7 +74,7 @@ export function CIRelationshipDetail({
                   className={
                     relationship.isActive
                       ? "bg-green-500/10 text-green-500 hover:bg-green-500/20"
-                      : "bg-gray-500/10 text-gray-500 hover:bg-gray-500/20"
+                      : "bg-muted text-muted-foreground hover:bg-muted/80"
                   }
                 >
                   {relationship.isActive ? "Active" : "Inactive"}

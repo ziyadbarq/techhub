@@ -15,7 +15,9 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 
-import { Button, Select, TextArea } from "@/components/design";
+import { Button } from "@/components/ui/button";
+import { NativeSelect } from "@/components/ui/native-select";
+import { Textarea } from "@/components/ui/textarea";
 import { FormRenderer } from "@/components/workflows/form-renderer";
 import { parseApiError, showApiErrorToast } from "@/lib/api/client-error";
 import {
@@ -346,16 +348,19 @@ export function RequestActions({
   const canResubmit = status === "DRAFT" && isRequester;
 
   return (
-    <div className="flowbit-busy-region space-y-5" data-busy={!!busy}>
+    <div
+      className="space-y-5 transition-opacity data-[busy=true]:pointer-events-none data-[busy=true]:opacity-55"
+      data-busy={!!busy}
+    >
       {error ? (
-        <div className="text-body-sm rounded-md border border-[var(--color-brand-red-dark)] bg-[var(--color-brand-red)]/40 px-3 py-2 text-[var(--color-coral-dark)]">
+        <div className="border-destructive/40 bg-destructive/10 text-destructive rounded-md border px-3 py-2 text-sm">
           {error}
         </div>
       ) : null}
 
       {canResubmit ? (
-        <div className="rounded-[20px] border border-[var(--color-brand-yellow-deep)]/30 bg-[var(--color-yellow-light)] p-4">
-          <p className="text-body-sm-medium text-[var(--color-yellow-dark)]">
+        <div className="border-warning/30 bg-warning/15 rounded-[20px] border p-4">
+          <p className="text-sm font-medium text-amber-800 dark:text-amber-300">
             This request was returned. Edit the fields and resubmit.
           </p>
           {showResubmitForm ? (
@@ -371,7 +376,7 @@ export function RequestActions({
                 <Button
                   onClick={resubmit}
                   disabled={!!busy}
-                  variant="primary"
+                  variant="default"
                   size="sm"
                 >
                   <Reply className="h-4 w-4" />
@@ -390,7 +395,7 @@ export function RequestActions({
             <div className="mt-2">
               <Button
                 onClick={() => setShowResubmitForm(true)}
-                variant="yellow"
+                variant="brand"
                 size="sm"
               >
                 <Reply className="h-4 w-4" /> Edit & resubmit
@@ -401,29 +406,31 @@ export function RequestActions({
       ) : null}
 
       {canTakeAction ? (
-        <div className="rounded-[16px] border border-[var(--color-hairline-soft)] bg-[var(--color-surface-soft)] p-5">
-          <p className="text-micro-uppercase text-stone">Your decision</p>
+        <div className="border-border bg-muted rounded-[16px] border p-5">
+          <p className="text-muted-foreground text-xs font-medium uppercase">
+            Your decision
+          </p>
           {activeStepUnassigned ? (
-            <p className="text-caption mt-2 rounded-md bg-[var(--color-surface-soft)] px-2.5 py-1.5 text-[var(--color-charcoal)]">
+            <p className="bg-muted text-foreground mt-2 rounded-md px-2.5 py-1.5 text-xs">
               No one is assigned to this step, so it waits for you.
             </p>
           ) : null}
           {actingAsOwner ? (
-            <p className="text-caption mt-2 rounded-md bg-[var(--color-yellow-light)] px-2.5 py-1.5 text-[var(--color-yellow-dark)]">
+            <p className="bg-warning/15 mt-2 rounded-md px-2.5 py-1.5 text-xs text-amber-800 dark:text-amber-300">
               You aren&apos;t assigned to this step — you&apos;re acting as the
               form&apos;s owner. Your decision completes the step and is
               recorded as made by the owner.
             </p>
           ) : null}
           {stepSchema ? (
-            <div className="mt-4 rounded-[12px] border border-[var(--color-hairline-soft)] bg-[var(--color-canvas)] p-4">
+            <div className="border-border bg-card mt-4 rounded-[12px] border p-4">
               {showStepFields ? (
                 <>
-                  <p className="text-body-sm-medium text-[var(--color-ink)]">
+                  <p className="text-foreground text-sm font-medium">
                     Fields you can change at this step
                   </p>
                   {missingStepFields.length > 0 ? (
-                    <p className="text-caption text-stone mt-0.5">
+                    <p className="text-muted-foreground mt-0.5 text-xs">
                       Fill the required ones before you{" "}
                       {activeStepType === "EXECUTION" ? "complete" : "approve"}.
                     </p>
@@ -433,7 +440,7 @@ export function RequestActions({
                 <button
                   type="button"
                   onClick={() => setStepFieldsOpen(true)}
-                  className="text-body-sm-medium text-[var(--color-brand-blue)] hover:underline"
+                  className="text-info text-sm font-medium hover:underline"
                 >
                   Change fields at this step ({stepSchema.fields.length})
                 </button>
@@ -466,13 +473,13 @@ export function RequestActions({
           {activeStepType === "APPROVAL" ? (
             <div className="mt-4 space-y-4">
               <label className="block">
-                <span className="text-body-sm-medium text-ink">
+                <span className="text-foreground text-sm font-medium">
                   Comment{" "}
-                  <span className="text-caption text-stone font-normal">
+                  <span className="text-muted-foreground text-xs font-normal">
                     — optional to approve, needed to reject
                   </span>
                 </span>
-                <TextArea
+                <Textarea
                   id={COMMENT_ID}
                   autoFocus={askReason}
                   value={comment}
@@ -493,10 +500,10 @@ export function RequestActions({
                 />
                 <span
                   className={
-                    "text-caption mt-1.5 block " +
+                    "mt-1.5 block text-xs " +
                     (askReason && !comment.trim()
                       ? "text-red-600 dark:text-red-400"
-                      : "text-stone")
+                      : "text-muted-foreground")
                   }
                   aria-live="polite"
                 >
@@ -522,7 +529,7 @@ export function RequestActions({
                 <Button
                   onClick={() => takeAction("REJECT")}
                   disabled={!!busy}
-                  variant="danger"
+                  variant="destructive"
                   className="h-11"
                 >
                   {acting === "REJECT" ? (
@@ -536,7 +543,7 @@ export function RequestActions({
             </div>
           ) : (
             <>
-              <TextArea
+              <Textarea
                 value={comment}
                 onChange={(e) => setComment(e.target.value)}
                 placeholder="Comment (optional)"
@@ -548,7 +555,7 @@ export function RequestActions({
                   <Button
                     onClick={() => takeAction("COMPLETE")}
                     disabled={!!busy}
-                    variant="primary"
+                    variant="default"
                     size="sm"
                   >
                     {acting === "COMPLETE" ? (
@@ -563,7 +570,7 @@ export function RequestActions({
                   <Button
                     onClick={() => takeAction("ACKNOWLEDGE")}
                     disabled={!!busy}
-                    variant="primary"
+                    variant="default"
                     size="sm"
                   >
                     {acting === "ACKNOWLEDGE" ? (
@@ -581,9 +588,11 @@ export function RequestActions({
       ) : null}
 
       {canHold ? (
-        <div className="rounded-[16px] border border-[var(--color-hairline-soft)] p-5">
-          <p className="text-micro-uppercase text-stone">Place on hold</p>
-          <p className="text-caption text-stone mt-1">
+        <div className="border-border rounded-[16px] border p-5">
+          <p className="text-muted-foreground text-xs font-medium uppercase">
+            Place on hold
+          </p>
+          <p className="text-muted-foreground mt-1 text-xs">
             Pick a reason — SLA timers pause until you resume.
           </p>
           <div className="mt-4 flex flex-wrap gap-2">
@@ -596,10 +605,10 @@ export function RequestActions({
                   onClick={() => setHoldReasonId(h.id)}
                   aria-pressed={active}
                   className={
-                    "text-caption-bold inline-flex items-center rounded-full border px-3.5 py-1.5 transition " +
+                    "inline-flex items-center rounded-full border px-3.5 py-1.5 text-xs font-semibold transition " +
                     (active
-                      ? "border-[var(--color-brand-yellow-deep)] bg-[var(--color-yellow-light)] text-[var(--color-yellow-dark)]"
-                      : "border-[var(--color-hairline)] bg-[var(--color-canvas)] text-[var(--color-charcoal)] hover:border-[var(--color-hairline-strong)] hover:bg-[var(--color-surface-soft)]")
+                      ? "border-warning bg-warning/15 text-amber-800 dark:text-amber-300"
+                      : "border-border bg-card text-foreground hover:border-input hover:bg-muted")
                   }
                 >
                   {h.label}
@@ -611,7 +620,7 @@ export function RequestActions({
             <Button
               onClick={placeOnHold}
               disabled={!!busy || !holdReasonId}
-              variant="secondary"
+              variant="outline"
               size="sm"
             >
               {busy?.endsWith("/hold") ? (
@@ -626,7 +635,7 @@ export function RequestActions({
       ) : null}
 
       {canResume ? (
-        <Button onClick={resume} disabled={!!busy} variant="primary" size="sm">
+        <Button onClick={resume} disabled={!!busy} variant="default" size="sm">
           {busy?.endsWith("/resume") ? (
             <Spinner />
           ) : (
@@ -637,14 +646,14 @@ export function RequestActions({
       ) : null}
 
       {canCancel && !showCancelDialog ? (
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--color-hairline-soft)] pt-5">
-          <p className="text-caption text-stone">
+        <div className="border-border flex flex-wrap items-center justify-between gap-3 border-t pt-5">
+          <p className="text-muted-foreground text-xs">
             No longer needed? Cancelling stops it for everyone.
           </p>
           <Button
             onClick={() => setShowCancelDialog(true)}
             disabled={!!busy}
-            variant="danger"
+            variant="destructive"
             size="sm"
           >
             <XCircle className="h-4 w-4" /> Cancel request
@@ -654,7 +663,7 @@ export function RequestActions({
 
       {canCancel && showCancelDialog ? (
         <div
-          className="space-y-5 rounded-[16px] border border-[var(--color-brand-red-dark)] bg-[var(--color-brand-red)]/30 p-5"
+          className="border-destructive/40 bg-destructive/10 space-y-5 rounded-[16px] border p-5"
           onKeyDown={(e) => {
             if (e.key === "Escape" && !busy) {
               setShowCancelDialog(false);
@@ -663,10 +672,10 @@ export function RequestActions({
           }}
         >
           <div>
-            <p className="text-body-sm-medium text-[var(--color-coral-dark)]">
+            <p className="text-destructive text-sm font-medium">
               Cancel this request?
             </p>
-            <p className="text-caption text-stone mt-0.5">
+            <p className="text-muted-foreground mt-0.5 text-xs">
               {cancelOnlyWithdraw
                 ? "It is withdrawn and stops here. The people on it are told."
                 : "It stops here and no remaining steps run. The requester and the people on it are told."}
@@ -675,7 +684,9 @@ export function RequestActions({
 
           {cancelOnlyWithdraw ? null : (
             <fieldset>
-              <legend className="text-body-sm-medium text-ink">Outcome</legend>
+              <legend className="text-foreground text-sm font-medium">
+                Outcome
+              </legend>
               <div className="mt-2 grid gap-2">
                 {CANCEL_OUTCOMES.map((o) => (
                   <label
@@ -683,8 +694,8 @@ export function RequestActions({
                     className={
                       "flex cursor-pointer items-start gap-3 rounded-lg border px-4 py-3 transition " +
                       (cancelOutcome === o.value
-                        ? "border-[var(--color-coral-dark)] bg-[var(--color-canvas)]"
-                        : "border-[var(--color-hairline)] bg-[var(--color-canvas)]/60 hover:border-[var(--color-hairline-strong)]")
+                        ? "border-destructive bg-card"
+                        : "border-border bg-card/60 hover:border-input")
                     }
                   >
                     <input
@@ -696,13 +707,13 @@ export function RequestActions({
                         setCancelOutcome(o.value);
                         setCancelCodeId("");
                       }}
-                      className="mt-0.5 accent-[var(--color-coral-dark)]"
+                      className="accent-destructive mt-0.5"
                     />
                     <span>
-                      <span className="text-body-sm-medium text-ink block">
+                      <span className="text-foreground block text-sm font-medium">
                         {o.label}
                       </span>
-                      <span className="text-caption text-stone block">
+                      <span className="text-muted-foreground block text-xs">
                         {o.hint}
                       </span>
                     </span>
@@ -714,10 +725,10 @@ export function RequestActions({
 
           {relevantCodes.length > 0 ? (
             <label className="block">
-              <span className="text-body-sm-medium text-ink">
+              <span className="text-foreground text-sm font-medium">
                 Outcome code (optional)
               </span>
-              <Select
+              <NativeSelect
                 value={cancelCodeId}
                 onChange={(e) => setCancelCodeId(e.target.value)}
                 className="mt-1"
@@ -728,15 +739,15 @@ export function RequestActions({
                     {c.label}
                   </option>
                 ))}
-              </Select>
+              </NativeSelect>
             </label>
           ) : null}
 
           <label className="block">
-            <span className="text-body-sm-medium text-ink">
-              Reason <span className="text-[var(--color-coral-dark)]">*</span>
+            <span className="text-foreground text-sm font-medium">
+              Reason <span className="text-destructive">*</span>
             </span>
-            <TextArea
+            <Textarea
               autoFocus
               value={cancelNotes}
               onChange={(e) => setCancelNotes(e.target.value)}
@@ -754,7 +765,7 @@ export function RequestActions({
               }
               className="mt-1"
             />
-            <span className="text-caption text-stone mt-1 block">
+            <span className="text-muted-foreground mt-1 block text-xs">
               Shown in the request&apos;s history and in the email.
             </span>
           </label>
@@ -763,7 +774,7 @@ export function RequestActions({
             <Button
               onClick={cancel}
               disabled={!cancelNotes.trim() || !!busy}
-              variant="danger"
+              variant="destructive"
               size="sm"
             >
               {busy?.endsWith("/cancel") ? (
@@ -793,11 +804,11 @@ export function RequestActions({
       !canResume &&
       !canCancel &&
       !canResubmit ? (
-        <div className="rounded-[16px] border border-[var(--color-hairline-soft)] bg-[var(--color-surface-soft)] p-4">
-          <p className="text-body-sm-medium text-charcoal">
+        <div className="border-border bg-muted rounded-[16px] border p-4">
+          <p className="text-foreground text-sm font-medium">
             No actions available for you on this request.
           </p>
-          <p className="text-caption text-stone mt-1">
+          <p className="text-muted-foreground mt-1 text-xs">
             {explainNoActions({
               status,
               isAssignee,

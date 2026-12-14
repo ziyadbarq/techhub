@@ -2,13 +2,11 @@
 
 import { useState } from "react";
 
-import {
-  Button,
-  Card,
-  FieldLabel,
-  Select,
-  TextInput,
-} from "@/components/design";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { FieldLabel } from "@/components/ui/field-label";
+import { Input } from "@/components/ui/input";
+import { NativeSelect } from "@/components/ui/native-select";
 
 interface Calendar {
   id: string;
@@ -135,9 +133,9 @@ export function CalendarsClient({
 
   return (
     <div className="space-y-4">
-      <Card>
-        <h3 className="text-h5">Add calendar</h3>
-        <p className="text-caption text-stone mt-1">
+      <Card className="p-5">
+        <h3 className="text-base font-semibold">Add calendar</h3>
+        <p className="text-muted-foreground mt-1 text-xs">
           A calendar tells the engine when people are working — used to compute
           SLA timers (off-hours, weekends, and holidays don&apos;t count).
         </p>
@@ -145,7 +143,7 @@ export function CalendarsClient({
         <div className="mt-4 grid gap-3 md:grid-cols-2">
           <div className="space-y-2">
             <FieldLabel required>Name</FieldLabel>
-            <TextInput
+            <Input
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="e.g. Saudi Business Hours"
@@ -153,7 +151,7 @@ export function CalendarsClient({
           </div>
           <div className="space-y-2">
             <FieldLabel required>Timezone</FieldLabel>
-            <Select
+            <NativeSelect
               value={timezone}
               onChange={(e) => setTimezone(e.target.value)}
             >
@@ -162,12 +160,12 @@ export function CalendarsClient({
                   {tz}
                 </option>
               ))}
-            </Select>
+            </NativeSelect>
           </div>
 
           <div className="space-y-2 md:col-span-2">
             <FieldLabel>Working-hours preset</FieldLabel>
-            <Select
+            <NativeSelect
               value={preset}
               onChange={(e) => setPreset(e.target.value as PresetKey)}
             >
@@ -176,26 +174,19 @@ export function CalendarsClient({
                   {PRESETS[k].label}
                 </option>
               ))}
-            </Select>
-            <p className="text-caption text-stone">
+            </NativeSelect>
+            <p className="text-muted-foreground text-xs">
               {PRESETS[preset].description}
             </p>
           </div>
         </div>
 
         {error ? (
-          <p className="text-body-sm mt-3 text-[var(--color-coral-dark)]">
-            {error}
-          </p>
+          <p className="text-destructive mt-3 text-sm">{error}</p>
         ) : null}
 
         <div className="mt-4">
-          <Button
-            onClick={add}
-            disabled={!name || busy}
-            variant="primary"
-            size="md"
-          >
+          <Button onClick={add} disabled={!name || busy}>
             {busy ? "Adding…" : "Add calendar"}
           </Button>
         </div>
@@ -204,8 +195,8 @@ export function CalendarsClient({
       <Card className="overflow-hidden p-0">
         <div className="overflow-x-auto">
           <table className="min-w-full text-left">
-            <thead className="border-b border-[var(--color-hairline-soft)] bg-[var(--color-surface-soft)]">
-              <tr className="text-micro-uppercase text-stone">
+            <thead className="border-border bg-muted border-b">
+              <tr className="text-muted-foreground text-xs font-medium uppercase">
                 <th className="px-5 py-3">Name</th>
                 <th className="px-5 py-3">Timezone</th>
               </tr>
@@ -214,12 +205,12 @@ export function CalendarsClient({
               {calendars.map((c) => (
                 <tr
                   key={c.id}
-                  className="border-b border-[var(--color-hairline-soft)] last:border-0"
+                  className="border-border border-b last:border-0"
                 >
-                  <td className="text-body-sm-medium text-ink px-5 py-3">
+                  <td className="text-foreground px-5 py-3 text-sm font-medium">
                     {c.name}
                   </td>
-                  <td className="text-caption text-charcoal px-5 py-3 font-mono">
+                  <td className="text-foreground px-5 py-3 font-mono text-xs">
                     {c.timezone}
                   </td>
                 </tr>
@@ -228,7 +219,7 @@ export function CalendarsClient({
                 <tr>
                   <td
                     colSpan={2}
-                    className="text-body-md text-stone px-5 py-12 text-center"
+                    className="text-muted-foreground px-5 py-12 text-center text-sm"
                   >
                     No calendars yet.
                   </td>

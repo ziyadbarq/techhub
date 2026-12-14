@@ -29,7 +29,7 @@ const STATUS_COLORS = {
     "bg-yellow-100 border-yellow-400 text-yellow-900 hover:bg-yellow-200",
   CONFIRMED: "bg-blue-100 border-blue-400 text-blue-900 hover:bg-blue-200",
   ACTIVE: "bg-green-100 border-green-400 text-green-900 hover:bg-green-200",
-  COMPLETED: "bg-gray-100 border-gray-400 text-gray-600 hover:bg-gray-200",
+  COMPLETED: "bg-muted border-border text-muted-foreground hover:bg-muted/80",
   CANCELLED: "bg-red-100 border-red-400 text-red-900 hover:bg-red-200",
 } as const;
 

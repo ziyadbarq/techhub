@@ -1,4 +1,6 @@
-import { LinkButton } from "@/components/design";
+import Link from "next/link";
+
+import { Button } from "@/components/ui/button";
 import { FEATURE_FLAGS } from "@/lib/features/feature-flag-keys";
 import { requireFeature } from "@/lib/features/server";
 import { PERMISSIONS } from "@/core/domain/value-objects/permission-key";
@@ -14,13 +16,13 @@ export default async function NewWorkflowPage() {
 
   return (
     <div className="space-y-6">
-      <LinkButton href="/workflows/designer" variant="ghost" size="sm">
-        ← Workflows
-      </LinkButton>
+      <Button asChild variant="ghost" size="sm">
+        <Link href="/workflows/designer">← Workflows</Link>
+      </Button>
 
       <header className="space-y-1">
-        <h1 className="text-h2">New workflow</h1>
-        <p className="text-subtitle text-slate max-w-2xl">
+        <h1 className="text-3xl font-bold tracking-tight">New workflow</h1>
+        <p className="text-muted-foreground max-w-2xl text-base">
           Define the steps a request goes through.
         </p>
       </header>

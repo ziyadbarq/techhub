@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
 
-import { Badge } from "@/components/design";
+import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 
@@ -60,8 +60,8 @@ export function EmailSwitches({
   return (
     <div className="overflow-x-auto rounded-lg border">
       <table className="min-w-full text-left text-sm">
-        <thead className="border-b border-[var(--color-hairline-soft)] bg-[var(--color-surface-soft)]">
-          <tr className="text-micro-uppercase text-stone">
+        <thead className="border-border bg-muted border-b">
+          <tr className="text-muted-foreground text-xs font-medium uppercase">
             <th className="px-4 py-3 font-medium">Email</th>
             <th className="px-4 py-3 font-medium">Who gets it</th>
             <th className="px-4 py-3 font-medium whitespace-nowrap">
@@ -75,38 +75,38 @@ export function EmailSwitches({
             <tr
               key={row.key}
               className={cn(
-                "border-b border-[var(--color-hairline-soft)] last:border-0",
-                !row.enabled && "bg-[var(--color-surface-soft)]/60",
+                "border-border border-b last:border-0",
+                !row.enabled && "bg-muted/60",
               )}
             >
               <td className="px-4 py-3.5 align-top">
                 <div className="flex flex-wrap items-center gap-2">
                   <p
                     className={cn(
-                      "text-body-md-medium",
-                      row.enabled ? "text-ink" : "text-stone",
+                      "text-sm font-medium",
+                      row.enabled ? "text-foreground" : "text-muted-foreground",
                     )}
                   >
                     {row.label}
                   </p>
                   {row.onlyIfAsked ? (
-                    <Badge tone="neutral">Opt-in only</Badge>
+                    <Badge variant="outline">Opt-in only</Badge>
                   ) : null}
-                  {!row.enabled ? <Badge tone="yellow">Off</Badge> : null}
+                  {!row.enabled ? <Badge variant="warning">Off</Badge> : null}
                 </div>
-                <p className="text-caption text-stone mt-1 font-mono">
+                <p className="text-muted-foreground mt-1 font-mono text-xs">
                   {row.key}
                 </p>
               </td>
-              <td className="text-body-sm text-slate max-w-sm px-4 py-3.5 align-top">
+              <td className="text-muted-foreground max-w-sm px-4 py-3.5 align-top text-sm">
                 {row.when}
               </td>
               <td className="px-4 py-3.5 align-top whitespace-nowrap">
                 {row.sentRecently === 0 && row.failedRecently === 0 ? (
-                  <span className="text-caption text-stone">None</span>
+                  <span className="text-muted-foreground text-xs">None</span>
                 ) : (
                   <div className="space-y-1">
-                    <p className="text-body-sm text-ink tabular-nums">
+                    <p className="text-foreground text-sm tabular-nums">
                       {row.sentRecently.toLocaleString("en")} sent
                       {row.failedRecently > 0 ? (
                         <span className="text-red-700 dark:text-red-400">
@@ -116,13 +116,13 @@ export function EmailSwitches({
                       ) : null}
                     </p>
                     {row.lastSent ? (
-                      <p className="text-caption text-stone">
+                      <p className="text-muted-foreground text-xs">
                         Last {row.lastSent}
                       </p>
                     ) : null}
                     <Link
                       href={`/workflows/admin/emails?type=${encodeURIComponent(row.key)}`}
-                      className="text-caption text-[var(--color-brand-blue)] hover:underline"
+                      className="text-info text-xs hover:underline"
                     >
                       View in log →
                     </Link>
@@ -133,8 +133,8 @@ export function EmailSwitches({
                 <div className="inline-flex items-center gap-2">
                   <span
                     className={cn(
-                      "text-caption w-7 text-right",
-                      row.enabled ? "text-ink" : "text-stone",
+                      "w-7 text-right text-xs",
+                      row.enabled ? "text-foreground" : "text-muted-foreground",
                     )}
                   >
                     {row.enabled ? "On" : "Off"}

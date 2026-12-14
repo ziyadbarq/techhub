@@ -156,6 +156,7 @@ See **[docs/README.md](docs/README.md)** for full documentation index (Architect
 - Use Sonner toast: `toast.success("Message")` (NOT shadcn useToast)
 - Add `"use no memo";` directive to TanStack Table components
 - Use centralized utilities: `formatDate()`, `getStatusBadgeClasses()`
+- Single-layer design system: use `@/components/ui/*` primitives and semantic OKLCH tokens from `src/app/globals.css` (no arbitrary hex classes or raw `gray`/`slate`/`zinc`/`neutral`/`stone` palettes; enforced by `npm run check:design` and ESLint). See [THEME_SYSTEM.md](docs/architecture/THEME_SYSTEM.md)
 
 **Client-Side Session**:
 

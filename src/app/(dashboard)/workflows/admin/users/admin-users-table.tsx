@@ -43,10 +43,7 @@ export function AdminUsersTable({
         const initial = (m.name || m.email).slice(0, 1).toUpperCase();
         return (
           <div className="flex items-center gap-3">
-            <span
-              className="text-body-sm-medium text-ink flex h-8 w-8 shrink-0 items-center justify-center rounded-full"
-              style={{ background: "var(--color-yellow-light)" }}
-            >
+            <span className="bg-warning/15 text-foreground flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-medium">
               {initial}
             </span>
             <div className="min-w-0">

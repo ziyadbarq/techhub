@@ -4,7 +4,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-import { Button, confirm, Select, TextInput } from "@/components/design";
+import { Button } from "@/components/ui/button";
+import { confirm } from "@/components/ui/confirm-dialog";
+import { Input } from "@/components/ui/input";
+import { NativeSelect } from "@/components/ui/native-select";
 
 interface SavedFilter {
   id: string;
@@ -86,7 +89,7 @@ export function SavedFiltersBar({
   return (
     <div className="flex flex-wrap items-center gap-2">
       <div className="w-52 shrink-0">
-        <Select
+        <NativeSelect
           value={(currentFilter.formId as string | undefined) ?? ""}
           onChange={(e) => applyFormFilter(e.target.value)}
           aria-label="Form"
@@ -98,27 +101,29 @@ export function SavedFiltersBar({
               {f.name}
             </option>
           ))}
-        </Select>
+        </NativeSelect>
       </div>
 
       {filters.length > 0 ? (
         <div className="flex flex-wrap items-center gap-1">
-          <span className="text-micro-uppercase text-stone">Saved</span>
+          <span className="text-muted-foreground text-xs font-medium uppercase">
+            Saved
+          </span>
           {filters.map((f) => (
             <span
               key={f.id}
-              className="inline-flex items-center gap-1 rounded-full border border-[var(--color-hairline)] bg-[var(--color-canvas)] py-0.5 pr-1 pl-3"
+              className="border-border bg-card inline-flex items-center gap-1 rounded-full border py-0.5 pr-1 pl-3"
             >
               <Link
                 href={`?${toQuery(f.filter)}`}
-                className="text-caption-bold text-[var(--color-charcoal)]"
+                className="text-foreground text-xs font-semibold"
               >
                 {f.name}
               </Link>
               <button
                 onClick={() => remove(f.id)}
                 disabled={busy === f.id}
-                className="text-caption rounded-full px-1.5 text-[var(--color-coral-dark)] hover:bg-[var(--color-brand-red)]/30 disabled:opacity-30"
+                className="text-destructive hover:bg-destructive/15 rounded-full px-1.5 text-xs disabled:opacity-30"
                 aria-label="Delete filter"
               >
                 ×
@@ -130,7 +135,7 @@ export function SavedFiltersBar({
 
       {showSave ? (
         <div className="flex items-center gap-1">
-          <TextInput
+          <Input
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="Filter name"
@@ -140,7 +145,7 @@ export function SavedFiltersBar({
           <Button
             onClick={save}
             disabled={!name.trim() || busy === "save"}
-            variant="primary"
+            variant="default"
             size="sm"
           >
             Save
@@ -150,7 +155,7 @@ export function SavedFiltersBar({
           </Button>
         </div>
       ) : (
-        <Button onClick={() => setShowSave(true)} variant="secondary" size="sm">
+        <Button onClick={() => setShowSave(true)} variant="outline" size="sm">
           Save filter
         </Button>
       )}

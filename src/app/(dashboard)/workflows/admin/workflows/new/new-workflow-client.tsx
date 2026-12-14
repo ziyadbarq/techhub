@@ -3,13 +3,11 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-import {
-  Button,
-  Card,
-  FieldLabel,
-  TextArea,
-  TextInput,
-} from "@/components/design";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { FieldLabel } from "@/components/ui/field-label";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 
 export function NewWorkflowClient() {
   const router = useRouter();
@@ -43,11 +41,11 @@ export function NewWorkflowClient() {
   }
 
   return (
-    <Card size="feature">
+    <Card className="p-6">
       <div className="space-y-5">
         <div className="space-y-2">
           <FieldLabel required>Name</FieldLabel>
-          <TextInput
+          <Input
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="e.g., Standard approval"
@@ -55,22 +53,18 @@ export function NewWorkflowClient() {
         </div>
         <div className="space-y-2">
           <FieldLabel>Description</FieldLabel>
-          <TextArea
+          <Textarea
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             rows={3}
           />
         </div>
         {error ? (
-          <div className="text-body-sm rounded-md border border-[var(--color-brand-red-dark)] bg-[var(--color-brand-red)]/40 px-3 py-2 text-[var(--color-coral-dark)]">
+          <div className="border-destructive/40 bg-destructive/10 text-destructive rounded-md border px-3 py-2 text-sm">
             {error}
           </div>
         ) : null}
-        <Button
-          onClick={handleCreate}
-          disabled={busy || !name}
-          variant="primary"
-        >
+        <Button onClick={handleCreate} disabled={busy || !name}>
           {busy ? "Creating…" : "Create workflow"}
         </Button>
       </div>

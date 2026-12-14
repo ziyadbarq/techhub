@@ -4,7 +4,8 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
-import { Button, Card } from "@/components/design";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import {
   PeoplePicker,
   type PersonOption,
@@ -90,9 +91,9 @@ export function FormPeopleClient({
   return (
     <div className="space-y-4">
       {ROLES.map(({ role, title, description }) => (
-        <Card key={role}>
-          <h2 className="text-h4">{title}</h2>
-          <p className="text-body-sm text-stone mt-1 max-w-2xl">
+        <Card key={role} className="p-5">
+          <h2 className="text-lg font-semibold">{title}</h2>
+          <p className="text-muted-foreground mt-1 max-w-2xl text-sm">
             {description}
           </p>
           <div className="mt-4">
@@ -108,15 +109,11 @@ export function FormPeopleClient({
         </Card>
       ))}
       <div className="flex items-center gap-3">
-        <Button
-          variant="primary"
-          onClick={() => void save()}
-          disabled={saving || !dirty}
-        >
+        <Button onClick={() => void save()} disabled={saving || !dirty}>
           {saving ? "Saving…" : "Save people"}
         </Button>
         {dirty ? (
-          <span className="text-caption text-stone">Unsaved changes</span>
+          <span className="text-muted-foreground text-xs">Unsaved changes</span>
         ) : null}
       </div>
     </div>

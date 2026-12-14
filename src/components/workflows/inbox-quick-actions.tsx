@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 
-import { Button } from "@/components/design";
+import { Button } from "@/components/ui/button";
 
 type ActionKind = "APPROVE" | "REJECT" | "COMPLETE" | "ACKNOWLEDGE";
 
@@ -82,7 +82,7 @@ export function InboxQuickActions({
               router.push(`/workflows/requests/${requestId}?decide=reject`)
             }
             disabled={!!busy}
-            variant="danger"
+            variant="destructive"
             size="sm"
             title="Opens the request to give a reason"
           >
@@ -97,7 +97,7 @@ export function InboxQuickActions({
         <Button
           onClick={() => act("COMPLETE")}
           disabled={!!busy}
-          variant="primary"
+          variant="default"
           size="sm"
         >
           <CheckCircle2 className="h-4 w-4" />
@@ -110,7 +110,7 @@ export function InboxQuickActions({
         <Button
           onClick={() => act("ACKNOWLEDGE")}
           disabled={!!busy}
-          variant="primary"
+          variant="default"
           size="sm"
         >
           <Eye className="h-4 w-4" />
@@ -132,7 +132,7 @@ export function InboxQuickActions({
     >
       <div className="flex flex-wrap gap-2">{buttons}</div>
       {error ? (
-        <p className="text-caption text-[var(--color-coral-dark)]">{error}</p>
+        <p className="text-destructive text-xs">{error}</p>
       ) : null}
     </div>
   );

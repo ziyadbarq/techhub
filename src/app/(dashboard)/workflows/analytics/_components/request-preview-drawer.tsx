@@ -11,7 +11,7 @@ import {
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
-import { Badge } from "@/components/design";
+import { Badge } from "@/components/ui/badge";
 import {
   formatBusinessDaysCompact,
   formatSmartBusinessDays,
@@ -124,13 +124,13 @@ export function RequestPreviewDrawer({
               </span>
               {data ? (
                 <Badge
-                  tone={
+                  variant={
                     data.status === "CLOSED"
                       ? "success"
                       : data.status === "CANCELLED"
                         ? "danger"
                         : data.status === "ON_HOLD"
-                          ? "yellow"
+                          ? "warning"
                           : "purple"
                   }
                 >
@@ -244,7 +244,9 @@ export function RequestPreviewDrawer({
                             {step.severity ? (
                               <SeverityBadge severity={step.severity} />
                             ) : (
-                              <Badge tone={isCompleted ? "success" : "neutral"}>
+                              <Badge
+                                variant={isCompleted ? "success" : "outline"}
+                              >
                                 {step.status}
                               </Badge>
                             )}

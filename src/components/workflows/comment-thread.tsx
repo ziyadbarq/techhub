@@ -2,7 +2,9 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { Button, Card, TextArea } from "@/components/design";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Textarea } from "@/components/ui/textarea";
 import { useDateFormat } from "@/contexts/user-preferences-context";
 import { UserQuickCard } from "./user-quick-card";
 
@@ -121,17 +123,17 @@ export function CommentThread({ requestId }: { requestId: string }) {
   }
 
   return (
-    <Card>
+    <Card className="p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-h4">Discussion & files</h2>
-        <span className="text-caption text-stone">
+        <h2 className="text-lg font-semibold">Discussion & files</h2>
+        <span className="text-muted-foreground text-xs">
           {comments?.length ?? 0} comment(s) · {attachments.length} file(s)
         </span>
       </div>
 
       {/* New comment composer */}
       <div className="mt-4 space-y-3">
-        <TextArea
+        <Textarea
           value={body}
           onChange={(e) => setBody(e.target.value)}
           rows={3}
@@ -150,7 +152,7 @@ export function CommentThread({ requestId }: { requestId: string }) {
             />
             <Button
               type="button"
-              variant="secondary"
+              variant="outline"
               size="sm"
               onClick={() => fileInputRef.current?.click()}
               disabled={busy}
@@ -161,21 +163,21 @@ export function CommentThread({ requestId }: { requestId: string }) {
           <Button
             onClick={postComment}
             disabled={!body.trim() || busy}
-            variant="primary"
+            variant="default"
             size="sm"
           >
             {busy ? "Posting…" : "Post comment"}
           </Button>
         </div>
         {error ? (
-          <p className="text-body-sm text-[var(--color-coral-dark)]">{error}</p>
+          <p className="text-destructive text-sm">{error}</p>
         ) : null}
       </div>
 
       {/* Attachments list (request-level: not tied to a specific comment) */}
       {attachments.filter((a) => !a.commentId).length > 0 ? (
         <div className="mt-6">
-          <p className="text-micro-uppercase text-stone">
+          <p className="text-muted-foreground text-xs font-medium uppercase">
             Files on this request
           </p>
           <ul className="mt-2 space-y-1">
@@ -184,17 +186,17 @@ export function CommentThread({ requestId }: { requestId: string }) {
               .map((a) => (
                 <li
                   key={a.id}
-                  className="flex items-center justify-between rounded-md border border-[var(--color-hairline-soft)] bg-[var(--color-surface-soft)] px-3 py-2"
+                  className="border-border bg-muted flex items-center justify-between rounded-md border px-3 py-2"
                 >
                   <a
                     href={`/api/workflow/attachments/${a.id}`}
                     target="_blank"
                     rel="noreferrer"
-                    className="text-body-sm-medium text-[var(--color-brand-blue)] hover:underline"
+                    className="text-info text-sm font-medium hover:underline"
                   >
                     {a.filename}
                   </a>
-                  <span className="text-caption text-stone">
+                  <span className="text-muted-foreground text-xs">
                     {formatBytes(a.byteSize)} ·{" "}
                     <UserQuickCard
                       userId={a.uploadedBy.id}
@@ -211,42 +213,42 @@ export function CommentThread({ requestId }: { requestId: string }) {
       {/* Comment thread */}
       <div className="mt-6 space-y-4">
         {comments === null ? (
-          <p className="text-body-sm text-stone">Loading…</p>
+          <p className="text-muted-foreground text-sm">Loading…</p>
         ) : comments.length === 0 ? (
-          <p className="text-body-sm text-stone">No comments yet.</p>
+          <p className="text-muted-foreground text-sm">No comments yet.</p>
         ) : (
           comments.map((c) => (
             <div
               key={c.id}
-              className="bg-canvas rounded-md border border-[var(--color-hairline-soft)] p-4"
+              className="bg-card border-border rounded-md border p-4"
             >
               <div className="flex items-baseline justify-between gap-3">
-                <p className="text-body-sm-medium text-ink">
+                <p className="text-foreground text-sm font-medium">
                   <UserQuickCard
                     userId={c.author.id}
                     name={c.author.name || c.author.email}
                   />
                 </p>
-                <span className="text-caption text-stone tabular-nums">
+                <span className="text-muted-foreground text-xs tabular-nums">
                   {formatDateTime(c.createdAt)}
                 </span>
               </div>
-              <p className="text-body-md text-charcoal mt-2 whitespace-pre-wrap">
+              <p className="text-foreground mt-2 text-sm whitespace-pre-wrap">
                 {c.body}
               </p>
               {c.attachments.length > 0 ? (
                 <ul className="mt-3 space-y-1">
                   {c.attachments.map((a) => (
-                    <li key={a.id} className="text-caption">
+                    <li key={a.id} className="text-xs">
                       <a
                         href={`/api/workflow/attachments/${a.id}`}
                         target="_blank"
                         rel="noreferrer"
-                        className="text-[var(--color-brand-blue)] hover:underline"
+                        className="text-info hover:underline"
                       >
                         {a.filename}
                       </a>{" "}
-                      <span className="text-stone">
+                      <span className="text-muted-foreground">
                         ({formatBytes(a.byteSize)})
                       </span>
                     </li>

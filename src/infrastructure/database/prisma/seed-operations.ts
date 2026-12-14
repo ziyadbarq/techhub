@@ -340,7 +340,7 @@ export async function seedExampleTasks(prisma: PrismaClient): Promise<number> {
     {
       title: "Customize the theme",
       description:
-        "Update the barq brand colors in src/lib/theme/constants.ts to match your brand. " +
+        "Update the barq brand colors in src/app/globals.css to match your brand. " +
         "The theme system uses OKLCH color space for perceptually uniform colors.",
       status: TaskStatus.PENDING,
     },

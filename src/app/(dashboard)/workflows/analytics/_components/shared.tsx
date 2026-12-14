@@ -9,7 +9,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 
-import { Badge } from "@/components/design";
+import { Badge } from "@/components/ui/badge";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -19,13 +19,13 @@ import {
 import type { SeverityLevel } from "@/lib/workflows/analytics";
 
 export function SeverityBadge({ severity }: { severity: SeverityLevel }) {
-  const tone =
+  const variant =
     severity === "Critical"
       ? "danger"
       : severity === "Warning"
-        ? "yellow"
+        ? "warning"
         : "success";
-  return <Badge tone={tone}>{severity}</Badge>;
+  return <Badge variant={variant}>{severity}</Badge>;
 }
 
 /** Left-border accent class for pending queue / approver / department rows. */

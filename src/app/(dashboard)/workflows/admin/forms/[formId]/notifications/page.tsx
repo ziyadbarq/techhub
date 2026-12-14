@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
-import { Badge, Card, LinkButton } from "@/components/design";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { getFormNotificationsContext } from "@/interface-adapters/queries/workflow-admin.query";
 import { FEATURE_FLAGS } from "@/lib/features/feature-flag-keys";
 import { requireFeature } from "@/lib/features/server";
@@ -33,31 +35,27 @@ export default async function FormNotificationsPage({
         label={form.name}
         path={`/workflows/admin/forms/${form.id}`}
       />
-      <LinkButton
-        href={`/workflows/admin/forms/${form.id}`}
-        variant="ghost"
-        size="sm"
-      >
-        ← Form
-      </LinkButton>
+      <Button asChild variant="ghost" size="sm">
+        <Link href={`/workflows/admin/forms/${form.id}`}>← Form</Link>
+      </Button>
 
       <header>
         {/* block, not inline: an inline-flex h1 sits beside the eyebrow
             instead of under it. */}
-        <h1 className="text-h2 mt-1 flex flex-wrap items-center gap-3">
+        <h1 className="mt-1 flex flex-wrap items-center gap-3 text-3xl font-bold tracking-tight">
           {form.name}
-          {form.isBuiltIn ? <Badge tone="neutral">Built-in</Badge> : null}
+          {form.isBuiltIn ? <Badge variant="outline">Built-in</Badge> : null}
         </h1>
-        <p className="text-subtitle text-slate mt-2 max-w-2xl">
+        <p className="text-muted-foreground mt-2 max-w-2xl text-base">
           Bind email templates to events on this form. The notification
           dispatcher reads these bindings when an event fires.
         </p>
       </header>
 
       {emailTemplates.length === 0 ? (
-        <Card>
+        <Card className="p-5">
           <div className="space-y-3">
-            <p className="text-body-sm text-charcoal max-w-2xl">
+            <p className="text-foreground max-w-2xl text-sm">
               No email templates exist yet, so there is nothing to bind to this
               form&apos;s events. Create a template first, then come back here
               to choose which event sends it.
@@ -66,7 +64,7 @@ export default async function FormNotificationsPage({
                 button variant renders without visible text. */}
             <Link
               href="/workflows/admin/email-templates"
-              className="text-body-sm text-ink font-medium underline underline-offset-4"
+              className="text-foreground text-sm font-medium underline underline-offset-4"
             >
               Go to Email templates
             </Link>

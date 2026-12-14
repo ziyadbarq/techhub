@@ -3,7 +3,10 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-import { Badge, Button, Card, TextInput } from "@/components/design";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
 
 interface HoldReason {
   id: string;
@@ -60,41 +63,34 @@ export function HoldReasonsClient({
 
   return (
     <div className="space-y-4">
-      <Card>
-        <h3 className="text-h5">Add hold reason</h3>
+      <Card className="p-5">
+        <h3 className="text-base font-semibold">Add hold reason</h3>
         <div className="mt-3 grid gap-3 md:grid-cols-[1fr_2fr_auto]">
-          <TextInput
+          <Input
             value={key}
             onChange={(e) => setKey(e.target.value)}
             placeholder="key (e.g., pending_information)"
             className="font-mono"
           />
-          <TextInput
+          <Input
             value={label}
             onChange={(e) => setLabel(e.target.value)}
             placeholder="Label"
           />
-          <Button
-            onClick={add}
-            disabled={!key || !label || busy}
-            variant="primary"
-            size="md"
-          >
+          <Button onClick={add} disabled={!key || !label || busy}>
             {busy ? "Adding…" : "Add"}
           </Button>
         </div>
         {error ? (
-          <p className="text-body-sm mt-3 text-[var(--color-coral-dark)]">
-            {error}
-          </p>
+          <p className="text-destructive mt-3 text-sm">{error}</p>
         ) : null}
       </Card>
 
       <Card className="overflow-hidden p-0">
         <div className="overflow-x-auto">
           <table className="min-w-full text-left">
-            <thead className="border-b border-[var(--color-hairline-soft)] bg-[var(--color-surface-soft)]">
-              <tr className="text-micro-uppercase text-stone">
+            <thead className="border-border bg-muted border-b">
+              <tr className="text-muted-foreground text-xs font-medium uppercase">
                 <th className="px-5 py-3">Key</th>
                 <th className="px-5 py-3">Label</th>
                 <th className="px-5 py-3">Active</th>
@@ -105,12 +101,12 @@ export function HoldReasonsClient({
               {reasons.map((r) => (
                 <tr
                   key={r.id}
-                  className="border-b border-[var(--color-hairline-soft)] last:border-0"
+                  className="border-border border-b last:border-0"
                 >
-                  <td className="text-caption text-charcoal px-5 py-3 font-mono">
+                  <td className="text-foreground px-5 py-3 font-mono text-xs">
                     {r.key}
                   </td>
-                  <td className="text-body-sm-medium text-ink px-5 py-3">
+                  <td className="text-foreground px-5 py-3 text-sm font-medium">
                     {r.label}
                   </td>
                   <td className="px-5 py-3">
@@ -123,9 +119,9 @@ export function HoldReasonsClient({
                   </td>
                   <td className="px-5 py-3">
                     {r.isActive ? (
-                      <Badge tone="success">Active</Badge>
+                      <Badge variant="success">Active</Badge>
                     ) : (
-                      <Badge tone="neutral">Inactive</Badge>
+                      <Badge variant="outline">Inactive</Badge>
                     )}
                   </td>
                 </tr>
@@ -134,7 +130,7 @@ export function HoldReasonsClient({
                 <tr>
                   <td
                     colSpan={4}
-                    className="text-body-md text-stone px-5 py-12 text-center"
+                    className="text-muted-foreground px-5 py-12 text-center text-sm"
                   >
                     No hold reasons yet.
                   </td>

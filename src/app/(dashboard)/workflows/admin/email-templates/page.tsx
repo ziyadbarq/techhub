@@ -21,8 +21,8 @@ export default async function EmailTemplatesPage() {
   return (
     <div className="space-y-6">
       <header className="space-y-1">
-        <h1 className="text-h2">Email templates</h1>
-        <p className="text-subtitle text-slate max-w-2xl">
+        <h1 className="text-3xl font-bold tracking-tight">Email templates</h1>
+        <p className="text-muted-foreground max-w-2xl text-base">
           Subject + HTML body used by the notification dispatcher. Reference
           dynamic variables like{" "}
           <code className="font-mono">{`{{request_id}}`}</code> in the body.

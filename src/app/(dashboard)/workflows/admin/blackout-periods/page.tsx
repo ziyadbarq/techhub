@@ -17,8 +17,8 @@ export default async function BlackoutPeriodsPage() {
   return (
     <div className="space-y-6">
       <header className="space-y-1">
-        <h1 className="text-h2">Blackout periods</h1>
-        <p className="text-subtitle text-slate max-w-2xl">
+        <h1 className="text-3xl font-bold tracking-tight">Blackout periods</h1>
+        <p className="text-muted-foreground max-w-2xl text-base">
           Date ranges where Schedule steps must BLOCK / WARN / IGNORE.
         </p>
       </header>

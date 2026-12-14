@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import { ThemeProvider } from "next-themes";
-import { ConfirmHost } from "@/components/design";
+import { ConfirmHost } from "@/components/ui/confirm-dialog";
 import { Toaster } from "@/components/ui/sonner";
 import { BRANDING, getPageTitle, getPageDescription } from "@/config/branding";
 

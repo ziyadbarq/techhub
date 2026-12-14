@@ -11,16 +11,14 @@ import {
   DataTableColumnHeader,
 } from "@/components/ui/data-table";
 
-import {
-  Badge,
-  Button,
-  Card,
-  confirm,
-  FieldLabel,
-  Select,
-  TextArea,
-  TextInput,
-} from "@/components/design";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { confirm } from "@/components/ui/confirm-dialog";
+import { FieldLabel } from "@/components/ui/field-label";
+import { Input } from "@/components/ui/input";
+import { NativeSelect } from "@/components/ui/native-select";
+import { Textarea } from "@/components/ui/textarea";
 
 const GENERIC_OUTCOMES = [
   "SUCCESSFUL",
@@ -116,12 +114,12 @@ export function OutcomeCodesClient({
 
   return (
     <div className="space-y-4">
-      <Card>
-        <h3 className="text-h5">Add outcome code</h3>
+      <Card className="p-5">
+        <h3 className="text-base font-semibold">Add outcome code</h3>
         <div className="mt-3 grid gap-3 md:grid-cols-2">
           <div className="space-y-2">
             <FieldLabel>Key</FieldLabel>
-            <TextInput
+            <Input
               value={key}
               onChange={(e) => setKey(e.target.value.toUpperCase())}
               placeholder="ROLLED_BACK"
@@ -130,7 +128,7 @@ export function OutcomeCodesClient({
           </div>
           <div className="space-y-2">
             <FieldLabel required>Label</FieldLabel>
-            <TextInput
+            <Input
               value={label}
               onChange={(e) => setLabel(e.target.value)}
               placeholder="Rolled back"
@@ -138,7 +136,7 @@ export function OutcomeCodesClient({
           </div>
           <div className="space-y-2 md:col-span-2">
             <FieldLabel>Description</FieldLabel>
-            <TextArea
+            <Textarea
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               rows={2}
@@ -151,7 +149,7 @@ export function OutcomeCodesClient({
             >
               Generic outcome
             </FieldLabel>
-            <Select
+            <NativeSelect
               value={genericOutcome}
               onChange={(e) =>
                 setGenericOutcome(e.target.value as typeof genericOutcome)
@@ -162,33 +160,30 @@ export function OutcomeCodesClient({
                   {o}
                 </option>
               ))}
-            </Select>
+            </NativeSelect>
           </div>
           <div className="space-y-2">
             <FieldLabel helper="Leave blank to make this code available for all forms in the org.">
               Form scope (optional)
             </FieldLabel>
-            <Select value={formId} onChange={(e) => setFormId(e.target.value)}>
+            <NativeSelect
+              value={formId}
+              onChange={(e) => setFormId(e.target.value)}
+            >
               <option value="">All forms</option>
               {forms.map((f) => (
                 <option key={f.id} value={f.id}>
                   {f.name}
                 </option>
               ))}
-            </Select>
+            </NativeSelect>
           </div>
         </div>
         {error ? (
-          <p className="text-body-sm mt-3 text-[var(--color-coral-dark)]">
-            {error}
-          </p>
+          <p className="text-destructive mt-3 text-sm">{error}</p>
         ) : null}
         <div className="mt-4">
-          <Button
-            onClick={add}
-            disabled={!key || !label || busy}
-            variant="primary"
-          >
+          <Button onClick={add} disabled={!key || !label || busy}>
             {busy ? "Adding…" : "Add code"}
           </Button>
         </div>
@@ -246,9 +241,9 @@ export function OutcomeCodesClient({
               ),
               cell: ({ row }) =>
                 row.original.isActive ? (
-                  <Badge tone="success">Active</Badge>
+                  <Badge variant="success">Active</Badge>
                 ) : (
-                  <Badge tone="neutral">Inactive</Badge>
+                  <Badge variant="outline">Inactive</Badge>
                 ),
             },
             {
@@ -261,7 +256,7 @@ export function OutcomeCodesClient({
                     <button
                       type="button"
                       onClick={() => deactivate(row.original.id)}
-                      className="text-body-sm-medium text-[var(--color-coral-dark)] hover:underline"
+                      className="text-destructive text-sm font-medium hover:underline"
                     >
                       Deactivate
                     </button>

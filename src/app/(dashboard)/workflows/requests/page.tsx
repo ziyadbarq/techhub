@@ -3,7 +3,9 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import type React from "react";
 
-import { Badge, Card, PillTab, PillTabs } from "@/components/design";
+import { Badge } from "@/components/ui/badge";
+import { Card } from "@/components/ui/card";
+import { PillTab, PillTabs } from "@/components/ui/pill-tabs";
 import { getRequestsListPage } from "@/interface-adapters/queries/workflow-requests.query";
 import { getCurrentUserId } from "@/lib/auth/session";
 import { FEATURE_FLAGS } from "@/lib/features/feature-flag-keys";
@@ -54,21 +56,21 @@ const SCOPE_COPY = {
 function statusBadge(status: string, outcome: string | null) {
   if (status === "CLOSED") {
     return (
-      <Badge tone={outcome === "SUCCESSFUL" ? "success" : "neutral"}>
+      <Badge variant={outcome === "SUCCESSFUL" ? "success" : "outline"}>
         {workflowLabel(outcome ?? status)}
       </Badge>
     );
   }
-  const tone =
+  const variant =
     status === "CANCELLED"
       ? "danger"
       : status === "ON_HOLD"
-        ? "yellow"
+        ? "warning"
         : status === "DRAFT"
-          ? "neutral"
+          ? "outline"
           : "purple";
   return (
-    <Badge tone={tone}>
+    <Badge variant={variant}>
       {status === "DRAFT" ? "Returned" : workflowLabel(status)}
     </Badge>
   );
@@ -218,8 +220,10 @@ export default async function RequestsListPage({
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="space-y-1">
-          <h1 className="text-h2">{SCOPE_COPY[scope].title}</h1>
-          <p className="text-subtitle text-slate">
+          <h1 className="text-3xl font-bold tracking-tight">
+            {SCOPE_COPY[scope].title}
+          </h1>
+          <p className="text-base text-muted-foreground">
             {SCOPE_COPY[scope].subtitle}
           </p>
         </div>
@@ -273,7 +277,7 @@ export default async function RequestsListPage({
         </div>
       </div>
 
-      <Card className="space-y-4">
+      <Card className="space-y-4 p-5">
         <div className="flex flex-wrap items-center gap-3">
           {/* Search: a plain GET form, so the URL holds it and links work. */}
           <form
@@ -289,11 +293,11 @@ export default async function RequestsListPage({
             ) : null}
             <Search
               aria-hidden
-              className="text-stone pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2"
+              className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2"
             />
             <RequestSearchInput
               defaultValue={query}
-              className="text-body-sm h-10 w-full rounded-md border border-[var(--color-hairline-strong)] bg-[var(--color-canvas)] pr-3 pl-9 text-[var(--color-ink)] outline-none placeholder:text-[var(--color-stone)] focus:border-[var(--color-brand-blue)] focus:ring-1 focus:ring-[var(--color-brand-blue)]"
+              className="border-input bg-card text-foreground placeholder:text-muted-foreground focus:border-ring focus:ring-ring h-10 w-full rounded-md border pr-3 pl-9 text-sm outline-none focus:ring-1"
             />
           </form>
           <SavedFiltersBar
@@ -321,10 +325,10 @@ export default async function RequestsListPage({
                 key={f}
                 href={href({ status: f })}
                 aria-current={active ? "page" : undefined}
-                className={`text-body-sm inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 transition-colors ${
+                className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm transition-colors ${
                   active
-                    ? "border-[var(--color-ink)] bg-[var(--color-ink)] text-[var(--color-canvas)]"
-                    : "border-[var(--color-hairline)] bg-[var(--color-canvas)] text-[var(--color-charcoal)] hover:border-[var(--color-charcoal)] hover:text-[var(--color-ink)]"
+                    ? "border-foreground bg-foreground text-background"
+                    : "border-border bg-card text-foreground hover:border-foreground"
                 }`}
               >
                 {QUICK_FILTER_LABEL[f]}
@@ -336,7 +340,7 @@ export default async function RequestsListPage({
                         ? "bg-amber-600 text-white"
                         : attention
                           ? "bg-blue-600 text-white"
-                          : "bg-[var(--color-surface-soft)] text-[var(--color-stone)]"
+                          : "bg-muted text-muted-foreground"
                   }`}
                 >
                   {counts[f]}
@@ -349,7 +353,7 @@ export default async function RequestsListPage({
 
       <Card className="overflow-hidden p-0">
         {/* Column headings (wide screens) */}
-        <div className="text-caption text-stone hidden grid-cols-[minmax(0,1.6fr)_minmax(0,1.1fr)_minmax(0,1.8fr)_minmax(0,0.9fr)_96px_20px] gap-4 border-b px-5 py-3 font-medium md:grid">
+        <div className="text-muted-foreground hidden grid-cols-[minmax(0,1.6fr)_minmax(0,1.1fr)_minmax(0,1.8fr)_minmax(0,0.9fr)_96px_20px] gap-4 border-b px-5 py-3 text-xs font-medium md:grid">
           <span>Request</span>
           <span>Requester</span>
           <span>Now</span>
@@ -366,19 +370,19 @@ export default async function RequestsListPage({
             let now: React.ReactNode;
             if (r.status === "ON_HOLD") {
               now = (
-                <span className="text-[var(--color-yellow-dark)]">
+                <span className="text-amber-800 dark:text-amber-300">
                   On hold{r.holdReason ? ` — ${r.holdReason.label}` : ""}
                 </span>
               );
             } else if (r.status === "DRAFT") {
               now = (
-                <span className="text-stone">
+                <span className="text-muted-foreground">
                   Back with the requester to fix
                 </span>
               );
             } else if (r.status === "CLOSED" || r.status === "CANCELLED") {
               now = (
-                <span className="text-stone">
+                <span className="text-muted-foreground">
                   {r.status === "CLOSED" ? "Completed" : "Cancelled"}
                 </span>
               );
@@ -390,10 +394,10 @@ export default async function RequestsListPage({
               }));
               now = (
                 <span className="flex min-w-0 flex-col">
-                  <span className="text-ink truncate">
+                  <span className="text-foreground truncate">
                     {stepNameOf(r.workflowVersionId, active.stepKey)}
                   </span>
-                  <span className="text-caption text-stone flex min-w-0 items-center gap-1.5">
+                  <span className="text-muted-foreground flex min-w-0 items-center gap-1.5 text-xs">
                     {forMe ? (
                       <span className="shrink-0 rounded-full bg-blue-600 px-1.5 py-px text-[10px] font-semibold text-white">
                         You
@@ -415,13 +419,13 @@ export default async function RequestsListPage({
                 </span>
               );
             } else {
-              now = <span className="text-stone">—</span>;
+              now = <span className="text-muted-foreground">—</span>;
             }
             const when = r.updatedAt;
             return (
               <li
                 key={r.id}
-                className={`group relative grid grid-cols-1 gap-2 border-b px-5 py-3.5 transition-colors last:border-b-0 hover:bg-[var(--color-surface-soft)] md:grid-cols-[minmax(0,1.6fr)_minmax(0,1.1fr)_minmax(0,1.8fr)_minmax(0,0.9fr)_96px_20px] md:items-center md:gap-4 ${
+                className={`group hover:bg-muted relative grid grid-cols-1 gap-2 border-b px-5 py-3.5 transition-colors last:border-b-0 md:grid-cols-[minmax(0,1.6fr)_minmax(0,1.1fr)_minmax(0,1.8fr)_minmax(0,0.9fr)_96px_20px] md:items-center md:gap-4 ${
                   forMe ? "border-l-[3px] border-l-blue-600 pl-[17px]" : ""
                 }`}
               >
@@ -429,17 +433,17 @@ export default async function RequestsListPage({
                   href={`/workflows/requests/${r.id}`}
                   className="min-w-0 after:absolute after:inset-0"
                 >
-                  <span className="text-body-sm-medium text-ink block truncate">
+                  <span className="text-foreground block truncate text-sm font-medium">
                     {r.form.name}
                   </span>
-                  <span className="text-caption text-stone font-mono">
+                  <span className="text-muted-foreground font-mono text-xs">
                     {r.referenceNumber}
                   </span>
                 </Link>
-                <span className="text-body-sm text-charcoal flex min-w-0 items-center gap-2">
+                <span className="text-foreground flex min-w-0 items-center gap-2 text-sm">
                   <span
                     aria-hidden
-                    className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--color-surface-soft)] text-[10px] font-semibold text-[var(--color-charcoal)]"
+                    className="bg-muted text-foreground flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[10px] font-semibold"
                   >
                     {initials(requester)}
                   </span>
@@ -447,17 +451,17 @@ export default async function RequestsListPage({
                     <UserQuickCard userId={r.requester.id} name={requester} />
                   </span>
                 </span>
-                <span className="text-body-sm min-w-0">{now}</span>
+                <span className="min-w-0 text-sm">{now}</span>
                 <span>{statusBadge(r.status, r.outcome)}</span>
                 <span
-                  className="text-caption text-stone"
+                  className="text-muted-foreground text-xs"
                   title={`Submitted ${r.submittedAt ? formatDateTimeWithTz(r.submittedAt) : "—"} · updated ${formatDateTimeWithTz(when)}`}
                 >
                   {relativeTime(when)}
                 </span>
                 <ChevronRight
                   aria-hidden
-                  className="text-stone hidden h-4 w-4 transition-transform group-hover:translate-x-0.5 md:block"
+                  className="text-muted-foreground hidden h-4 w-4 transition-transform group-hover:translate-x-0.5 md:block"
                 />
               </li>
             );
@@ -468,7 +472,7 @@ export default async function RequestsListPage({
             aria-label="Pages"
             className="flex flex-wrap items-center justify-between gap-3 border-t px-5 py-3"
           >
-            <span className="text-caption text-stone">
+            <span className="text-muted-foreground text-xs">
               Showing {firstShown}–{lastShown} of {listTotal}
             </span>
             <span className="flex items-center gap-2">
@@ -476,7 +480,7 @@ export default async function RequestsListPage({
                 href={page > 1 ? href({ page: page - 1 }) : null}
                 label="Previous"
               />
-              <span className="text-caption text-stone px-1">
+              <span className="text-muted-foreground px-1 text-xs">
                 Page {page} of {pageCount}
               </span>
               <PagerLink
@@ -488,7 +492,7 @@ export default async function RequestsListPage({
         ) : null}
         {rows.length === 0 ? (
           <div className="px-5 py-14 text-center">
-            <p className="text-body-md text-ink">
+            <p className="text-foreground text-sm">
               {query
                 ? `No requests match “${query}”.`
                 : (EMPTY[filter] ?? "No requests here yet.")}
@@ -496,7 +500,7 @@ export default async function RequestsListPage({
             {query || filter !== "all" || formIdFilter ? (
               <Link
                 href={`/workflows/requests?scope=${scope}`}
-                className="text-body-sm-medium mt-2 inline-block text-[var(--color-brand-blue)] hover:underline"
+                className="text-info mt-2 inline-block text-sm font-medium hover:underline"
               >
                 Clear filters
               </Link>
@@ -513,19 +517,19 @@ const PAGE_SIZE = 25;
 
 function PagerLink({ href, label }: { href: string | null; label: string }) {
   const className =
-    "text-body-sm-medium inline-flex h-8 items-center rounded-md border border-[var(--color-hairline-strong)] px-3";
+    "border-input inline-flex h-8 items-center rounded-md border px-3 text-sm font-medium";
   return href ? (
     <Link
       href={href}
       scroll={false}
-      className={`${className} text-ink hover:bg-[var(--color-surface-soft)]`}
+      className={`${className} text-foreground hover:bg-muted`}
     >
       {label}
     </Link>
   ) : (
     <span
       aria-disabled
-      className={`${className} text-[var(--color-stone)] opacity-50`}
+      className={`${className} text-muted-foreground opacity-50`}
     >
       {label}
     </span>

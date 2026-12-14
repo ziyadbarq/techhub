@@ -1,5 +1,7 @@
-import { LinkButton } from "@/components/design";
+import Link from "next/link";
 import { notFound } from "next/navigation";
+
+import { Button } from "@/components/ui/button";
 import { loadRequestFormData } from "@/lib/workflows/load-request-form";
 import { FEATURE_FLAGS } from "@/lib/features/feature-flag-keys";
 import { requireFeature } from "@/lib/features/server";
@@ -34,18 +36,18 @@ export default async function NewRequestPage({
   return (
     // The form plus a side panel on wide screens; one column below.
     <div className="mx-auto max-w-6xl space-y-6">
-      <LinkButton href="/workflows/forms" variant="ghost" size="sm">
-        ← Pick a different form
-      </LinkButton>
+      <Button asChild variant="ghost" size="sm">
+        <Link href="/workflows/forms">← Pick a different form</Link>
+      </Button>
 
       <header className="space-y-1">
-        <h1 className="text-h2">{form.name}</h1>
+        <h1 className="text-3xl font-bold tracking-tight">{form.name}</h1>
         {form.description ? (
-          <p className="text-subtitle text-slate max-w-2xl">
+          <p className="text-base text-muted-foreground max-w-2xl">
             {form.description}
           </p>
         ) : null}
-        <p className="text-caption text-stone">
+        <p className="text-xs text-muted-foreground">
           Form version {publishedVersion.versionNumber}
         </p>
       </header>

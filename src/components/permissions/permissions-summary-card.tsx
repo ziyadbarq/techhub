@@ -111,7 +111,7 @@ export function PermissionsSummaryCard({
         value={stats.inactive}
         icon={<ShieldOff className="h-[30px] w-[30px]" />}
         description="Disabled permissions"
-        color="text-gray-500"
+        color="text-muted-foreground"
       />
     </div>
   );

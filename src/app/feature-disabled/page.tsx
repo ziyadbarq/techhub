@@ -33,7 +33,7 @@ export default async function FeatureDisabledPage({
     .join(" ");
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-gray-50 p-4 dark:bg-gray-900">
+    <div className="flex min-h-screen items-center justify-center bg-background p-4">
       <div className="mx-auto max-w-md space-y-6 text-center">
         <div className="flex justify-center">
           <div className="rounded-full bg-amber-100 p-4 dark:bg-amber-900/20">
@@ -42,17 +42,17 @@ export default async function FeatureDisabledPage({
         </div>
 
         <div className="space-y-2">
-          <h1 className="text-3xl font-bold tracking-tight text-gray-900 dark:text-gray-50">
+          <h1 className="text-3xl font-bold tracking-tight text-foreground">
             Feature Disabled
           </h1>
-          <p className="text-lg text-gray-600 dark:text-gray-400">
+          <p className="text-lg text-muted-foreground">
             The <strong>{displayName}</strong> module is currently disabled by
             your system administrator.
           </p>
         </div>
 
         <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 dark:border-amber-800 dark:bg-amber-900/10">
-          <p className="text-sm text-gray-700 dark:text-gray-300">
+          <p className="text-sm text-foreground/80">
             If you need access to this feature, please contact your system
             administrator to enable it from the{" "}
             <span className="font-medium">Feature Management</span> admin panel.
@@ -69,7 +69,7 @@ export default async function FeatureDisabledPage({
         </div>
 
         <div className="pt-4">
-          <p className="text-xs text-gray-500 dark:text-gray-400">
+          <p className="text-xs text-muted-foreground">
             Error Code: FEATURE_DISABLED • Feature: {featureName}
           </p>
         </div>

@@ -232,8 +232,8 @@ export default async function AdminOverviewPage() {
   return (
     <div className="space-y-6">
       <header className="space-y-1">
-        <h1 className="text-h1">Workflow Admin</h1>
-        <p className="text-subtitle text-slate max-w-2xl">
+        <h1 className="text-3xl font-bold tracking-tight">Workflow Admin</h1>
+        <p className="text-muted-foreground max-w-2xl text-base">
           Forms, workflows and the settings every request is routed by.
         </p>
       </header>

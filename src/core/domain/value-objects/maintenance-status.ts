@@ -39,7 +39,7 @@ export function getStatusBadgeColor(status: MaintenanceStatus): string {
     [MaintenanceStatus.COMPLETED]:
       "bg-green-500/10 text-green-700 dark:text-green-400 border-green-500/20",
     [MaintenanceStatus.CANCELLED]:
-      "bg-gray-500/10 text-gray-700 dark:text-gray-400 border-gray-500/20",
+      "bg-muted text-muted-foreground border-border",
     [MaintenanceStatus.OVERDUE]:
       "bg-red-500/10 text-red-700 dark:text-red-400 border-red-500/20",
   };

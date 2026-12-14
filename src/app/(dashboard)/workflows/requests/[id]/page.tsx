@@ -3,7 +3,9 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { notFound, redirect } from "next/navigation";
 
-import { Badge, Card, LinkButton } from "@/components/design";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { CommentThread } from "@/components/workflows/comment-thread";
 import {
   UserQuickCard,
@@ -44,21 +46,21 @@ export const dynamic = "force-dynamic";
 function statusBadge(status: string, outcome: string | null) {
   if (status === "CLOSED") {
     return (
-      <Badge tone={outcome === "SUCCESSFUL" ? "success" : "neutral"}>
+      <Badge variant={outcome === "SUCCESSFUL" ? "success" : "outline"}>
         {workflowLabel(outcome ?? status)}
       </Badge>
     );
   }
   // Same readable labels as the Requests list ("In review", not IN_REVIEW).
-  const tone =
+  const variant =
     status === "CANCELLED"
       ? "danger"
       : status === "ON_HOLD"
-        ? "yellow"
+        ? "warning"
         : status === "DRAFT"
-          ? "neutral"
+          ? "outline"
           : "purple";
-  return <Badge tone={tone}>{workflowLabel(status)}</Badge>;
+  return <Badge variant={variant}>{workflowLabel(status)}</Badge>;
 }
 
 export default async function RequestDetailPage({
@@ -290,9 +292,9 @@ export default async function RequestDetailPage({
       else if (linkInfo)
         node = (
           <span className="inline-flex flex-wrap items-center gap-2">
-            <span className="text-charcoal font-mono">{linkInfo.ref}</span>
+            <span className="text-foreground font-mono">{linkInfo.ref}</span>
             {linkInfo.title ? (
-              <Badge tone="yellow">{linkInfo.title}</Badge>
+              <Badge variant="warning">{linkInfo.title}</Badge>
             ) : null}
           </span>
         );
@@ -305,7 +307,7 @@ export default async function RequestDetailPage({
             {value.map((v) => (
               <span
                 key={v}
-                className="text-caption rounded-full border border-[var(--color-hairline)] bg-[var(--color-surface-soft)] px-2.5 py-0.5 text-[var(--color-ink)]"
+                className="border-border bg-muted text-foreground rounded-full border px-2.5 py-0.5 text-xs"
               >
                 {v}
               </span>
@@ -354,25 +356,27 @@ export default async function RequestDetailPage({
 
   return (
     <div className="mx-auto max-w-6xl space-y-6">
-      <LinkButton href="/workflows/requests" variant="ghost" size="sm">
-        ← Requests
-      </LinkButton>
+      <Button asChild variant="ghost" size="sm">
+        <Link href="/workflows/requests">← Requests</Link>
+      </Button>
 
       {/* Header: what it is, where it stands */}
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
-          <p className="text-caption text-stone font-mono">
+          <p className="text-muted-foreground font-mono text-xs">
             {req.referenceNumber}
           </p>
-          <h1 className="text-h2 mt-1">{req.form.name}</h1>
-          <p className="text-body-sm text-slate mt-1">
+          <h1 className="mt-1 text-3xl font-bold tracking-tight">
+            {req.form.name}
+          </h1>
+          <p className="text-muted-foreground mt-1 text-sm">
             {req.submittedAt
               ? `Submitted ${format(new Date(req.submittedAt), "EEE, d MMM yyyy 'at' HH:mm")}`
               : "Not submitted yet"}
             {activeName && !isTerminal ? (
               <>
                 {" · Now at "}
-                <span className="text-ink font-medium">{activeName}</span>
+                <span className="text-foreground font-medium">{activeName}</span>
                 {activeIndex >= 0
                   ? ` (step ${activeIndex + 1} of ${graphSteps.length})`
                   : null}
@@ -383,7 +387,7 @@ export default async function RequestDetailPage({
         <div className="flex flex-col items-end gap-2">
           {statusBadge(req.status, req.outcome)}
           {req.holdReason ? (
-            <span className="text-caption text-[var(--color-yellow-dark)]">
+            <span className="text-xs text-amber-800 dark:text-amber-300">
               On hold: {req.holdReason.label}
             </span>
           ) : null}
@@ -391,8 +395,14 @@ export default async function RequestDetailPage({
       </header>
 
       {isTerminal && (req.outcome || req.outcomeNotes) ? (
-        <Card tone={req.outcome === "SUCCESSFUL" ? "white" : "yellow"}>
-          <p className="text-body-sm-medium text-ink">
+        <Card
+          className={
+            req.outcome === "SUCCESSFUL"
+              ? "p-5"
+              : "border-l-4 border-l-amber-500 p-5"
+          }
+        >
+          <p className="text-foreground text-sm font-medium">
             {req.status === "CANCELLED" ? "Cancelled" : "Completed"}
             {req.outcome ? (
               <>
@@ -401,14 +411,14 @@ export default async function RequestDetailPage({
               </>
             ) : null}
             {req.outcomeCode ? (
-              <span className="text-stone font-normal">
+              <span className="text-muted-foreground font-normal">
                 {" · "}
                 {req.outcomeCode.label}
               </span>
             ) : null}
           </p>
           {req.outcomeNotes ? (
-            <p className="text-body-sm text-charcoal mt-1 whitespace-pre-wrap">
+            <p className="text-foreground mt-1 text-sm whitespace-pre-wrap">
               {req.outcomeNotes}
             </p>
           ) : null}
@@ -419,18 +429,15 @@ export default async function RequestDetailPage({
         {/* Main column */}
         <div className="min-w-0 space-y-6">
           {yourTurn ? (
-            <Card
-              size="feature"
-              className="border-blue-600/40 ring-1 ring-blue-600/20"
-            >
-              <h2 className="text-h4">
+            <Card className="border-blue-600/40 p-6 ring-1 ring-blue-600/20">
+              <h2 className="text-lg font-semibold">
                 {req.status === "DRAFT"
                   ? "Returned to you"
                   : isAssignee
                     ? "Waiting for you"
                     : "You can act on this step"}
               </h2>
-              <p className="text-body-sm text-stone mt-1">
+              <p className="text-muted-foreground mt-1 text-sm">
                 {req.status === "DRAFT"
                   ? "Edit what was asked and send it again."
                   : isAssignee
@@ -441,8 +448,8 @@ export default async function RequestDetailPage({
             </Card>
           ) : null}
 
-          <Card size="feature">
-            <h2 className="text-h4">Details</h2>
+          <Card className="p-6">
+            <h2 className="text-lg font-semibold">Details</h2>
             {answered.length > 0 ? (
               <dl className="mt-5 grid gap-x-8 gap-y-5 sm:grid-cols-2">
                 {answered.map((a) => (
@@ -450,43 +457,43 @@ export default async function RequestDetailPage({
                     key={a.field.key}
                     className={a.wide ? "min-w-0 sm:col-span-2" : "min-w-0"}
                   >
-                    <dt className="text-caption text-stone flex flex-wrap items-center gap-2">
+                    <dt className="text-muted-foreground flex flex-wrap items-center gap-2 text-xs">
                       {a.field.label}
                       {a.adminOnly ? (
-                        <span className="rounded-full bg-[var(--color-yellow-light)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--color-yellow-dark)]">
+                        <span className="bg-warning/15 rounded-full px-1.5 py-0.5 text-[10px] font-semibold text-amber-800 dark:text-amber-300">
                           Admin only
                         </span>
                       ) : null}
                     </dt>
-                    <dd className="text-body-md text-ink mt-1 wrap-break-word whitespace-pre-wrap">
+                    <dd className="text-foreground mt-1 text-sm wrap-break-word whitespace-pre-wrap">
                       {a.node}
                     </dd>
                   </div>
                 ))}
               </dl>
             ) : (
-              <p className="text-body-sm text-stone mt-3">No answers.</p>
+              <p className="text-muted-foreground mt-3 text-sm">No answers.</p>
             )}
             {blank.length > 0 ? (
-              <p className="text-caption text-stone mt-5 border-t border-[var(--color-hairline-soft)] pt-4">
+              <p className="border-border text-muted-foreground mt-5 border-t pt-4 text-xs">
                 Left blank: {blank.map((b) => b.field.label).join(", ")}
               </p>
             ) : null}
           </Card>
 
-          <Card size="feature">
+          <Card className="p-6">
             <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
               <div className="flex items-baseline gap-3">
-                <h2 className="text-h4">Progress</h2>
+                <h2 className="text-lg font-semibold">Progress</h2>
                 {activeIndex >= 0 && !isTerminal ? (
-                  <p className="text-body-sm text-stone">
+                  <p className="text-muted-foreground text-sm">
                     Step {activeIndex + 1} of {graphSteps.length}
                   </p>
                 ) : null}
               </div>
               <Link
                 href={`/workflows/requests/${req.id}/timeline`}
-                className="text-caption-bold text-[var(--color-brand-blue)] hover:underline"
+                className="text-info text-xs font-semibold hover:underline"
               >
                 Full history →
               </Link>
@@ -520,9 +527,9 @@ export default async function RequestDetailPage({
           <CommentThread requestId={req.id} />
 
           {canOverride ? (
-            <Card tone="lavender" size="feature">
-              <h2 className="text-h4">Admin overrides</h2>
-              <p className="text-body-sm text-charcoal/80 mt-1">
+            <Card className="border-l-4 border-l-violet-400 p-6">
+              <h2 className="text-lg font-semibold">Admin overrides</h2>
+              <p className="text-muted-foreground mt-1 text-sm">
                 Use only when the standard flow is stuck. Every override is
                 recorded in the audit trail.
               </p>
@@ -547,40 +554,40 @@ export default async function RequestDetailPage({
             view; the details under it scroll, when taller than the screen. */}
         <aside className="mt-6 flex flex-col gap-4 lg:sticky lg:top-20 lg:mt-0 lg:max-h-[calc(100vh-6rem)]">
           {!yourTurn ? (
-            <div className="shrink-0 rounded-lg border border-[var(--color-hairline)] bg-[var(--color-canvas)] p-4 shadow-sm">
-              <p className="text-body-sm-medium text-ink mb-3">Manage</p>
+            <div className="border-border bg-card shrink-0 rounded-lg border p-4 shadow-sm">
+              <p className="text-foreground mb-3 text-sm font-medium">Manage</p>
               {actions}
             </div>
           ) : null}
           <div className="min-h-0 space-y-4 lg:overflow-y-auto lg:overscroll-contain">
-            <div className="rounded-lg border border-[var(--color-hairline)] bg-[var(--color-canvas)] p-4">
-              <p className="text-caption text-stone">Requested by</p>
+            <div className="border-border bg-card rounded-lg border p-4">
+              <p className="text-muted-foreground text-xs">Requested by</p>
               <div className="mt-2 flex items-center gap-3">
                 <span
                   aria-hidden
-                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--color-ink)] text-xs font-semibold text-[var(--color-canvas)]"
+                  className="bg-foreground text-background flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xs font-semibold"
                 >
                   {initials(requesterName)}
                 </span>
                 <div className="min-w-0">
-                  <p className="text-body-sm-medium text-ink truncate">
+                  <p className="text-foreground truncate text-sm font-medium">
                     <UserQuickCard
                       userId={req.requester.id}
                       name={requesterName}
                     />
                   </p>
-                  <p className="text-caption text-stone truncate">
+                  <p className="text-muted-foreground truncate text-xs">
                     {requesterEmail}
                   </p>
                 </div>
               </div>
               {systemFieldSnapshotValues.REQUESTER_MANAGER_NAME ? (
-                <p className="text-caption text-stone mt-3 border-t border-[var(--color-hairline-soft)] pt-3">
+                <p className="border-border text-muted-foreground mt-3 border-t pt-3 text-xs">
                   Line manager{" "}
                   <UserQuickCard
                     userId={requesterSnapshot?.managerUserId ?? null}
                     name={systemFieldSnapshotValues.REQUESTER_MANAGER_NAME}
-                    className="text-ink font-medium"
+                    className="text-foreground font-medium"
                   />
                 </p>
               ) : null}
@@ -624,7 +631,7 @@ function FileList({ value }: { value: unknown }) {
             href={`/api/workflow/attachments/${file.id}`}
             target="_blank"
             rel="noreferrer"
-            className="text-[var(--color-brand-blue)] hover:underline"
+            className="text-info hover:underline"
           >
             {file.name || "Attachment"}
           </a>

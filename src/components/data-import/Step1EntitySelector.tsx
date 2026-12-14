@@ -157,7 +157,7 @@ export function Step1EntitySelector({ onEntitySelected }: Props) {
       GOVERNANCE: "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-300",
       ATTACHMENTS:
         "bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-300",
-      SYSTEM: "bg-gray-100 text-gray-800 dark:bg-gray-900 dark:text-gray-300",
+      SYSTEM: "bg-muted text-muted-foreground",
     };
     return colors[category] || colors.SYSTEM;
   };

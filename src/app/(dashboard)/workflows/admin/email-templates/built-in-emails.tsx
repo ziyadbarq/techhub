@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-import { Card } from "@/components/design";
+import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import { WORKFLOW_EMAIL_TEMPLATE_VARIABLES } from "@/lib/workflows/email-template-variables";
 
@@ -27,9 +27,9 @@ export function BuiltInEmails({ emails }: { emails: BuiltInEmail[] }) {
   if (!email) return null;
 
   return (
-    <Card>
-      <h2 className="text-h4">Built-in emails</h2>
-      <p className="text-body-sm text-stone mt-1 max-w-3xl">
+    <Card className="p-5">
+      <h2 className="text-lg font-semibold">Built-in emails</h2>
+      <p className="text-muted-foreground mt-1 max-w-3xl text-sm">
         What TechHub sends for each workflow event. A custom template below with
         the same key replaces it. A person can choose email, in-app or mute per
         form; without a choice, the default below applies.
@@ -45,14 +45,14 @@ export function BuiltInEmails({ emails }: { emails: BuiltInEmail[] }) {
                 className={cn(
                   "w-full rounded-lg border px-3 py-2 text-left transition-colors",
                   item.key === email.key
-                    ? "border-[var(--color-ink)] bg-[var(--color-surface-soft)]"
-                    : "border-[var(--color-hairline-soft)] hover:border-[var(--color-ink)]",
+                    ? "border-foreground bg-muted"
+                    : "border-border hover:border-foreground",
                 )}
               >
-                <span className="text-body-sm-medium block text-[var(--color-ink)]">
+                <span className="text-foreground block text-sm font-medium">
                   {item.label}
                 </span>
-                <span className="text-caption text-stone block font-mono">
+                <span className="text-muted-foreground block font-mono text-xs">
                   {item.key}
                 </span>
                 <span className="mt-1 flex flex-wrap gap-1">
@@ -61,7 +61,7 @@ export function BuiltInEmails({ emails }: { emails: BuiltInEmail[] }) {
                       "rounded-full px-1.5 py-px text-[10px] font-semibold",
                       item.emailByDefault
                         ? "bg-emerald-100 text-emerald-900 dark:bg-emerald-400/15 dark:text-emerald-200"
-                        : "bg-slate-100 text-slate-700 dark:bg-slate-400/15 dark:text-slate-300",
+                        : "bg-muted text-muted-foreground",
                     )}
                   >
                     {item.emailByDefault ? "Email + in-app" : "In-app only"}
@@ -78,33 +78,29 @@ export function BuiltInEmails({ emails }: { emails: BuiltInEmail[] }) {
         </ul>
 
         <div className="min-w-0 space-y-2">
-          <p className="text-caption text-stone">{email.when}</p>
-          <p className="text-body-sm">
-            <span className="text-stone">Subject: </span>
-            <span className="font-medium text-[var(--color-ink)]">
-              {email.subject}
-            </span>
+          <p className="text-muted-foreground text-xs">{email.when}</p>
+          <p className="text-sm">
+            <span className="text-muted-foreground">Subject: </span>
+            <span className="text-foreground font-medium">{email.subject}</span>
           </p>
           <iframe
             title={`Preview: ${email.label}`}
             srcDoc={email.html}
             sandbox=""
-            className="h-[560px] w-full rounded-lg border border-[var(--color-hairline-soft)] bg-white"
+            className="border-border h-[560px] w-full rounded-lg border bg-white"
           />
         </div>
       </div>
 
       <details className="mt-4">
-        <summary className="text-body-sm-medium cursor-pointer text-[var(--color-ink)]">
+        <summary className="text-foreground cursor-pointer text-sm font-medium">
           Variables for custom templates
         </summary>
         <dl className="mt-2 grid grid-cols-1 gap-x-6 gap-y-1 sm:grid-cols-[auto_1fr]">
           {VARIABLES.map(([name, meaning]) => (
             <div key={name} className="contents">
-              <dt className="font-mono text-xs text-[var(--color-ink)]">
-                {name}
-              </dt>
-              <dd className="text-caption text-stone">{meaning}</dd>
+              <dt className="text-foreground font-mono text-xs">{name}</dt>
+              <dd className="text-muted-foreground text-xs">{meaning}</dd>
             </div>
           ))}
         </dl>

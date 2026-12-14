@@ -16,10 +16,13 @@ import {
   X,
   type LucideIcon,
 } from "lucide-react";
+import Link from "next/link";
 import type { ReactNode } from "react";
 import { notFound, redirect } from "next/navigation";
 
-import { Badge, Card, LinkButton } from "@/components/design";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import {
   UserQuickCard,
   UserQuickList,
@@ -190,25 +193,21 @@ export default async function TimelinePage({
 
   return (
     <div className="space-y-6">
-      <LinkButton
-        href={`/workflows/requests/${req.id}`}
-        variant="ghost"
-        size="sm"
-      >
-        ← Back to request
-      </LinkButton>
+      <Button asChild variant="ghost" size="sm">
+        <Link href={`/workflows/requests/${req.id}`}>← Back to request</Link>
+      </Button>
 
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div className="space-y-2">
-          <span className="text-caption text-stone font-mono">
+          <span className="text-muted-foreground font-mono text-xs">
             {req.referenceNumber}
           </span>
-          <h1 className="text-h2">Timeline</h1>
-          <p className="text-subtitle text-slate">{req.form.name}</p>
+          <h1 className="text-3xl font-bold tracking-tight">Timeline</h1>
+          <p className="text-muted-foreground text-base">{req.form.name}</p>
         </div>
         <a
           href={`/api/workflow/requests/${req.id}/timeline/export`}
-          className="text-body-sm-medium text-charcoal inline-flex items-center gap-2 rounded-md border border-[var(--color-hairline)] px-3 py-1.5 transition hover:bg-[var(--color-surface-soft)]"
+          className="border-border text-foreground hover:bg-muted inline-flex items-center gap-2 rounded-md border px-3 py-1.5 text-sm font-medium transition"
           download
         >
           Export CSV
@@ -217,12 +216,14 @@ export default async function TimelinePage({
 
       <Card className="p-5 sm:p-6">
         {items.length === 0 ? (
-          <p className="text-body-sm text-stone">Nothing has happened yet.</p>
+          <p className="text-muted-foreground text-sm">
+            Nothing has happened yet.
+          </p>
         ) : (
           <div className="space-y-8">
             {days.map((day) => (
               <section key={day.label}>
-                <h2 className="text-caption text-stone mb-4 font-medium">
+                <h2 className="text-muted-foreground mb-4 text-xs font-medium">
                   {day.label}
                 </h2>
                 <ol>
@@ -273,12 +274,12 @@ const TONES: Record<
   TimelineTone,
   {
     icon: string;
-    badge: "yellow" | "purple" | "success" | "danger" | "teal" | "neutral";
+    badge: "warning" | "purple" | "success" | "danger" | "teal" | "outline";
   }
 > = {
   submit: {
     icon: "bg-amber-100 text-amber-700 dark:bg-amber-900/50 dark:text-amber-200",
-    badge: "yellow",
+    badge: "warning",
   },
   waiting: {
     icon: "bg-sky-100 text-sky-700 dark:bg-sky-900/50 dark:text-sky-200",
@@ -298,15 +299,15 @@ const TONES: Record<
   },
   warning: {
     icon: "bg-orange-100 text-orange-700 dark:bg-orange-900/50 dark:text-orange-200",
-    badge: "yellow",
+    badge: "warning",
   },
   admin: {
     icon: "bg-violet-100 text-violet-700 dark:bg-violet-900/50 dark:text-violet-200",
     badge: "purple",
   },
   neutral: {
-    icon: "bg-[var(--color-surface-soft)] text-[var(--color-slate)]",
-    badge: "neutral",
+    icon: "bg-muted text-muted-foreground",
+    badge: "outline",
   },
 };
 
@@ -327,7 +328,7 @@ function TimelineRow({
       {!last ? (
         <span
           aria-hidden
-          className="absolute top-9 bottom-1 left-[15px] w-px bg-[var(--color-hairline)]"
+          className="bg-border absolute top-9 bottom-1 left-[15px] w-px"
         />
       ) : null}
       <span
@@ -338,32 +339,32 @@ function TimelineRow({
       </span>
       <div className="min-w-0 flex-1 pt-1">
         <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-          <p className="text-body-md text-ink">
+          <p className="text-foreground text-sm">
             <span className="font-medium">{item.title}</span>
             {item.step ? (
-              <span className="text-slate"> · {item.step}</span>
+              <span className="text-muted-foreground"> · {item.step}</span>
             ) : null}
             {item.badge ? (
-              <Badge tone={tone.badge} className="ml-2 align-middle">
+              <Badge variant={tone.badge} className="ml-2 align-middle">
                 {item.badge}
               </Badge>
             ) : null}
           </p>
           <time
             dateTime={item.at.toISOString()}
-            className="text-caption text-stone shrink-0 tabular-nums"
+            className="text-muted-foreground shrink-0 text-xs tabular-nums"
             title={`${riyadhShortDay(item.at)}, ${riyadhTime(item.at, true)} (Riyadh time)`}
           >
             {riyadhTime(item.at)}
           </time>
         </div>
         {hasWho || item.waitedMs != null ? (
-          <p className="text-caption text-stone mt-0.5">
+          <p className="text-muted-foreground mt-0.5 text-xs">
             {item.by ? (
               <UserQuickCard
                 userId={item.byUserId}
                 name={item.by}
-                className="text-charcoal"
+                className="text-foreground"
               />
             ) : null}
             {item.by && item.via ? " · " : ""}
@@ -375,13 +376,13 @@ function TimelineRow({
           </p>
         ) : null}
         {item.lines.map((line) => (
-          <p key={line} className="text-body-sm text-slate mt-1.5">
+          <p key={line} className="text-muted-foreground mt-1.5 text-sm">
             {line}
           </p>
         ))}
         {item.quote ? (
-          <blockquote className="text-body-sm text-charcoal mt-2 rounded-md border-l-2 border-[var(--color-hairline-strong)] bg-[var(--color-surface-soft)] px-3 py-2">
-            <span className="text-caption text-stone block">
+          <blockquote className="border-input bg-muted text-foreground mt-2 rounded-md border-l-2 px-3 py-2 text-sm">
+            <span className="text-muted-foreground block text-xs">
               {item.quote.label}
             </span>
             <span className="wrap-break-word whitespace-pre-line">
@@ -416,23 +417,23 @@ function Answers({
 }) {
   if (history.length === 0) return null;
   return (
-    <dl className="mt-3 grid gap-x-6 gap-y-2 rounded-lg border border-[var(--color-hairline-soft)] px-4 py-3 sm:grid-cols-[minmax(8rem,14rem)_1fr]">
+    <dl className="border-border mt-3 grid gap-x-6 gap-y-2 rounded-lg border px-4 py-3 sm:grid-cols-[minmax(8rem,14rem)_1fr]">
       {history.map((h) => {
         const def = fieldByKey.get(h.fieldKey);
         const value = (h.valueJson as { value?: unknown } | null)?.value;
         const before = previousOf(payload, h.fieldKey);
         return (
           <div key={h.id} className="contents">
-            <dt className="text-caption text-stone sm:pt-0.5">
+            <dt className="text-muted-foreground text-xs sm:pt-0.5">
               {def?.label ?? "Answer"}
             </dt>
-            <dd className="text-body-sm text-ink wrap-break-word">
+            <dd className="text-foreground text-sm wrap-break-word">
               {before ? (
                 <>
-                  <span className="text-stone line-through">
+                  <span className="text-muted-foreground line-through">
                     {renderValue(before.value, def, h.fieldKey, ctx)}
                   </span>{" "}
-                  <span className="text-stone">→</span>{" "}
+                  <span className="text-muted-foreground">→</span>{" "}
                 </>
               ) : null}
               {renderValue(value, def, h.fieldKey, ctx)}
@@ -479,7 +480,7 @@ function renderValue(
     v === "" ||
     (Array.isArray(v) && v.length === 0)
   )
-    return <span className="text-stone">Empty</span>;
+    return <span className="text-muted-foreground">Empty</span>;
   if (def?.type === "REQUEST_LINK" && typeof v === "string") {
     return ctx.linkRefs.get(v) ?? "A linked request";
   }
@@ -511,7 +512,7 @@ function renderValue(
             href={`/api/workflow/attachments/${f.id}`}
             target="_blank"
             rel="noreferrer"
-            className="text-[var(--color-brand-blue)] hover:underline"
+            className="text-info hover:underline"
           >
             {f.name || "Attachment"}
           </a>

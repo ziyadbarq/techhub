@@ -5,7 +5,8 @@ import { Pencil } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-import { Badge, Button } from "@/components/design";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 interface Role {
@@ -13,8 +14,8 @@ interface Role {
   name: string;
 }
 
-const ROLE_TONES: Record<string, "yellow" | "rose" | "teal" | "neutral"> = {
-  SUPER_ADMIN: "yellow",
+const ROLE_TONES: Record<string, "warning" | "rose" | "teal" | "outline"> = {
+  SUPER_ADMIN: "warning",
   ADMIN: "rose",
   MEMBER: "teal",
 };
@@ -93,10 +94,10 @@ export function RolesEditor({
     return (
       <div className="flex flex-wrap gap-1">
         {currentRoleNames.length === 0 ? (
-          <span className="text-caption text-stone">—</span>
+          <span className="text-muted-foreground text-xs">—</span>
         ) : (
           currentRoleNames.map((name) => (
-            <Badge key={name} tone={ROLE_TONES[name] ?? "neutral"}>
+            <Badge key={name} variant={ROLE_TONES[name] ?? "outline"}>
               {name}
             </Badge>
           ))
@@ -108,10 +109,10 @@ export function RolesEditor({
   return (
     <div className="flex flex-wrap items-center gap-1.5">
       {currentRoleNames.length === 0 ? (
-        <span className="text-caption text-stone">—</span>
+        <span className="text-muted-foreground text-xs">—</span>
       ) : (
         currentRoleNames.map((name) => (
-          <Badge key={name} tone={ROLE_TONES[name] ?? "neutral"}>
+          <Badge key={name} variant={ROLE_TONES[name] ?? "outline"}>
             {name}
           </Badge>
         ))
@@ -127,7 +128,7 @@ export function RolesEditor({
           <button
             type="button"
             aria-label="Edit roles"
-            className="text-stone hover:text-ink inline-flex h-6 w-6 items-center justify-center rounded transition hover:bg-[var(--color-surface-soft)]"
+            className="text-muted-foreground hover:text-foreground hover:bg-muted inline-flex h-6 w-6 items-center justify-center rounded transition"
           >
             <Pencil className="h-3.5 w-3.5" />
           </button>
@@ -137,11 +138,13 @@ export function RolesEditor({
             align="start"
             sideOffset={6}
             className={cn(
-              "z-50 w-[280px] overflow-hidden rounded-xl border border-[var(--color-hairline)] bg-[var(--color-canvas)] p-3 shadow-[var(--shadow-3)]",
+              "border-border bg-card z-50 w-[280px] overflow-hidden rounded-xl border p-3 shadow-lg",
               "data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95",
             )}
           >
-            <p className="text-micro-uppercase text-stone mb-2">Edit roles</p>
+            <p className="text-muted-foreground mb-2 text-xs font-medium uppercase">
+              Edit roles
+            </p>
             <ul className="max-h-72 space-y-1 overflow-y-auto">
               {sortedRoles.map((r) => {
                 const checked = picked.has(r.id);
@@ -150,9 +153,7 @@ export function RolesEditor({
                     <label
                       className={cn(
                         "flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 transition",
-                        checked
-                          ? "bg-[var(--color-yellow-light)]"
-                          : "hover:bg-[var(--color-surface-soft)]",
+                        checked ? "bg-warning/15" : "hover:bg-muted",
                       )}
                     >
                       <input
@@ -161,7 +162,7 @@ export function RolesEditor({
                         onChange={() => toggle(r.id)}
                         className="custom-checkbox"
                       />
-                      <span className="text-body-sm text-ink font-mono">
+                      <span className="text-foreground font-mono text-sm">
                         {r.name}
                       </span>
                     </label>
@@ -170,11 +171,9 @@ export function RolesEditor({
               })}
             </ul>
             {error ? (
-              <p className="text-caption mt-2 text-[var(--color-coral-dark)]">
-                {error}
-              </p>
+              <p className="text-destructive mt-2 text-xs">{error}</p>
             ) : null}
-            <div className="mt-3 flex justify-end gap-2 border-t border-[var(--color-hairline-soft)] pt-2">
+            <div className="border-border mt-3 flex justify-end gap-2 border-t pt-2">
               <Button
                 onClick={() => {
                   reset();
@@ -186,12 +185,7 @@ export function RolesEditor({
               >
                 Cancel
               </Button>
-              <Button
-                onClick={save}
-                variant="primary"
-                size="sm"
-                disabled={busy}
-              >
+              <Button onClick={save} size="sm" disabled={busy}>
                 {busy ? "Saving…" : "Save"}
               </Button>
             </div>

@@ -68,7 +68,7 @@ const TONE_CLASSES: Record<
   { icon: string; value: string; border: string }
 > = {
   neutral: {
-    icon: "bg-slate-500/10 text-slate-600 dark:bg-slate-400/10 dark:text-slate-400",
+    icon: "bg-muted text-muted-foreground",
     value: "text-foreground",
     border: "border-border/60",
   },

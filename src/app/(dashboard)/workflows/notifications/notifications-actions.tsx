@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-import { Button } from "@/components/design";
+import { Button } from "@/components/ui/button";
 
 export function NotificationsActions() {
   const router = useRouter();
@@ -20,7 +20,7 @@ export function NotificationsActions() {
   }
 
   return (
-    <Button onClick={markAllRead} disabled={busy} variant="secondary" size="sm">
+    <Button onClick={markAllRead} disabled={busy} variant="outline" size="sm">
       {busy ? "Marking…" : "Mark all as read"}
     </Button>
   );

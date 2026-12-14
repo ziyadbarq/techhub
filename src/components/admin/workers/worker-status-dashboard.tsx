@@ -623,7 +623,7 @@ export function WorkerStatusDashboard() {
                       )}
                       {operationalStatus.label}
                     </Badge>
-                    <Badge className="border-white/20 bg-white/10 text-slate-200 hover:bg-white/10">
+                    <Badge className="border-white/20 bg-white/10 text-header-foreground hover:bg-white/10">
                       Redis: {data?.healthy ? "Connected" : "Unreachable"}
                     </Badge>
                     <button
@@ -643,51 +643,51 @@ export function WorkerStatusDashboard() {
                   </div>
 
                   <div className="mt-6 space-y-2">
-                    <p className="text-xs font-medium tracking-[0.22em] text-slate-300 uppercase">
+                    <p className="text-xs font-medium tracking-[0.22em] text-header-muted uppercase">
                       Background Operations
                     </p>
                     <h1 className="text-3xl font-semibold tracking-tight text-white sm:text-4xl">
                       Worker control plane
                     </h1>
-                    <p className="max-w-2xl text-sm leading-6 text-slate-300">
+                    <p className="max-w-2xl text-sm leading-6 text-header-muted">
                       {operationalStatus.detail}
                     </p>
                   </div>
 
                   <div className="mt-8 grid gap-3 sm:grid-cols-3">
                     <div className="rounded-2xl border border-white/15 bg-white/10 p-4 backdrop-blur-sm">
-                      <div className="flex items-center gap-2 text-sm font-medium text-slate-200">
+                      <div className="flex items-center gap-2 text-sm font-medium text-header-foreground">
                         <Server className="h-4 w-4" />
                         Coverage
                       </div>
                       <p className="mt-3 text-3xl font-semibold text-white tabular-nums">
                         {activeQueueCount}/{queues.length || 0}
                       </p>
-                      <p className="mt-1 text-xs text-slate-300">
+                      <p className="mt-1 text-xs text-header-muted">
                         queues actively processing
                       </p>
                     </div>
                     <div className="rounded-2xl border border-white/15 bg-white/10 p-4 backdrop-blur-sm">
-                      <div className="flex items-center gap-2 text-sm font-medium text-slate-200">
+                      <div className="flex items-center gap-2 text-sm font-medium text-header-foreground">
                         <Workflow className="h-4 w-4" />
                         Live workload
                       </div>
                       <p className="mt-3 text-3xl font-semibold text-white tabular-nums">
                         {liveWorkload}
                       </p>
-                      <p className="mt-1 text-xs text-slate-300">
+                      <p className="mt-1 text-xs text-header-muted">
                         waiting, active, and delayed
                       </p>
                     </div>
                     <div className="rounded-2xl border border-white/15 bg-white/10 p-4 backdrop-blur-sm">
-                      <div className="flex items-center gap-2 text-sm font-medium text-slate-200">
+                      <div className="flex items-center gap-2 text-sm font-medium text-header-foreground">
                         <AlertCircle className="h-4 w-4" />
                         Retained failures
                       </div>
                       <p className="mt-3 text-3xl font-semibold text-white tabular-nums">
                         {failedJobs.length}
                       </p>
-                      <p className="mt-1 text-xs text-slate-300">
+                      <p className="mt-1 text-xs text-header-muted">
                         failed jobs awaiting review
                       </p>
                     </div>

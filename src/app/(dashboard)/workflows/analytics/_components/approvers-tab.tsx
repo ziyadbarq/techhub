@@ -15,7 +15,7 @@ import {
   YAxis,
 } from "recharts";
 
-import { Card } from "@/components/design";
+import { Card } from "@/components/ui/card";
 import {
   SLA_BUCKET_LABELS,
   classifyEntrySeverity,
@@ -114,9 +114,9 @@ export function ApproversTab({
 
   if (approvers.length === 0) {
     return (
-      <Card className="py-12 text-center">
-        <p className="text-body-md text-ink">No pending approver workload</p>
-        <p className="text-caption text-stone mt-1">
+      <Card className="p-5 py-12 text-center">
+        <p className="text-foreground text-sm">No pending approver workload</p>
+        <p className="text-muted-foreground mt-1 text-xs">
           There are currently no active steps assigned to users.
         </p>
       </Card>
@@ -141,11 +141,11 @@ export function ApproversTab({
   return (
     <div className="space-y-6">
       {/* Dual-axis Load vs Decision Delay Chart */}
-      <Card>
-        <h3 className="text-body-md-medium text-ink">
+      <Card className="p-5">
+        <h3 className="text-foreground text-sm font-medium">
           Approval load vs. decision delay
         </h3>
-        <p className="text-caption text-stone mb-4">
+        <p className="text-muted-foreground mb-4 text-xs">
           Compares pending queue volume against average pending business days to
           distinguish capacity bottlenecks from slow turnarounds
         </p>
@@ -261,15 +261,15 @@ export function ApproversTab({
       </div>
 
       {/* Interactive Approver Drill-down */}
-      <Card className="space-y-4">
+      <Card className="space-y-4 p-5">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-4">
           <div className="flex items-center gap-2">
             <UserCheck className="text-muted-foreground h-4 w-4" />
             <div>
-              <h3 className="text-body-md-medium text-ink">
+              <h3 className="text-foreground text-sm font-medium">
                 Approver queue drill-down
               </h3>
-              <p className="text-caption text-stone">
+              <p className="text-muted-foreground text-xs">
                 Inspect and export all pending steps waiting on a specific user
               </p>
             </div>
@@ -437,10 +437,10 @@ function ApproverRankCard({
   onSelect: (userId: string) => void;
 }) {
   return (
-    <Card className="space-y-3">
+    <Card className="space-y-3 p-5">
       <div>
-        <h3 className="text-body-md-medium text-ink">{title}</h3>
-        <p className="text-caption text-stone">{subtitle}</p>
+        <h3 className="text-foreground text-sm font-medium">{title}</h3>
+        <p className="text-muted-foreground text-xs">{subtitle}</p>
       </div>
       <div className="space-y-2">
         {list.map((owner, idx) => (

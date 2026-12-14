@@ -154,25 +154,25 @@ export function FileFieldInput({
 
   if (readOnly) {
     if (initial.length === 0) {
-      return <p className="text-sm text-[var(--color-stone)]">No files</p>;
+      return <p className="text-muted-foreground text-sm">No files</p>;
     }
     return (
       <ul className="space-y-1.5">
         {initial.map((file) => (
           <li
             key={file.id}
-            className="flex items-center gap-2 rounded-lg border border-[var(--color-hairline)] bg-[var(--color-surface-soft)] px-3 py-2 text-sm"
+            className="border-border bg-muted flex items-center gap-2 rounded-lg border px-3 py-2 text-sm"
           >
-            <FileText className="h-4 w-4 shrink-0 text-[var(--color-stone)]" />
+            <FileText className="text-muted-foreground h-4 w-4 shrink-0" />
             <a
               href={`/api/workflow/attachments/${file.id}`}
               target="_blank"
               rel="noreferrer"
-              className="min-w-0 flex-1 truncate font-medium text-[var(--color-brand-blue)] hover:underline"
+              className="text-info min-w-0 flex-1 truncate font-medium hover:underline"
             >
               {file.name}
             </a>
-            <span className="shrink-0 text-xs text-[var(--color-stone)]">
+            <span className="text-muted-foreground shrink-0 text-xs">
               {formatSize(file.size)}
             </span>
           </li>

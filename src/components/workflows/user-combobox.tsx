@@ -94,7 +94,7 @@ export function UserCombobox({
             role="combobox"
             aria-expanded={open}
             disabled={disabled}
-            className="text-body-sm flex h-auto min-h-10 w-full items-center gap-2.5 rounded-md border border-[var(--color-hairline-strong)] bg-[var(--color-canvas)] px-2.5 py-1.5 pr-9 text-left text-[var(--color-ink)] outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-brand-yellow)] disabled:cursor-not-allowed disabled:opacity-60"
+            className="border-input bg-card text-foreground focus-visible:ring-ring flex h-auto min-h-10 w-full items-center gap-2.5 rounded-md border px-2.5 py-1.5 pr-9 text-left text-sm outline-none focus-visible:ring-2 disabled:cursor-not-allowed disabled:opacity-60"
           >
             {selected ? (
               <>
@@ -103,13 +103,13 @@ export function UserCombobox({
                   <span className="block truncate font-medium">
                     {displayName(selected)}
                   </span>
-                  <span className="text-caption block truncate text-[var(--color-stone)]">
+                  <span className="text-muted-foreground block truncate text-xs">
                     {selected.email}
                   </span>
                 </span>
               </>
             ) : (
-              <span className="flex-1 truncate text-[var(--color-stone)]">
+              <span className="text-muted-foreground flex-1 truncate">
                 {placeholder}
               </span>
             )}
@@ -120,12 +120,12 @@ export function UserCombobox({
             type="button"
             onClick={() => onChange(null)}
             aria-label="Clear"
-            className="absolute top-1/2 right-2 -translate-y-1/2 rounded p-1 text-[var(--color-stone)] hover:bg-[var(--color-surface-soft)] hover:text-[var(--color-ink)]"
+            className="text-muted-foreground hover:bg-muted hover:text-foreground absolute top-1/2 right-2 -translate-y-1/2 rounded p-1"
           >
             <X className="h-4 w-4" />
           </button>
         ) : (
-          <ChevronsUpDown className="pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 text-[var(--color-stone)]" />
+          <ChevronsUpDown className="text-muted-foreground pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2" />
         )}
       </div>
       <PopoverContent
@@ -193,8 +193,7 @@ function Initial({ user }: { user: UserComboboxOption }) {
   return (
     <span
       aria-hidden
-      className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-medium text-[var(--color-ink)]"
-      style={{ background: "var(--color-yellow-light)" }}
+      className="bg-warning/15 text-foreground flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-medium"
     >
       {displayName(user).slice(0, 1).toUpperCase()}
     </span>

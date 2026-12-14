@@ -10,14 +10,14 @@ export default function Loading() {
       </div>
       <div className="aspect-[210/297] w-full space-y-6 bg-white p-[14mm] shadow">
         <div className="flex justify-between">
-          <Skeleton className="h-8 w-24 bg-neutral-200" />
-          <Skeleton className="h-10 w-48 bg-neutral-200" />
+          <Skeleton className="h-8 w-24 bg-muted" />
+          <Skeleton className="h-10 w-48 bg-muted" />
         </div>
-        <Skeleton className="mx-auto h-5 w-40 bg-neutral-200" />
-        <Skeleton className="h-32 w-full bg-neutral-200" />
-        <Skeleton className="mx-auto h-5 w-32 bg-neutral-200" />
-        <Skeleton className="h-20 w-full bg-neutral-200" />
-        <Skeleton className="h-24 w-full bg-neutral-200" />
+        <Skeleton className="mx-auto h-5 w-40 bg-muted" />
+        <Skeleton className="h-32 w-full bg-muted" />
+        <Skeleton className="mx-auto h-5 w-32 bg-muted" />
+        <Skeleton className="h-20 w-full bg-muted" />
+        <Skeleton className="h-24 w-full bg-muted" />
       </div>
     </div>
   );

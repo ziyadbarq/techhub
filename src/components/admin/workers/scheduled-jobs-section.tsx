@@ -133,10 +133,10 @@ export function ScheduledJobsSection({
                       isDisabled
                         ? "bg-amber-400"
                         : isUnregistered
-                          ? "bg-slate-300 dark:bg-slate-600"
+                          ? "bg-muted-foreground/40"
                           : isNextUp
                             ? "bg-emerald-500"
-                            : "bg-slate-300 dark:bg-slate-600",
+                            : "bg-muted-foreground/40",
                     )}
                   />
                   <div className="pl-4">

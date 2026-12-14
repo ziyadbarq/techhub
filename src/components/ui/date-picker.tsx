@@ -97,22 +97,22 @@ export function DatePicker({
               type="button"
               disabled={readOnly}
               className={cn(
-                "text-body-md flex h-11 w-full items-center gap-2.5 rounded-md border pr-10 pl-3.5 text-left transition-colors",
-                "border-[var(--color-hairline-strong)] bg-[var(--color-canvas)] text-[var(--color-ink)]",
-                "hover:border-[var(--color-charcoal)] focus-visible:border-[var(--color-brand-blue)] focus-visible:ring-1 focus-visible:ring-[var(--color-brand-blue)] focus-visible:outline-none",
-                open && "border-[var(--color-brand-blue)]",
+                "flex h-11 w-full items-center gap-2.5 rounded-md border pr-10 pl-3.5 text-left text-sm transition-colors",
+                "border-input bg-card text-foreground",
+                "hover:border-foreground focus-visible:border-ring focus-visible:ring-ring focus-visible:ring-1 focus-visible:outline-none",
+                open && "border-ring",
                 readOnly &&
-                  "cursor-not-allowed bg-[var(--color-surface-soft)] text-[var(--color-stone)] hover:border-[var(--color-hairline-strong)]",
+                  "bg-muted text-muted-foreground hover:border-input cursor-not-allowed",
               )}
             >
               <CalendarIcon
-                className="h-4 w-4 shrink-0 text-[var(--color-stone)]"
+                className="text-muted-foreground h-4 w-4 shrink-0"
                 strokeWidth={1.75}
               />
               {selected ? (
                 <span className="truncate">{format(selected, dateFormat)}</span>
               ) : (
-                <span className="truncate text-[var(--color-stone)]">
+                <span className="text-muted-foreground truncate">
                   {placeholder}
                 </span>
               )}
@@ -123,7 +123,7 @@ export function DatePicker({
               type="button"
               aria-label="Clear date"
               onClick={() => updateDate(undefined)}
-              className="absolute top-1/2 right-2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-md text-[var(--color-stone)] transition-colors hover:bg-[var(--color-surface-soft)] hover:text-[var(--color-ink)]"
+              className="text-muted-foreground hover:bg-muted hover:text-foreground absolute top-1/2 right-2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-md transition-colors"
             >
               <X className="h-4 w-4" />
             </button>
@@ -134,11 +134,11 @@ export function DatePicker({
             align="start"
             sideOffset={6}
             collisionPadding={12}
-            className="data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 z-[70] flex overflow-hidden rounded-xl border border-[var(--color-hairline)] bg-[var(--color-canvas)] shadow-[var(--shadow-3)]"
+            className="data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 border-border bg-card z-[70] flex overflow-hidden rounded-xl border shadow-lg"
           >
             {quick.length > 0 ? (
-              <div className="hidden w-36 flex-col gap-0.5 border-r border-[var(--color-hairline-soft)] bg-[var(--color-surface-soft)] p-2 sm:flex">
-                <p className="text-caption px-2 pt-1 pb-1.5 text-[var(--color-stone)]">
+              <div className="border-border bg-muted hidden w-36 flex-col gap-0.5 border-r p-2 sm:flex">
+                <p className="text-muted-foreground px-2 pt-1 pb-1.5 text-xs">
                   Quick pick
                 </p>
                 {quick.map((q) => {
@@ -149,14 +149,14 @@ export function DatePicker({
                       type="button"
                       onClick={() => pick(q.date)}
                       className={cn(
-                        "text-body-sm flex flex-col items-start rounded-md px-2 py-1.5 text-left transition-colors",
+                        "flex flex-col items-start rounded-md px-2 py-1.5 text-left text-sm transition-colors",
                         active
-                          ? "bg-[var(--color-canvas)] font-semibold text-[var(--color-ink)] shadow-[var(--shadow-1)]"
-                          : "text-[var(--color-charcoal)] hover:bg-[var(--color-canvas)] hover:text-[var(--color-ink)]",
+                          ? "bg-card text-foreground font-semibold shadow-xs"
+                          : "text-foreground hover:bg-card hover:text-foreground",
                       )}
                     >
                       {q.label}
-                      <span className="text-[11px] text-[var(--color-stone)]">
+                      <span className="text-muted-foreground text-[11px]">
                         {format(q.date, "d MMM yyyy")}
                       </span>
                     </button>
@@ -177,11 +177,11 @@ export function DatePicker({
                   className="border-0 bg-transparent p-0 shadow-none"
                 />
               </div>
-              <div className="flex items-center justify-between border-t border-[var(--color-hairline-soft)] px-3 py-2">
+              <div className="border-border flex items-center justify-between border-t px-3 py-2">
                 <button
                   type="button"
                   onClick={() => pick(today)}
-                  className="text-caption-bold rounded-md px-2 py-1 text-[var(--color-charcoal)] hover:bg-[var(--color-surface-soft)] hover:text-[var(--color-ink)]"
+                  className="text-foreground hover:bg-muted hover:text-foreground rounded-md px-2 py-1 text-xs font-semibold"
                 >
                   Today
                 </button>
@@ -189,7 +189,7 @@ export function DatePicker({
                   <button
                     type="button"
                     onClick={() => pick(undefined)}
-                    className="text-caption-bold rounded-md px-2 py-1 text-[var(--color-stone)] hover:bg-[var(--color-surface-soft)] hover:text-[var(--color-ink)]"
+                    className="text-muted-foreground hover:bg-muted hover:text-foreground rounded-md px-2 py-1 text-xs font-semibold"
                   >
                     Clear
                   </button>
@@ -266,17 +266,16 @@ function TimePicker({
           type="button"
           disabled={readOnly}
           className={cn(
-            "text-body-sm flex h-11 w-32 items-center justify-between gap-2 rounded-md border px-3 transition-colors",
-            "border-[var(--color-hairline)] bg-[var(--color-canvas)] text-[var(--color-ink)] hover:border-[var(--color-hairline-strong)]",
-            "focus:border-transparent focus:ring-2 focus:ring-[var(--color-brand-yellow)] focus:outline-none",
-            !value && "text-[var(--color-stone)]",
-            readOnly &&
-              "cursor-not-allowed bg-[var(--color-surface-soft)] text-[var(--color-stone)]",
+            "flex h-11 w-32 items-center justify-between gap-2 rounded-md border px-3 text-sm transition-colors",
+            "border-border bg-card text-foreground hover:border-input",
+            "focus:ring-ring focus:border-transparent focus:ring-2 focus:outline-none",
+            !value && "text-muted-foreground",
+            readOnly && "bg-muted text-muted-foreground cursor-not-allowed",
           )}
         >
           <span className="tabular-nums">{display}</span>
           <ClockIcon
-            className="h-4 w-4 shrink-0 text-[var(--color-stone)]"
+            className="text-muted-foreground h-4 w-4 shrink-0"
             strokeWidth={1.75}
           />
         </button>
@@ -285,13 +284,11 @@ function TimePicker({
         <PopoverPrimitive.Content
           align="start"
           sideOffset={6}
-          className="data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 z-50 rounded-xl border border-[var(--color-hairline)] bg-[var(--color-canvas)] p-3 shadow-[var(--shadow-3)]"
+          className="data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 border-border bg-card z-50 rounded-xl border p-3 shadow-lg"
         >
           <div className="mb-2 flex items-center justify-between px-1">
-            <span className="text-caption text-[var(--color-stone)]">Hour</span>
-            <span className="text-caption text-[var(--color-stone)]">
-              Minute
-            </span>
+            <span className="text-muted-foreground text-xs">Hour</span>
+            <span className="text-muted-foreground text-xs">Minute</span>
           </div>
           <div className="flex gap-2">
             <TimeColumn
@@ -312,21 +309,21 @@ function TimePicker({
               onSelect={(m) => commit(hourNum, m)}
             />
           </div>
-          <div className="mt-2 flex items-center justify-between border-t border-[var(--color-hairline-soft)] pt-2">
+          <div className="border-border mt-2 flex items-center justify-between border-t pt-2">
             <button
               type="button"
               onClick={() => {
                 onChange("");
                 setOpen(false);
               }}
-              className="text-caption-bold text-[var(--color-stone)] hover:text-[var(--color-ink)]"
+              className="text-muted-foreground hover:text-foreground text-xs font-semibold"
             >
               Clear
             </button>
             <button
               type="button"
               onClick={() => setOpen(false)}
-              className="text-caption-bold text-[var(--color-charcoal)] hover:text-[var(--color-ink)]"
+              className="text-foreground hover:text-foreground text-xs font-semibold"
             >
               Done
             </button>
@@ -351,7 +348,7 @@ function TimeColumn({
   return (
     <div
       ref={scrollRef}
-      className="max-h-52 w-16 overflow-y-auto rounded-md border border-[var(--color-hairline-soft)] bg-[var(--color-surface-soft)] p-1"
+      className="border-border bg-muted max-h-52 w-16 overflow-y-auto rounded-md border p-1"
     >
       <div className="flex flex-col gap-0.5">
         {items.map((n) => {
@@ -363,10 +360,10 @@ function TimeColumn({
               data-selected={selected}
               onClick={() => onSelect(n)}
               className={cn(
-                "text-body-sm h-8 rounded-md text-center tabular-nums transition-colors",
+                "h-8 rounded-md text-center text-sm tabular-nums transition-colors",
                 selected
-                  ? "bg-[var(--color-brand-yellow)] font-semibold text-[var(--color-ink)]"
-                  : "text-[var(--color-charcoal)] hover:bg-[var(--color-canvas)] hover:text-[var(--color-ink)]",
+                  ? "bg-brand-accent text-brand-accent-foreground font-semibold"
+                  : "text-foreground hover:bg-card hover:text-foreground",
               )}
             >
               {String(n).padStart(2, "0")}

@@ -1,9 +1,12 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTransition } from "react";
 
-import { Button, LinkButton, Select, TextInput } from "@/components/design";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { NativeSelect } from "@/components/ui/native-select";
 
 export function EmailLogFilters({
   types,
@@ -37,12 +40,12 @@ export function EmailLogFilters({
   return (
     <form
       action={apply}
-      className="flex flex-wrap items-end gap-3 rounded-lg border bg-[var(--color-surface-soft)] px-3 py-3"
+      className="bg-muted flex flex-wrap items-end gap-3 rounded-lg border px-3 py-3"
       aria-busy={pending}
     >
       <label className="min-w-[10rem] flex-1 space-y-1">
-        <span className="text-caption text-stone block">Type</span>
-        <Select
+        <span className="text-muted-foreground block text-xs">Type</span>
+        <NativeSelect
           name="type"
           defaultValue={type}
           className="bg-background w-full"
@@ -53,11 +56,11 @@ export function EmailLogFilters({
               {t.label}
             </option>
           ))}
-        </Select>
+        </NativeSelect>
       </label>
       <label className="min-w-[8rem] space-y-1">
-        <span className="text-caption text-stone block">Result</span>
-        <Select
+        <span className="text-muted-foreground block text-xs">Result</span>
+        <NativeSelect
           name="status"
           defaultValue={status}
           className="bg-background w-full"
@@ -65,11 +68,11 @@ export function EmailLogFilters({
           <option value="">All</option>
           <option value="sent">Sent</option>
           <option value="failed">Not sent</option>
-        </Select>
+        </NativeSelect>
       </label>
       <label className="min-w-[14rem] flex-[2] space-y-1">
-        <span className="text-caption text-stone block">Search</span>
-        <TextInput
+        <span className="text-muted-foreground block text-xs">Search</span>
+        <Input
           name="q"
           defaultValue={q}
           placeholder="Name, email, or request ref…"
@@ -81,9 +84,9 @@ export function EmailLogFilters({
           {pending ? "Filtering…" : "Apply"}
         </Button>
         {hasFilters ? (
-          <LinkButton href="/workflows/admin/emails" variant="ghost" size="sm">
-            Clear
-          </LinkButton>
+          <Button asChild variant="ghost" size="sm">
+            <Link href="/workflows/admin/emails">Clear</Link>
+          </Button>
         ) : null}
       </div>
     </form>

@@ -3,14 +3,12 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-import {
-  Button,
-  Card,
-  confirm,
-  FieldLabel,
-  Select,
-  TextInput,
-} from "@/components/design";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { confirm } from "@/components/ui/confirm-dialog";
+import { FieldLabel } from "@/components/ui/field-label";
+import { Input } from "@/components/ui/input";
+import { NativeSelect } from "@/components/ui/native-select";
 
 interface Window {
   id: string;
@@ -122,16 +120,16 @@ export function MaintenanceWindowsClient({ initial }: { initial: Window[] }) {
 
   return (
     <div className="space-y-4">
-      <Card>
-        <h3 className="text-h5">Add window</h3>
-        <p className="text-caption text-stone mt-1">
+      <Card className="p-5">
+        <h3 className="text-base font-semibold">Add window</h3>
+        <p className="text-muted-foreground mt-1 text-xs">
           Schedule steps may only run during these recurring time slots.
         </p>
 
         <div className="mt-4 space-y-4">
           <div className="space-y-2">
             <FieldLabel required>Name</FieldLabel>
-            <TextInput
+            <Input
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="e.g. Weekly Sunday Patch Window"
@@ -141,7 +139,7 @@ export function MaintenanceWindowsClient({ initial }: { initial: Window[] }) {
           <div className="grid gap-3 md:grid-cols-2">
             <div className="space-y-2">
               <FieldLabel>Day of week</FieldLabel>
-              <Select
+              <NativeSelect
                 value={String(dayOfWeek)}
                 onChange={(e) => setDayOfWeek(Number(e.target.value))}
               >
@@ -150,12 +148,12 @@ export function MaintenanceWindowsClient({ initial }: { initial: Window[] }) {
                     {d.label}
                   </option>
                 ))}
-              </Select>
+              </NativeSelect>
             </div>
 
             <div className="space-y-2">
               <FieldLabel>Timezone</FieldLabel>
-              <Select
+              <NativeSelect
                 value={timezone}
                 onChange={(e) => setTimezone(e.target.value)}
               >
@@ -164,12 +162,12 @@ export function MaintenanceWindowsClient({ initial }: { initial: Window[] }) {
                     {tz}
                   </option>
                 ))}
-              </Select>
+              </NativeSelect>
             </div>
 
             <div className="space-y-2">
               <FieldLabel helper="Hour 0–23.">Start hour</FieldLabel>
-              <Select
+              <NativeSelect
                 value={String(fromHour)}
                 onChange={(e) => setFromHour(Number(e.target.value))}
               >
@@ -178,14 +176,14 @@ export function MaintenanceWindowsClient({ initial }: { initial: Window[] }) {
                     {pad(h)}:00
                   </option>
                 ))}
-              </Select>
+              </NativeSelect>
             </div>
 
             <div className="space-y-2">
               <FieldLabel helper="Use values past 24 to span midnight (e.g. 26 = 2 AM next day).">
                 End hour
               </FieldLabel>
-              <Select
+              <NativeSelect
                 value={String(toHour)}
                 onChange={(e) => setToHour(Number(e.target.value))}
               >
@@ -194,22 +192,20 @@ export function MaintenanceWindowsClient({ initial }: { initial: Window[] }) {
                     {h < 24 ? `${pad(h)}:00` : `${pad(h - 24)}:00 (next day)`}
                   </option>
                 ))}
-              </Select>
+              </NativeSelect>
             </div>
           </div>
 
-          <div className="text-body-sm text-charcoal rounded-lg border border-[var(--color-hairline-soft)] bg-[var(--color-surface-soft)] px-3 py-2.5">
-            <span className="text-micro-uppercase text-stone">Preview · </span>
+          <div className="text-foreground border-border bg-muted rounded-lg border px-3 py-2.5 text-sm">
+            <span className="text-muted-foreground text-xs font-medium uppercase">
+              Preview ·{" "}
+            </span>
             {describeRecurrence({ dayOfWeek, fromHour, toHour, timezone })}
           </div>
 
-          {error ? (
-            <p className="text-body-sm text-[var(--color-coral-dark)]">
-              {error}
-            </p>
-          ) : null}
+          {error ? <p className="text-destructive text-sm">{error}</p> : null}
 
-          <Button onClick={add} disabled={!name || busy} variant="primary">
+          <Button onClick={add} disabled={!name || busy}>
             {busy ? "Adding…" : "Add window"}
           </Button>
         </div>
@@ -218,8 +214,8 @@ export function MaintenanceWindowsClient({ initial }: { initial: Window[] }) {
       <Card className="overflow-hidden p-0">
         <div className="overflow-x-auto">
           <table className="min-w-full text-left">
-            <thead className="border-b border-[var(--color-hairline-soft)] bg-[var(--color-surface-soft)]">
-              <tr className="text-micro-uppercase text-stone">
+            <thead className="border-border bg-muted border-b">
+              <tr className="text-muted-foreground text-xs font-medium uppercase">
                 <th className="px-5 py-3">Name</th>
                 <th className="px-5 py-3">Schedule</th>
                 <th className="px-5 py-3"></th>
@@ -229,18 +225,18 @@ export function MaintenanceWindowsClient({ initial }: { initial: Window[] }) {
               {list.map((w) => (
                 <tr
                   key={w.id}
-                  className="border-b border-[var(--color-hairline-soft)] last:border-0"
+                  className="border-border border-b last:border-0"
                 >
-                  <td className="text-body-sm-medium text-ink px-5 py-3">
+                  <td className="text-foreground px-5 py-3 text-sm font-medium">
                     {w.name}
                   </td>
-                  <td className="text-body-sm text-charcoal px-5 py-3">
+                  <td className="text-foreground px-5 py-3 text-sm">
                     {describeRecurrence(w.recurrence)}
                   </td>
                   <td className="px-5 py-3 text-right">
                     <button
                       onClick={() => remove(w.id)}
-                      className="text-body-sm-medium text-[var(--color-coral-dark)] hover:underline"
+                      className="text-destructive text-sm font-medium hover:underline"
                     >
                       Delete
                     </button>
@@ -251,7 +247,7 @@ export function MaintenanceWindowsClient({ initial }: { initial: Window[] }) {
                 <tr>
                   <td
                     colSpan={3}
-                    className="text-body-md text-stone px-5 py-12 text-center"
+                    className="text-muted-foreground px-5 py-12 text-center text-sm"
                   >
                     No windows yet.
                   </td>

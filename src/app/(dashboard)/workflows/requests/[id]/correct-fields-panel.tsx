@@ -5,7 +5,8 @@ import { useRouter } from "next/navigation";
 import { PencilLine } from "lucide-react";
 import { toast } from "sonner";
 
-import { Button, Card } from "@/components/design";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { FormRenderer } from "@/components/workflows/form-renderer";
 import { isCorrectableField } from "@/core/domain/workflow/form-access";
 import type { FormSchema } from "@/core/domain/workflow/types";
@@ -82,11 +83,11 @@ export function CorrectFieldsPanel({
   }
 
   return (
-    <Card>
+    <Card className="p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="text-h4">Correct fields</h2>
-          <p className="text-body-sm text-stone mt-1 max-w-2xl">
+          <h2 className="text-lg font-semibold">Correct fields</h2>
+          <p className="text-muted-foreground mt-1 max-w-2xl text-sm">
             You manage this form, so you can fix values the requester entered
             wrongly. Each change is kept in the request&apos;s history with the
             previous value. Steps already assigned keep their assignees.
@@ -94,7 +95,7 @@ export function CorrectFieldsPanel({
         </div>
         {!open ? (
           <Button
-            variant="secondary"
+            variant="outline"
             size="sm"
             onClick={() => {
               setDraft(values);
@@ -116,13 +117,11 @@ export function CorrectFieldsPanel({
             users={orgUsers}
           />
           {error ? (
-            <p className="text-body-sm text-[var(--color-coral-dark)]">
-              {error}
-            </p>
+            <p className="text-destructive text-sm">{error}</p>
           ) : null}
           <div className="flex flex-wrap items-center gap-2">
             <Button
-              variant="primary"
+              variant="default"
               size="sm"
               onClick={() => void save()}
               disabled={busy || changeCount === 0}

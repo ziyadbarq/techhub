@@ -4,7 +4,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-import { Badge, Button, Card } from "@/components/design";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { RelativeTime } from "@/components/ui/relative-time";
 
 export interface NotificationItemData {
@@ -49,15 +51,21 @@ export function NotificationItemCard({ item }: { item: NotificationItemData }) {
   }
 
   return (
-    <Card tone={read ? "white" : "lavender"} bordered={read}>
+    <Card
+      className={
+        read ? "p-5" : "border-l-4 border-l-violet-400 p-5"
+      }
+    >
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0 flex-1">
-          <p className="text-h5 text-ink">{item.subject}</p>
-          <p className="text-body-sm text-slate mt-1">{item.body}</p>
+          <p className="text-base font-semibold text-foreground">
+            {item.subject}
+          </p>
+          <p className="text-sm text-muted-foreground mt-1">{item.body}</p>
           {item.request ? (
-            <p className="text-caption text-stone mt-3">
+            <p className="text-xs text-muted-foreground mt-3">
               <Link
-                className="text-charcoal font-mono hover:underline"
+                className="text-foreground font-mono hover:underline"
                 href={`/workflows/requests/${item.request.id}`}
                 onClick={() => {
                   if (!read) void markRead();
@@ -71,7 +79,9 @@ export function NotificationItemCard({ item }: { item: NotificationItemData }) {
         </div>
         <div className="flex shrink-0 flex-col items-end gap-2">
           <div className="flex items-center gap-2">
-            {item.emailedToo ? <Badge tone="yellow">Emailed too</Badge> : null}
+            {item.emailedToo ? (
+              <Badge variant="warning">Emailed too</Badge>
+            ) : null}
             {!read ? (
               <Button
                 type="button"
@@ -85,7 +95,7 @@ export function NotificationItemCard({ item }: { item: NotificationItemData }) {
               </Button>
             ) : null}
           </div>
-          <span className="text-caption text-stone tabular-nums">
+          <span className="text-xs text-muted-foreground tabular-nums">
             <RelativeTime value={item.createdAt} />
           </span>
         </div>

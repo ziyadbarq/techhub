@@ -1,7 +1,10 @@
 import { Inbox as InboxIcon } from "lucide-react";
 import Link from "next/link";
 
-import { AnimatedCount, Badge, Card, LinkButton } from "@/components/design";
+import { AnimatedCount } from "@/components/ui/animated-count";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { AutoRefresh } from "@/components/workflows/auto-refresh";
 import { InboxQuickActions } from "@/components/workflows/inbox-quick-actions";
 import { UserQuickCard } from "@/components/workflows/user-quick-card";
@@ -83,8 +86,8 @@ export default async function InboxPage(props: {
       <AutoRefresh intervalMs={15_000} />
       <div className="flex flex-wrap items-end justify-between gap-4">
         <header className="space-y-1">
-          <h1 className="text-h2">Inbox</h1>
-          <p className="text-subtitle text-slate max-w-2xl">
+          <h1 className="text-3xl font-bold tracking-tight">Inbox</h1>
+          <p className="text-base text-muted-foreground max-w-2xl">
             {totalCount === 0 ? (
               q ? (
                 `No pending approvals match "${q}".`
@@ -119,9 +122,9 @@ export default async function InboxPage(props: {
             Steps assigned to you will appear here.
           </p>
           <div className="mt-5">
-            <LinkButton href="/workflows/forms" variant="primary" size="sm">
-              Submit a request
-            </LinkButton>
+            <Button asChild variant="default" size="sm">
+              <Link href="/workflows/forms">Submit a request</Link>
+            </Button>
           </div>
         </div>
       ) : (
@@ -132,7 +135,7 @@ export default async function InboxPage(props: {
             return (
               <Card
                 key={s.id}
-                className="transition-shadow hover:shadow-[var(--shadow-2)]"
+                className="p-5 transition-shadow hover:shadow-sm"
               >
                 <div className="flex flex-wrap items-start justify-between gap-4">
                   <div className="min-w-0 flex-1">
@@ -140,14 +143,14 @@ export default async function InboxPage(props: {
                       href={`/workflows/requests/${s.request.id}`}
                       className="block"
                     >
-                      <p className="text-caption text-stone font-mono">
+                      <p className="text-xs text-muted-foreground font-mono">
                         {s.request.referenceNumber}
                       </p>
-                      <h3 className="text-h5 text-ink mt-1 hover:underline">
+                      <h3 className="text-base font-semibold text-foreground mt-1 hover:underline">
                         {s.request.form.name}
                       </h3>
-                      <p className="text-body-sm text-slate mt-1">
-                        <span className="text-charcoal font-medium">
+                      <p className="text-sm text-muted-foreground mt-1">
+                        <span className="text-foreground font-medium">
                           {stepNameByInstance.get(s.id)}
                         </span>
                         {s.activatedAt
@@ -155,25 +158,25 @@ export default async function InboxPage(props: {
                           : null}
                       </p>
                     </Link>
-                    <p className="text-caption text-stone mt-1">
+                    <p className="text-xs text-muted-foreground mt-1">
                       Requester:{" "}
                       <UserQuickCard
                         userId={s.request.requester.id}
                         name={
                           s.request.requester.name || s.request.requester.email
                         }
-                        className="text-charcoal"
+                        className="text-foreground"
                       />
                     </p>
                   </div>
                   <div className="flex shrink-0 flex-col items-end gap-2">
                     <div className="flex items-center gap-1.5">
                       {slaState === "breached" ? (
-                        <Badge tone="danger">SLA breached</Badge>
+                        <Badge variant="danger">SLA breached</Badge>
                       ) : slaState === "warning" ? (
-                        <Badge tone="yellow">SLA due soon</Badge>
+                        <Badge variant="warning">SLA due soon</Badge>
                       ) : null}
-                      <Badge tone="purple">Action needed</Badge>
+                      <Badge variant="purple">Action needed</Badge>
                     </div>
                     <InboxQuickActions
                       stepInstanceId={s.id}
@@ -194,22 +197,14 @@ export default async function InboxPage(props: {
               </p>
               <div className="flex items-center gap-2">
                 {page > 1 ? (
-                  <LinkButton
-                    href={pageHref(page - 1)}
-                    variant="secondary"
-                    size="sm"
-                  >
-                    Previous
-                  </LinkButton>
+                  <Button asChild variant="outline" size="sm">
+                    <Link href={pageHref(page - 1)}>Previous</Link>
+                  </Button>
                 ) : null}
                 {page < totalPages ? (
-                  <LinkButton
-                    href={pageHref(page + 1)}
-                    variant="secondary"
-                    size="sm"
-                  >
-                    Next
-                  </LinkButton>
+                  <Button asChild variant="outline" size="sm">
+                    <Link href={pageHref(page + 1)}>Next</Link>
+                  </Button>
                 ) : null}
               </div>
             </div>

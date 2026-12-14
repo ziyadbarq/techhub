@@ -42,7 +42,7 @@ export function LaunchPath({
           </p>
           <Link
             href={`/workflows/requests/new/${formId}`}
-            className="bg-canvas text-ink inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold"
+            className="bg-card text-foreground inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold"
           >
             Try it as an employee <ExternalLink className="h-3.5 w-3.5" />
           </Link>
@@ -54,10 +54,8 @@ export function LaunchPath({
           <li
             key={step.id}
             className={cn(
-              "bg-canvas flex items-start gap-3 rounded-xl border p-3",
-              step.state === "warning"
-                ? "border-amber-500/40"
-                : "border-hairline",
+              "bg-card flex items-start gap-3 rounded-xl border p-3",
+              step.state === "warning" ? "border-amber-500/40" : "border-border",
             )}
           >
             <span
@@ -68,7 +66,7 @@ export function LaunchPath({
                   ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-400/15 dark:text-emerald-300"
                   : step.state === "warning"
                     ? "bg-amber-100 text-amber-800 dark:bg-amber-400/15 dark:text-amber-300"
-                    : "bg-surface text-stone",
+                    : "bg-muted text-muted-foreground",
               )}
             >
               {step.state === "done" ? (
@@ -80,7 +78,7 @@ export function LaunchPath({
               )}
             </span>
             <div className="min-w-0 flex-1">
-              <p className="text-ink text-sm font-semibold">
+              <p className="text-foreground text-sm font-semibold">
                 <span className="sr-only">
                   {step.state === "done"
                     ? "Done: "
@@ -90,14 +88,14 @@ export function LaunchPath({
                 </span>
                 {step.title}
               </p>
-              <p className="text-stone mt-0.5 text-xs leading-5">
+              <p className="text-muted-foreground mt-0.5 text-xs leading-5">
                 {step.detail}
               </p>
               {step.action ? (
                 step.action.href ? (
                   <Link
                     href={step.action.href}
-                    className="text-ink mt-1.5 inline-block text-xs font-semibold underline-offset-2 hover:underline"
+                    className="text-foreground mt-1.5 inline-block text-xs font-semibold underline-offset-2 hover:underline"
                   >
                     {step.action.label} →
                   </Link>
@@ -105,7 +103,7 @@ export function LaunchPath({
                   <button
                     type="button"
                     onClick={step.action.onClick}
-                    className="text-ink mt-1.5 text-xs font-semibold underline-offset-2 hover:underline"
+                    className="text-foreground mt-1.5 text-xs font-semibold underline-offset-2 hover:underline"
                   >
                     {step.action.label} →
                   </button>

@@ -1,4 +1,6 @@
-import { LinkButton } from "@/components/design";
+import Link from "next/link";
+
+import { Button } from "@/components/ui/button";
 import { listAdminForms } from "@/interface-adapters/queries/workflow-admin.query";
 import { FEATURE_FLAGS } from "@/lib/features/feature-flag-keys";
 import { requireFeature } from "@/lib/features/server";
@@ -17,11 +19,11 @@ export default async function AdminFormsListPage() {
 
   const rows: AdminFormRow[] = forms.map((f) => {
     const status = !f.isActive
-      ? { tone: "neutral" as const, label: "Switched off" }
+      ? { tone: "outline" as const, label: "Switched off" }
       : !f.publishedVersion
-        ? { tone: "neutral" as const, label: "Draft" }
+        ? { tone: "outline" as const, label: "Draft" }
         : !f.workflowDefinition.publishedVersionId
-          ? { tone: "yellow" as const, label: "Path not published" }
+          ? { tone: "warning" as const, label: "Path not published" }
           : { tone: "success" as const, label: "Live" };
 
     return {
@@ -43,14 +45,14 @@ export default async function AdminFormsListPage() {
     <div className="space-y-6">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-h2 mt-1">Forms</h1>
-          <p className="text-subtitle text-slate mt-1">
+          <h1 className="mt-1 text-3xl font-bold tracking-tight">Forms</h1>
+          <p className="text-muted-foreground mt-1 text-base">
             Request types employees can submit. {forms.length} in total.
           </p>
         </div>
-        <LinkButton href="/workflows/admin/forms/new" variant="primary">
-          New request type
-        </LinkButton>
+        <Button asChild>
+          <Link href="/workflows/admin/forms/new">New request type</Link>
+        </Button>
       </header>
 
       <AdminFormsTable forms={rows} />

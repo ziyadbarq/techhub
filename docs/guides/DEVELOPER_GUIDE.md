@@ -2616,45 +2616,18 @@ Opens [http://localhost:5555](http://localhost:5555) with a GUI for viewing and 
 
 ### Overview
 
-Centralized, type-safe theme system using **OKLCH color space** for perceptually uniform colors.
+CSS-first, single-layer theme system using **Tailwind CSS 4** and **OKLCH color space** for perceptually uniform light and dark colors.
 
-**Location**: `src/lib/theme/`
+**Single Source of Truth**: `src/app/globals.css` (`@theme`, `@theme inline`, `:root`, `.dark`). No separate `tailwind.config.ts` or TypeScript theme mirror exists. See [THEME_SYSTEM.md](../architecture/THEME_SYSTEM.md) for the complete reference.
 
-### Brand Colors
+### Brand & Semantic Tokens
 
-**File**: `src/lib/theme/constants.ts`
+Brand and semantic tokens are exposed automatically as Tailwind utilities:
 
-```typescript
-export const BARQ_COLORS = {
-  yellow: "oklch(0.95 0.15 100)", // Primary brand color
-  black: "oklch(0.1 0 0)", // Dark backgrounds
-  blue: "oklch(0.5 0.2 250)", // Accent blue
-  lightBlue: "oklch(0.8 0.1 240)", // Light blue
-  purple: "oklch(0.6 0.2 300)", // Accent purple
-  orange: "oklch(0.7 0.2 50)", // Warning/accent
-};
-```
-
-### Tailwind Integration
-
-**File**: `tailwind.config.ts`
-
-Colors are auto-generated as Tailwind utilities:
-
-- `bg-barq-yellow`
-- `text-barq-black`
-- `border-barq-blue`
-- Opacity modifiers: `bg-barq-yellow/10`, `text-barq-blue/50`
-
-### Semantic Tokens
-
-Design system colors for common use cases:
-
-- `bg-primary` / `text-primary` - Primary brand color
-- `bg-destructive` / `text-destructive` - Errors, deletions
-- `bg-success` / `text-success` - Success states
-- `bg-warning` / `text-warning` - Warnings
-- `bg-muted` / `text-muted` - Secondary content
+- Brand: `bg-barq-yellow`, `text-barq-black`, `bg-brand-accent`, `text-brand-text`, with opacity modifiers (`bg-barq-yellow/10`)
+- Surfaces: `bg-background`, `bg-card`, `bg-muted`, `border-border`, `text-foreground`, `text-muted-foreground`
+- Status: `bg-primary`, `bg-destructive`, `bg-success`, `bg-warning`, `bg-info` (plus `@/lib/utils/status-colors` for badge mappings)
+- Enforced via `npm run check:design` (blocks arbitrary hex Tailwind classes and raw `gray`/`slate`/`zinc`/`neutral`/`stone` palette drift)
 
 ### Dark Mode
 

@@ -195,7 +195,7 @@ export function SetupWizard({ initialStatus, initialError }: SetupWizardProps) {
       </div>
 
       {/* Left Side - Branding */}
-      <div className="dark:from-barq-yellow/10 dark:via-background dark:to-barq-light-blue/10 relative hidden flex-1 flex-col justify-between border-r bg-stone-100 p-12 transition-all duration-300 lg:flex dark:border-r-0 dark:bg-transparent dark:bg-gradient-to-br">
+      <div className="dark:from-barq-yellow/10 dark:via-background dark:to-barq-light-blue/10 relative hidden flex-1 flex-col justify-between border-r bg-muted p-12 transition-all duration-300 lg:flex dark:border-r-0 dark:bg-transparent dark:bg-gradient-to-br">
         <div className="bg-grid-pattern absolute inset-0 opacity-5" />
 
         <div className="relative z-10">

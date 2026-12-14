@@ -19,7 +19,7 @@ import {
   Users,
 } from "lucide-react";
 
-import { confirm } from "@/components/design";
+import { confirm } from "@/components/ui/confirm-dialog";
 import { FormRenderer } from "@/components/workflows/form-renderer";
 import { FormAiAssistant } from "@/components/workflows/form-ai-assistant";
 import { Input } from "@/components/ui/input";
@@ -501,7 +501,7 @@ export function FormBuilderClient({
 
   if (!loaded)
     return (
-      <p className="text-stone flex items-center gap-2 text-sm">
+      <p className="text-muted-foreground flex items-center gap-2 text-sm">
         <Loader2 className="h-4 w-4 animate-spin" /> Loading the form…
       </p>
     );
@@ -521,16 +521,18 @@ export function FormBuilderClient({
     <div className="space-y-5">
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
-          <p className="text-stone text-xs font-semibold tracking-[0.06em] uppercase">
+          <p className="text-muted-foreground text-xs font-semibold tracking-[0.06em] uppercase">
             Request type
           </p>
-          <h1 className="text-ink mt-1 text-2xl font-semibold">
+          <h1 className="text-foreground mt-1 text-2xl font-semibold">
             {name || form.name}
           </h1>
           {description ? (
-            <p className="text-stone mt-1 max-w-2xl text-sm">{description}</p>
+            <p className="text-muted-foreground mt-1 max-w-2xl text-sm">
+              {description}
+            </p>
           ) : null}
-          <p className="text-stone mt-2 text-xs">
+          <p className="text-muted-foreground mt-2 text-xs">
             {dirty ? (
               <span className="inline-flex items-center gap-1.5 font-medium text-amber-700 dark:text-amber-300">
                 <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />{" "}
@@ -545,20 +547,20 @@ export function FormBuilderClient({
         <div className="flex flex-wrap gap-2">
           <Link
             href={`/workflows/admin/forms/${form.id}/notifications`}
-            className="border-hairline-strong hover:bg-surface inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-sm font-medium"
+            className="border-input hover:bg-muted inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-sm font-medium"
           >
             <Bell className="h-4 w-4" /> Notifications
           </Link>
           <Link
             href={`/workflows/admin/forms/${form.id}/people`}
-            className="border-hairline-strong hover:bg-surface inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-sm font-medium"
+            className="border-input hover:bg-muted inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-sm font-medium"
           >
             <Users className="h-4 w-4" /> People
           </Link>
           <button
             type="button"
             onClick={() => setAiOpen((v) => !v)}
-            className="border-hairline-strong hover:bg-surface inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-sm font-medium"
+            className="border-input hover:bg-muted inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-sm font-medium"
           >
             <Sparkles className="h-4 w-4" /> Draft with AI
           </button>
@@ -566,7 +568,7 @@ export function FormBuilderClient({
             type="button"
             onClick={() => void saveDraft()}
             disabled={!!busy || !dirty}
-            className="border-hairline-strong hover:bg-surface rounded-lg border px-3 py-2 text-sm font-medium disabled:opacity-50"
+            className="border-input hover:bg-muted rounded-lg border px-3 py-2 text-sm font-medium disabled:opacity-50"
           >
             {busy === "save" ? "Saving…" : "Save draft"}
           </button>
@@ -581,7 +583,7 @@ export function FormBuilderClient({
                   ? "Everything is already published."
                   : undefined
             }
-            className="bg-ink text-canvas rounded-lg px-4 py-2 text-sm font-semibold transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
+            className="bg-foreground text-background rounded-lg px-4 py-2 text-sm font-semibold transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
           >
             {busy === "publish" ? "Publishing…" : "Publish"}
           </button>
@@ -632,7 +634,7 @@ export function FormBuilderClient({
       <div
         role="tablist"
         aria-label="Form sections"
-        className="border-hairline-soft flex gap-1 border-b"
+        className="border-border flex gap-1 border-b"
       >
         {(
           [
@@ -650,10 +652,12 @@ export function FormBuilderClient({
       {tab === "editor" ? (
         <div className="grid items-start gap-4 lg:grid-cols-[260px_minmax(0,1fr)_360px]">
           {/* Left: grouped field palette */}
-          <aside className="border-hairline bg-canvas rounded-xl border p-3 lg:sticky lg:top-4">
-            <h3 className="text-ink px-1 text-sm font-semibold">Add a field</h3>
+          <aside className="border-border bg-card rounded-xl border p-3 lg:sticky lg:top-4">
+            <h3 className="text-foreground px-1 text-sm font-semibold">
+              Add a field
+            </h3>
             <div className="relative mt-2">
-              <Search className="text-stone absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2" />
+              <Search className="text-muted-foreground absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2" />
               <Input
                 value={paletteQuery}
                 onChange={(event) => setPaletteQuery(event.target.value)}
@@ -670,7 +674,7 @@ export function FormBuilderClient({
                 if (items.length === 0) return null;
                 return (
                   <div key={group}>
-                    <p className="text-stone px-1 pb-1 text-[11px] font-semibold tracking-[0.05em] uppercase">
+                    <p className="text-muted-foreground px-1 pb-1 text-[11px] font-semibold tracking-[0.05em] uppercase">
                       {group}
                     </p>
                     <div className="space-y-0.5">
@@ -681,16 +685,16 @@ export function FormBuilderClient({
                             key={meta.value}
                             type="button"
                             onClick={() => addField(meta.value)}
-                            className="hover:bg-surface flex w-full items-center gap-2.5 rounded-lg px-1.5 py-1.5 text-left transition-colors"
+                            className="hover:bg-muted flex w-full items-center gap-2.5 rounded-lg px-1.5 py-1.5 text-left transition-colors"
                           >
-                            <span className="border-hairline-soft bg-canvas text-ink flex h-7 w-7 shrink-0 items-center justify-center rounded-md border">
+                            <span className="border-border bg-card text-foreground flex h-7 w-7 shrink-0 items-center justify-center rounded-md border">
                               <Icon className="h-3.5 w-3.5" strokeWidth={1.9} />
                             </span>
                             <span className="min-w-0">
-                              <span className="text-ink block text-xs font-medium">
+                              <span className="text-foreground block text-xs font-medium">
                                 {meta.label}
                               </span>
-                              <span className="text-stone block truncate text-[11px]">
+                              <span className="text-muted-foreground block truncate text-[11px]">
                                 {meta.hint}
                               </span>
                             </span>
@@ -702,7 +706,7 @@ export function FormBuilderClient({
                 );
               })}
               {paletteMatches.length === 0 ? (
-                <p className="text-stone px-1 py-4 text-center text-xs">
+                <p className="text-muted-foreground px-1 py-4 text-center text-xs">
                   No field type matches.
                 </p>
               ) : null}
@@ -710,22 +714,26 @@ export function FormBuilderClient({
           </aside>
 
           {/* Middle: the form as employees will fill it */}
-          <section className="border-hairline bg-canvas rounded-xl border p-4">
+          <section className="border-border bg-card rounded-xl border p-4">
             <div className="flex items-center justify-between">
-              <h3 className="text-ink text-sm font-semibold">
+              <h3 className="text-foreground text-sm font-semibold">
                 Fields{" "}
-                <span className="text-stone ml-1 font-normal">
+                <span className="text-muted-foreground ml-1 font-normal">
                   ({fields.length})
                 </span>
               </h3>
               {fields.length > 1 ? (
-                <span className="text-stone text-xs">Drag to reorder</span>
+                <span className="text-muted-foreground text-xs">
+                  Drag to reorder
+                </span>
               ) : null}
             </div>
             {fields.length === 0 ? (
-              <div className="border-hairline-strong mt-4 rounded-xl border border-dashed px-6 py-12 text-center">
-                <p className="text-ink text-sm font-semibold">No fields yet</p>
-                <p className="text-stone mx-auto mt-1 max-w-sm text-xs leading-5">
+              <div className="border-input mt-4 rounded-xl border border-dashed px-6 py-12 text-center">
+                <p className="text-foreground text-sm font-semibold">
+                  No fields yet
+                </p>
+                <p className="text-muted-foreground mx-auto mt-1 max-w-sm text-xs leading-5">
                   Pick a field type on the left, or use “Draft with AI” to
                   describe the form in a sentence.
                 </p>
@@ -763,19 +771,19 @@ export function FormBuilderClient({
                         }}
                         className={cn(
                           "group flex items-center gap-2 rounded-lg px-1 pt-3 pb-1",
-                          dragOverKey === f.key && "ring-ink/20 ring-2",
+                          dragOverKey === f.key && "ring-foreground/20 ring-2",
                         )}
                       >
                         <GripVertical
-                          className="text-stone h-4 w-4 cursor-grab"
+                          className="text-muted-foreground h-4 w-4 cursor-grab"
                           aria-hidden
                         />
                         <button
                           type="button"
                           onClick={() => selectField(f.key)}
                           className={cn(
-                            "text-ink flex-1 truncate border-b pb-1 text-left text-xs font-semibold tracking-[0.05em] uppercase",
-                            selected ? "border-ink" : "border-hairline",
+                            "text-foreground flex-1 truncate border-b pb-1 text-left text-xs font-semibold tracking-[0.05em] uppercase",
+                            selected ? "border-foreground" : "border-border",
                           )}
                         >
                           {f.label || "Untitled section"}
@@ -818,14 +826,14 @@ export function FormBuilderClient({
                       className={cn(
                         "group flex items-center gap-2 rounded-lg border px-2 py-2 transition",
                         selected
-                          ? "border-ink bg-surface/60"
-                          : "border-hairline-soft hover:border-hairline-strong",
+                          ? "border-foreground bg-muted/60"
+                          : "border-border hover:border-input",
                         dragKey === f.key && "opacity-40",
-                        dragOverKey === f.key && "ring-ink/20 ring-2",
+                        dragOverKey === f.key && "ring-foreground/20 ring-2",
                       )}
                     >
                       <GripVertical
-                        className="text-stone h-4 w-4 shrink-0 cursor-grab"
+                        className="text-muted-foreground h-4 w-4 shrink-0 cursor-grab"
                         aria-hidden
                       />
                       <button
@@ -833,21 +841,21 @@ export function FormBuilderClient({
                         onClick={() => selectField(f.key)}
                         className="flex min-w-0 flex-1 items-center gap-2.5 text-left"
                       >
-                        <span className="bg-surface text-ink flex h-8 w-8 shrink-0 items-center justify-center rounded-md">
+                        <span className="bg-muted text-foreground flex h-8 w-8 shrink-0 items-center justify-center rounded-md">
                           <Icon className="h-4 w-4" strokeWidth={1.9} />
                         </span>
                         <span className="min-w-0 flex-1">
-                          <span className="text-ink block truncate text-sm font-medium">
+                          <span className="text-foreground block truncate text-sm font-medium">
                             {f.label || (
                               <span className="text-amber-700 dark:text-amber-300">
                                 No label
                               </span>
                             )}
                             {f.required ? (
-                              <span className="text-coral-dark ml-0.5">*</span>
+                              <span className="text-destructive ml-0.5">*</span>
                             ) : null}
                           </span>
-                          <span className="text-stone flex flex-wrap items-center gap-x-2 text-xs">
+                          <span className="text-muted-foreground flex flex-wrap items-center gap-x-2 text-xs">
                             {meta.label}
                             {f.visibility === "HIDDEN" ? (
                               <span className="inline-flex items-center gap-1">
@@ -881,15 +889,15 @@ export function FormBuilderClient({
           </section>
 
           {/* Right: field settings */}
-          <aside className="border-hairline bg-canvas rounded-xl border p-4 lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto">
+          <aside className="border-border bg-card rounded-xl border p-4 lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto">
             {selectedField ? (
               <>
                 <div className="flex items-center gap-2">
                   {(() => {
                     const Icon = fieldTypeMeta(selectedField.type).icon;
-                    return <Icon className="text-stone h-4 w-4" />;
+                    return <Icon className="text-muted-foreground h-4 w-4" />;
                   })()}
-                  <h3 className="text-ink text-sm font-semibold">
+                  <h3 className="text-foreground text-sm font-semibold">
                     {fieldTypeMeta(selectedField.type).label}
                   </h3>
                 </div>
@@ -903,11 +911,11 @@ export function FormBuilderClient({
               </>
             ) : (
               <div className="py-6 text-center">
-                <Eye className="text-stone mx-auto h-5 w-5" />
-                <p className="text-ink mt-2 text-sm font-semibold">
+                <Eye className="text-muted-foreground mx-auto h-5 w-5" />
+                <p className="text-foreground mt-2 text-sm font-semibold">
                   Select a field
                 </p>
-                <p className="text-stone mt-1 text-xs leading-5">
+                <p className="text-muted-foreground mt-1 text-xs leading-5">
                   Change its label, make it required, or show it only when
                   another answer matches.
                 </p>
@@ -916,15 +924,15 @@ export function FormBuilderClient({
           </aside>
         </div>
       ) : tab === "preview" ? (
-        <div className="border-hairline bg-canvas mx-auto max-w-3xl rounded-xl border p-6">
-          <p className="text-stone text-xs">
+        <div className="border-border bg-card mx-auto max-w-3xl rounded-xl border p-6">
+          <p className="text-muted-foreground text-xs">
             What an employee sees when filling it in (read-only).
           </p>
-          <h2 className="text-ink mt-3 text-xl font-semibold">
+          <h2 className="text-foreground mt-3 text-xl font-semibold">
             {name || form.name}
           </h2>
           {description ? (
-            <p className="text-stone mt-1 text-sm">{description}</p>
+            <p className="text-muted-foreground mt-1 text-sm">{description}</p>
           ) : null}
           <div className="mt-5">
             <FormRenderer
@@ -980,7 +988,7 @@ function FieldRowActions({
         onClick={() => onMove(-1)}
         disabled={index === 0}
         aria-label="Move up"
-        className="text-stone hover:text-ink rounded p-1 disabled:opacity-30"
+        className="text-muted-foreground hover:text-foreground rounded p-1 disabled:opacity-30"
       >
         <ArrowUp className="h-3.5 w-3.5" />
       </button>
@@ -989,7 +997,7 @@ function FieldRowActions({
         onClick={() => onMove(1)}
         disabled={index === count - 1}
         aria-label="Move down"
-        className="text-stone hover:text-ink rounded p-1 disabled:opacity-30"
+        className="text-muted-foreground hover:text-foreground rounded p-1 disabled:opacity-30"
       >
         <ArrowDown className="h-3.5 w-3.5" />
       </button>
@@ -997,7 +1005,7 @@ function FieldRowActions({
         type="button"
         onClick={onDelete}
         aria-label="Remove field"
-        className="text-stone hover:text-coral-dark rounded p-1"
+        className="text-muted-foreground hover:text-destructive rounded p-1"
       >
         <Trash2 className="h-3.5 w-3.5" />
       </button>

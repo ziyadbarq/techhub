@@ -18,8 +18,10 @@ export default async function AdminUsersPage() {
     <div className="space-y-6">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-h2 mt-1">Workflow users</h1>
-          <p className="text-subtitle text-slate mt-1">
+          <h1 className="mt-1 text-3xl font-bold tracking-tight">
+            Workflow users
+          </h1>
+          <p className="text-muted-foreground mt-1 text-base">
             {userCount} user{userCount === 1 ? "" : "s"} in this organisation.
           </p>
         </div>
@@ -27,7 +29,7 @@ export default async function AdminUsersPage() {
 
       <AdminUsersTable users={rows} allRoles={allRoles} />
 
-      <p className="text-caption text-stone">
+      <p className="text-muted-foreground text-xs">
         Role assignments are managed in the global RBAC admin area.
       </p>
     </div>

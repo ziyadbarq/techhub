@@ -3,7 +3,8 @@
 import { useState } from "react";
 import { toast } from "sonner";
 
-import { Card, Select } from "@/components/design";
+import { Card } from "@/components/ui/card";
+import { NativeSelect } from "@/components/ui/native-select";
 
 export interface FormChannelPreference {
   formId: string;
@@ -65,25 +66,25 @@ export function NotificationPreferencesPanel({
 
   return (
     <details className="group">
-      <summary className="text-body-sm-medium text-ink cursor-pointer select-none">
+      <summary className="text-sm font-medium text-foreground cursor-pointer select-none">
         Notification channel preferences ({rows.length} form
         {rows.length === 1 ? "" : "s"})
       </summary>
-      <Card className="mt-3 space-y-3">
-        <p className="text-caption text-stone">
+      <Card className="mt-3 space-y-3 p-5">
+        <p className="text-xs text-muted-foreground">
           Choose how TechHub notifies you per request form. Selecting
           &ldquo;In-app + Email&rdquo; also opts you into hold/resume emails.
         </p>
-        <div className="divide-y divide-[var(--color-hairline-soft)]">
+        <div className="divide-y divide-border">
           {rows.map((row) => (
             <div
               key={row.formId}
               className="flex flex-wrap items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0"
             >
-              <span className="text-body-sm-medium text-ink">
+              <span className="text-sm font-medium text-foreground">
                 {row.formName}
               </span>
-              <Select
+              <NativeSelect
                 aria-label={`Notification channel for ${row.formName}`}
                 value={row.channel}
                 disabled={savingId === row.formId}
@@ -100,7 +101,7 @@ export function NotificationPreferencesPanel({
                     {opt.label}
                   </option>
                 ))}
-              </Select>
+              </NativeSelect>
             </div>
           ))}
         </div>

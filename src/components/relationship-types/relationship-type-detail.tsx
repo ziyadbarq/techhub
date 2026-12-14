@@ -97,7 +97,7 @@ export function RelationshipTypeDetail({
                     </>
                   ) : (
                     <>
-                      <ArrowRight className="h-5 w-5 text-gray-500" />
+                      <ArrowRight className="h-5 w-5 text-muted-foreground" />
                       <span className="font-medium">Unidirectional</span>
                     </>
                   )}
@@ -120,7 +120,7 @@ export function RelationshipTypeDetail({
                     </>
                   ) : (
                     <>
-                      <XCircle className="h-5 w-5 text-gray-400" />
+                      <XCircle className="h-5 w-5 text-muted-foreground" />
                       <span className="font-medium">No</span>
                     </>
                   )}

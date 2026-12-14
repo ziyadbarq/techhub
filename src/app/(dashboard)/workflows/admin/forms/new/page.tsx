@@ -1,4 +1,6 @@
-import { LinkButton } from "@/components/design";
+import Link from "next/link";
+
+import { Button } from "@/components/ui/button";
 import { listNewFormWorkflowOptions } from "@/interface-adapters/queries/workflow-admin.query";
 import { FEATURE_FLAGS } from "@/lib/features/feature-flag-keys";
 import { requireFeature } from "@/lib/features/server";
@@ -22,13 +24,13 @@ export default async function NewFormPage() {
 
   return (
     <div className="space-y-6">
-      <LinkButton href="/workflows/admin/forms" variant="ghost" size="sm">
-        ← Forms
-      </LinkButton>
+      <Button asChild variant="ghost" size="sm">
+        <Link href="/workflows/admin/forms">← Forms</Link>
+      </Button>
 
       <header className="space-y-1">
-        <h1 className="text-h2">New request type</h1>
-        <p className="text-subtitle text-slate max-w-2xl">
+        <h1 className="text-3xl font-bold tracking-tight">New request type</h1>
+        <p className="text-muted-foreground max-w-2xl text-base">
           Name it, choose how it gets approved, then add the fields employees
           fill in.
         </p>

@@ -130,7 +130,7 @@ export function VerificationCampaignsTable({
   const getStatusBadge = (campaign: VerificationCampaignDTO) => {
     if (campaign.isCompleted) {
       return (
-        <Badge variant="outline" className="bg-gray-500/10 text-gray-500">
+        <Badge variant="outline" className="bg-muted text-muted-foreground">
           Completed
         </Badge>
       );

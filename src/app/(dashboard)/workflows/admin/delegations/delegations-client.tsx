@@ -6,7 +6,11 @@ import { useEffect, useState } from "react";
 import type { ColumnDef } from "@tanstack/react-table";
 import { toast } from "sonner";
 
-import { Badge, Button, Card, confirm, FieldLabel } from "@/components/design";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { confirm } from "@/components/ui/confirm-dialog";
+import { FieldLabel } from "@/components/ui/field-label";
 import {
   DataTable,
   DataTableColumnHeader,
@@ -141,9 +145,9 @@ export function DelegationsClient({
 
   return (
     <div className="space-y-4">
-      <Card>
-        <h3 className="text-h5">Add delegation</h3>
-        <p className="text-caption text-stone mt-1">
+      <Card className="p-5">
+        <h3 className="text-base font-semibold">Add delegation</h3>
+        <p className="text-muted-foreground mt-1 text-xs">
           Reroute every assignment from one user to another while they&apos;re
           out.
         </p>
@@ -172,7 +176,7 @@ export function DelegationsClient({
             <DatePicker value={startsAt} onChange={setStartsAt} withTime />
           </div>
           <div className="space-y-2">
-            <label className="text-body-sm-medium text-charcoal flex cursor-pointer items-center gap-2">
+            <label className="text-foreground flex cursor-pointer items-center gap-2 text-sm font-medium">
               <input
                 type="checkbox"
                 checked={hasEndDate}
@@ -186,7 +190,7 @@ export function DelegationsClient({
             {hasEndDate ? (
               <DatePicker value={endsAt} onChange={setEndsAt} withTime />
             ) : (
-              <p className="text-caption text-stone">
+              <p className="text-muted-foreground text-xs">
                 Open-ended — delegation stays active until you deactivate it
                 manually.
               </p>
@@ -195,17 +199,11 @@ export function DelegationsClient({
         </div>
 
         {error ? (
-          <p className="text-body-sm mt-3 text-[var(--color-coral-dark)]">
-            {error}
-          </p>
+          <p className="text-destructive mt-3 text-sm">{error}</p>
         ) : null}
 
         <div className="mt-4">
-          <Button
-            onClick={add}
-            disabled={!from || !to || !startsAt || busy}
-            variant="primary"
-          >
+          <Button onClick={add} disabled={!from || !to || !startsAt || busy}>
             {busy ? "Adding…" : "Add delegation"}
           </Button>
         </div>
@@ -267,9 +265,9 @@ export function DelegationsClient({
               ),
               cell: ({ row }) =>
                 row.original.isActive ? (
-                  <Badge tone="success">Active</Badge>
+                  <Badge variant="success">Active</Badge>
                 ) : (
-                  <Badge tone="neutral">Inactive</Badge>
+                  <Badge variant="outline">Inactive</Badge>
                 ),
             },
             {
@@ -282,7 +280,7 @@ export function DelegationsClient({
                     <button
                       type="button"
                       onClick={() => deactivate(row.original.id)}
-                      className="text-body-sm-medium text-[var(--color-coral-dark)] hover:underline"
+                      className="text-destructive text-sm font-medium hover:underline"
                     >
                       Deactivate
                     </button>

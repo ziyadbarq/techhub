@@ -143,7 +143,7 @@ export function OciResourceInventoryReport() {
               {data.byType.slice(0, 3).map((t) => (
                 <div
                   key={t.type}
-                  className="rounded-md bg-slate-50 p-2 text-center dark:bg-slate-900"
+                  className="rounded-md bg-muted p-2 text-center"
                 >
                   <div className="font-semibold">{t.count}</div>
                   <div className="text-muted-foreground truncate text-xs">
@@ -160,7 +160,7 @@ export function OciResourceInventoryReport() {
                 {data.byRegion.map((r) => (
                   <span
                     key={r.region}
-                    className="rounded bg-slate-100 px-2 py-0.5 dark:bg-slate-800"
+                    className="rounded bg-muted px-2 py-0.5"
                   >
                     {r.region} ({r.count})
                   </span>
@@ -209,7 +209,7 @@ export function OciResourceInventoryReport() {
                   <DataTableColumnHeader column={column} title="Environment" />
                 ),
                 cell: ({ row }) => (
-                  <span className="rounded bg-slate-100 px-2 py-0.5 text-xs dark:bg-slate-800">
+                  <span className="rounded bg-muted px-2 py-0.5 text-xs">
                     {row.original.environment}
                   </span>
                 ),
@@ -220,7 +220,7 @@ export function OciResourceInventoryReport() {
                   <DataTableColumnHeader column={column} title="State" />
                 ),
                 cell: ({ row }) => (
-                  <span className="rounded bg-slate-100 px-2 py-0.5 text-xs dark:bg-slate-800">
+                  <span className="rounded bg-muted px-2 py-0.5 text-xs">
                     {row.original.lifecycleState}
                   </span>
                 ),

@@ -13,7 +13,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
-import { STEP_TYPE_TONE } from "@/components/workflows/tones";
+import { STEP_TYPE_TONE } from "@/lib/utils/status-colors";
 import type { StepType } from "@/lib/workflows/builder/graph";
 
 export interface StepTypeMeta {

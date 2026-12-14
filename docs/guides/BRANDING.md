@@ -166,43 +166,19 @@ import Image from "next/image";
 
 ## Brand Colors
 
-The assets app includes barq brand colors in the theme system:
+Barq brand and semantic colors are defined in `src/app/globals.css` (`@theme` and OKLCH `:root`/`.dark` tokens) and exposed directly as Tailwind CSS v4 utilities:
 
 ```tsx
-import { BARQ_COLORS } from "@/lib/theme/constants";
+// Brand fills & accents
+<div className="bg-barq-yellow text-barq-black">Barq yellow banner</div>
+<div className="bg-brand-accent text-brand-accent-foreground">CTA surface</div>
+<span className="text-brand-text">WCAG-AA safe brand text</span>
 
-// Available colors (OKLCH format):
-BARQ_COLORS.yellow; // oklch(0.95 0.15 100)
-BARQ_COLORS.black; // oklch(0.1 0 0)
-BARQ_COLORS.blue; // oklch(0.5 0.2 250)
-BARQ_COLORS.lightBlue; // oklch(0.8 0.1 240)
-BARQ_COLORS.purple; // oklch(0.6 0.2 300)
-BARQ_COLORS.orange; // oklch(0.7 0.2 50)
+// With opacity modifiers
+<div className="bg-barq-yellow/10 border border-barq-yellow/30" />
 ```
 
-### Tailwind Classes
-
-All brand colors are available as Tailwind utilities:
-
-```tsx
-// Backgrounds
-<div className="bg-barq-yellow">
-<div className="bg-barq-blue">
-<div className="bg-barq-purple">
-
-// Text
-<span className="text-barq-yellow">
-<span className="text-barq-light-blue">
-
-// Borders
-<div className="border border-barq-yellow">
-
-// With opacity
-<div className="bg-barq-yellow/10">
-<div className="bg-barq-blue/50">
-```
-
-See [`docs/THEME_SYSTEM.md`](docs/THEME_SYSTEM.md) for complete theme documentation.
+See [THEME_SYSTEM.md](../architecture/THEME_SYSTEM.md) for the complete semantic token reference.
 
 ## Integration Examples
 
@@ -338,8 +314,8 @@ Check with [barq.com](https://barq.com) for official licensing terms for logo us
 
 - **Logo Component**: [`src/components/ui/logo.tsx`](src/components/ui/logo.tsx)
 - **Logo Files**: [`public/logos/`](public/logos/)
-- **Theme System**: [`docs/THEME_SYSTEM.md`](docs/THEME_SYSTEM.md)
-- **Brand Colors**: [`src/lib/theme/constants.ts`](src/lib/theme/constants.ts)
+- **Theme System**: [`docs/architecture/THEME_SYSTEM.md`](../architecture/THEME_SYSTEM.md)
+- **Brand Tokens**: [`src/app/globals.css`](../../src/app/globals.css)
 
 ---
 

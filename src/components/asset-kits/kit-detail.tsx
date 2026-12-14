@@ -32,7 +32,7 @@ export function KitDetail({ kit, onClose }: KitDetailProps) {
               className={
                 kit.isActive
                   ? "border-green-500/20 bg-green-500/10 text-green-500"
-                  : "border-gray-500/20 bg-gray-500/10 text-gray-500"
+                  : "border-border bg-muted text-muted-foreground"
               }
             >
               {kit.isActive ? "Active" : "Inactive"}

@@ -141,7 +141,7 @@ export function AssetCmdbTab({ assetId }: AssetCmdbTabProps) {
               <div className="flex flex-wrap gap-2">
                 {ci.environment && (
                   <span
-                    className={`inline-flex items-center rounded px-2 py-0.5 text-xs font-medium ${environmentVariants[ci.environment] || "bg-gray-100 text-gray-800"}`}
+                    className={`inline-flex items-center rounded px-2 py-0.5 text-xs font-medium ${environmentVariants[ci.environment] || "bg-muted text-muted-foreground"}`}
                   >
                     {ci.environment}
                   </span>

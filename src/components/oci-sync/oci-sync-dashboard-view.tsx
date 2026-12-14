@@ -166,7 +166,7 @@ const SERVICE_DETAILS: Record<
     shortCode: "DB",
     description: "Traditional database systems and hosts.",
     tokenClassName:
-      "bg-slate-500/15 text-slate-700 ring-slate-500/20 dark:bg-slate-400/15 dark:text-slate-300 dark:ring-slate-400/30",
+      "bg-muted text-muted-foreground ring-border",
   },
 };
 
@@ -1098,7 +1098,7 @@ function HistoryDetailPanel({ log }: { log: OciSyncLogDTO | null }) {
                   style={{ width: `${updatedPct}%` }}
                 />
                 <div
-                  className="bg-slate-400 dark:bg-slate-500"
+                  className="bg-muted-foreground/60"
                   style={{ width: `${unchangedPct}%` }}
                 />
               </div>
@@ -1117,7 +1117,7 @@ function HistoryDetailPanel({ log }: { log: OciSyncLogDTO | null }) {
               <MixLegend
                 label={getUnchangedMetricLabel(log.isDryRun)}
                 value={log.resourcesUnchanged}
-                swatchClassName="bg-slate-400 dark:bg-slate-500"
+                swatchClassName="bg-muted-foreground/60"
               />
             </div>
           </div>

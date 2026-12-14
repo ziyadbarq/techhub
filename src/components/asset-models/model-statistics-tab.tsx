@@ -192,7 +192,7 @@ export function ModelStatisticsTab({ assets, model }: ModelStatisticsTabProps) {
                   GOOD: "[&>*]:bg-blue-500",
                   FAIR: "[&>*]:bg-yellow-500",
                   POOR: "[&>*]:bg-red-500",
-                  UNKNOWN: "[&>*]:bg-gray-400",
+                  UNKNOWN: "[&>*]:bg-muted-foreground/60",
                 };
 
                 return (
@@ -205,7 +205,7 @@ export function ModelStatisticsTab({ assets, model }: ModelStatisticsTabProps) {
                     </div>
                     <Progress
                       value={percentage}
-                      className={`h-2 ${indicatorColorClass[condition] || "[&>*]:bg-gray-400"}`}
+                      className={`h-2 ${indicatorColorClass[condition] || "[&>*]:bg-muted-foreground/60"}`}
                     />
                   </div>
                 );

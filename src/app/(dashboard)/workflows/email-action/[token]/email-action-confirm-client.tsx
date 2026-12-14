@@ -1,15 +1,13 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
 
-import {
-  Button,
-  Card,
-  FieldLabel,
-  LinkButton,
-  TextArea,
-} from "@/components/design";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { FieldLabel } from "@/components/ui/field-label";
+import { Textarea } from "@/components/ui/textarea";
 import type { EmailActionTokenDetails } from "@/core/services/email-action-token.service.interface";
 
 const ACTION_LABEL: Record<string, { verb: string; button: string }> = {
@@ -81,51 +79,53 @@ export function EmailActionConfirmClient({
 
   if (done) {
     return (
-      <Card className="space-y-4">
-        <h1 className="text-h3 text-ink">Done</h1>
-        <p className="text-body-sm text-slate">
+      <Card className="space-y-4 p-5">
+        <h1 className="text-2xl font-semibold tracking-tight text-foreground">
+          Done
+        </h1>
+        <p className="text-sm text-muted-foreground">
           Your decision to {label.verb} this request was recorded.
         </p>
         {summaryRows.length > 0 ? (
-          <dl className="border-hairline-soft grid grid-cols-[120px_1fr] gap-x-3 gap-y-2 border-t pt-4 text-sm">
+          <dl className="border-border grid grid-cols-[120px_1fr] gap-x-3 gap-y-2 border-t pt-4 text-sm">
             {summaryRows.map(([k, v]) => (
               <div key={k} className="contents">
-                <dt className="text-stone">{k}</dt>
-                <dd className="text-ink font-medium">{v}</dd>
+                <dt className="text-muted-foreground">{k}</dt>
+                <dd className="text-foreground font-medium">{v}</dd>
               </div>
             ))}
           </dl>
         ) : null}
         <div className="flex flex-wrap items-center gap-3 pt-2">
-          <LinkButton href={requestHref} variant="primary" size="sm">
-            Open request in TechHub
-          </LinkButton>
-          <LinkButton href="/workflows/inbox" variant="ghost" size="sm">
-            Go to inbox
-          </LinkButton>
+          <Button asChild variant="default" size="sm">
+            <Link href={requestHref}>Open request in TechHub</Link>
+          </Button>
+          <Button asChild variant="ghost" size="sm">
+            <Link href="/workflows/inbox">Go to inbox</Link>
+          </Button>
         </div>
       </Card>
     );
   }
 
   return (
-    <Card className="space-y-4">
+    <Card className="space-y-4 p-5">
       <div className="space-y-1">
-        <h1 className="text-h3 text-ink">
+        <h1 className="text-2xl font-semibold tracking-tight text-foreground">
           {label.button} {details.referenceNumber || "this request"}?
         </h1>
-        <p className="text-body-sm text-slate">
+        <p className="text-sm text-muted-foreground">
           You&apos;re about to {label.verb} this request. Nothing changes until
           you confirm.
         </p>
       </div>
 
       {summaryRows.length > 0 ? (
-        <dl className="border-hairline-soft grid grid-cols-[120px_1fr] gap-x-3 gap-y-2 border-t pt-4 text-sm">
+        <dl className="border-border grid grid-cols-[120px_1fr] gap-x-3 gap-y-2 border-t pt-4 text-sm">
           {summaryRows.map(([k, v]) => (
             <div key={k} className="contents">
-              <dt className="text-stone">{k}</dt>
-              <dd className="text-ink font-medium">{v}</dd>
+              <dt className="text-muted-foreground">{k}</dt>
+              <dd className="text-foreground font-medium">{v}</dd>
             </div>
           ))}
         </dl>
@@ -142,7 +142,7 @@ export function EmailActionConfirmClient({
           >
             Comment
           </FieldLabel>
-          <TextArea
+          <Textarea
             id="email-action-comment"
             value={comment}
             onChange={(e) => setComment(e.target.value)}
@@ -152,20 +152,20 @@ export function EmailActionConfirmClient({
         </div>
 
         {error ? (
-          <p className="text-body-sm text-red-700 dark:text-red-400">{error}</p>
+          <p className="text-sm text-red-700 dark:text-red-400">{error}</p>
         ) : null}
 
         <div className="flex flex-wrap items-center gap-3">
           <Button
             type="submit"
             disabled={busy}
-            variant={details.action === "REJECT" ? "danger" : "primary"}
+            variant={details.action === "REJECT" ? "destructive" : "default"}
           >
             {busy ? "Recording…" : label.button}
           </Button>
-          <LinkButton href={requestHref} variant="ghost" size="sm">
-            Open in TechHub
-          </LinkButton>
+          <Button asChild variant="ghost" size="sm">
+            <Link href={requestHref}>Open in TechHub</Link>
+          </Button>
         </div>
       </form>
     </Card>

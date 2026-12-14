@@ -11,16 +11,14 @@ import {
   DateCell,
 } from "@/components/ui/data-table";
 
-import {
-  Badge,
-  Button,
-  Card,
-  confirm,
-  FieldLabel,
-  Select,
-  TextInput,
-} from "@/components/design";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { confirm } from "@/components/ui/confirm-dialog";
 import { DatePicker } from "@/components/ui/date-picker";
+import { FieldLabel } from "@/components/ui/field-label";
+import { Input } from "@/components/ui/input";
+import { NativeSelect } from "@/components/ui/native-select";
 
 interface Period {
   id: string;
@@ -92,12 +90,12 @@ export function BlackoutPeriodsClient({ initial }: { initial: Period[] }) {
 
   return (
     <div className="space-y-4">
-      <Card>
-        <h3 className="text-h5">Add period</h3>
+      <Card className="p-5">
+        <h3 className="text-base font-semibold">Add period</h3>
         <div className="mt-3 grid gap-3 md:grid-cols-3">
           <div className="space-y-2">
             <FieldLabel required>Name</FieldLabel>
-            <TextInput value={name} onChange={(e) => setName(e.target.value)} />
+            <Input value={name} onChange={(e) => setName(e.target.value)} />
           </div>
           <div className="space-y-2">
             <FieldLabel required>Starts</FieldLabel>
@@ -109,34 +107,25 @@ export function BlackoutPeriodsClient({ initial }: { initial: Period[] }) {
           </div>
           <div className="space-y-2">
             <FieldLabel>Behavior</FieldLabel>
-            <Select
+            <NativeSelect
               value={behavior}
               onChange={(e) => setBehavior(e.target.value as typeof behavior)}
             >
               <option value="BLOCK">BLOCK</option>
               <option value="WARN">WARN</option>
               <option value="IGNORE">IGNORE</option>
-            </Select>
+            </NativeSelect>
           </div>
           <div className="space-y-2 md:col-span-2">
             <FieldLabel>Reason</FieldLabel>
-            <TextInput
-              value={reason}
-              onChange={(e) => setReason(e.target.value)}
-            />
+            <Input value={reason} onChange={(e) => setReason(e.target.value)} />
           </div>
         </div>
         {error ? (
-          <p className="text-body-sm mt-3 text-[var(--color-coral-dark)]">
-            {error}
-          </p>
+          <p className="text-destructive mt-3 text-sm">{error}</p>
         ) : null}
         <div className="mt-3">
-          <Button
-            onClick={add}
-            disabled={!name || !startsAt || !endsAt || busy}
-            variant="primary"
-          >
+          <Button onClick={add} disabled={!name || !startsAt || !endsAt || busy}>
             {busy ? "Adding…" : "Add"}
           </Button>
         </div>
@@ -179,12 +168,12 @@ export function BlackoutPeriodsClient({ initial }: { initial: Period[] }) {
               ),
               cell: ({ row }) => (
                 <Badge
-                  tone={
+                  variant={
                     row.original.behavior === "BLOCK"
                       ? "danger"
                       : row.original.behavior === "WARN"
-                        ? "yellow"
-                        : "neutral"
+                        ? "warning"
+                        : "outline"
                   }
                 >
                   {row.original.behavior}
@@ -209,7 +198,7 @@ export function BlackoutPeriodsClient({ initial }: { initial: Period[] }) {
                   <button
                     type="button"
                     onClick={() => remove(row.original.id)}
-                    className="text-body-sm-medium text-[var(--color-coral-dark)] hover:underline"
+                    className="text-destructive text-sm font-medium hover:underline"
                   >
                     Delete
                   </button>

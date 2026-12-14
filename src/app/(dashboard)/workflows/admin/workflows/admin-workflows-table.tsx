@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { ColumnDef } from "@tanstack/react-table";
 
-import { Badge } from "@/components/design";
+import { Badge } from "@/components/ui/badge";
 import {
   DataTable,
   DataTableColumnHeader,
@@ -30,7 +30,9 @@ const columns: ColumnDef<AdminWorkflowRow>[] = [
     cell: ({ row }) => (
       <span className="inline-flex items-center gap-2 font-medium">
         {row.original.name}
-        {row.original.isBuiltIn ? <Badge tone="neutral">Built-in</Badge> : null}
+        {row.original.isBuiltIn ? (
+          <Badge variant="outline">Built-in</Badge>
+        ) : null}
       </span>
     ),
     meta: { label: "Name" },
@@ -42,9 +44,9 @@ const columns: ColumnDef<AdminWorkflowRow>[] = [
     ),
     cell: ({ row }) =>
       row.original.publishedVersion !== null ? (
-        <Badge tone="success">v{row.original.publishedVersion}</Badge>
+        <Badge variant="success">v{row.original.publishedVersion}</Badge>
       ) : (
-        <Badge tone="neutral">Draft only</Badge>
+        <Badge variant="outline">Draft only</Badge>
       ),
     meta: { label: "Published" },
   },

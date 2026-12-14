@@ -243,9 +243,9 @@ export function FieldUsageDashboard({ onViewField }: FieldUsageDashboardProps) {
 
       {/* Archived Fields */}
       {dashboardData.archivedFields.length > 0 && (
-        <Card className="border-slate-200 bg-slate-50 dark:border-slate-800 dark:bg-slate-900/20">
+        <Card className="border-border bg-muted/50">
           <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base text-slate-600 dark:text-slate-400">
+            <CardTitle className="flex items-center gap-2 text-base text-muted-foreground">
               <Archive className="h-4 w-4" />
               Archived Fields ({dashboardData.archivedFields.length})
             </CardTitle>

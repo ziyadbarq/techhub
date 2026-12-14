@@ -119,22 +119,21 @@ export function RequestLinkPicker({
           aria-label={placeholder}
           disabled={readOnly}
           className={cn(
-            "text-body-sm flex h-10 w-full items-center justify-between gap-2 rounded-md border px-3 transition-colors",
-            "border-[var(--color-hairline)] bg-[var(--color-canvas)] text-[var(--color-ink)] hover:border-[var(--color-hairline-strong)]",
-            "focus:border-transparent focus:ring-2 focus:ring-[var(--color-brand-yellow)] focus:outline-none",
-            !triggerLabel && "text-[var(--color-stone)]",
-            readOnly &&
-              "cursor-not-allowed bg-[var(--color-surface-soft)] text-[var(--color-stone)]",
+            "flex h-10 w-full items-center justify-between gap-2 rounded-md border px-3 text-sm transition-colors",
+            "border-border bg-card text-foreground hover:border-input",
+            "focus:ring-ring focus:border-transparent focus:ring-2 focus:outline-none",
+            !triggerLabel && "text-muted-foreground",
+            readOnly && "bg-muted text-muted-foreground cursor-not-allowed",
           )}
         >
           <span className="truncate text-left">
             {triggerLabel ? (
               <span className="inline-flex items-center gap-2">
-                <span className="text-body-sm-medium font-mono text-[var(--color-ink)]">
+                <span className="text-foreground font-mono text-sm font-medium">
                   {triggerLabel}
                 </span>
                 {displaySelected?.requester ? (
-                  <span className="text-caption text-[var(--color-stone)]">
+                  <span className="text-muted-foreground text-xs">
                     · {displaySelected.requester}
                   </span>
                 ) : null}
@@ -145,7 +144,7 @@ export function RequestLinkPicker({
           </span>
           <ChevronDown
             aria-hidden="true"
-            className="h-4 w-4 shrink-0 text-[var(--color-stone)]"
+            className="text-muted-foreground h-4 w-4 shrink-0"
             strokeWidth={1.75}
           />
         </button>
@@ -154,15 +153,15 @@ export function RequestLinkPicker({
         <PopoverPrimitive.Content
           align="start"
           sideOffset={6}
-          className="data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 z-50 w-[var(--radix-popover-trigger-width)] min-w-[320px] overflow-hidden rounded-xl border border-[var(--color-hairline)] bg-[var(--color-canvas)] shadow-[var(--shadow-3)]"
+          className="data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 border-border bg-card z-50 w-[var(--radix-popover-trigger-width)] min-w-[320px] overflow-hidden rounded-xl border shadow-lg"
         >
           <div
             role="search"
-            className="flex items-center gap-2 border-b border-[var(--color-hairline-soft)] px-3 py-2"
+            className="border-border flex items-center gap-2 border-b px-3 py-2"
           >
             <Search
               aria-hidden="true"
-              className="h-4 w-4 shrink-0 text-[var(--color-stone)]"
+              className="text-muted-foreground h-4 w-4 shrink-0"
               strokeWidth={1.75}
             />
             <input
@@ -179,14 +178,14 @@ export function RequestLinkPicker({
                   setSearch("");
                 }
               }}
-              className="text-body-sm flex-1 bg-transparent text-[var(--color-ink)] placeholder:text-[var(--color-stone)] focus:outline-none [&::-webkit-search-cancel-button]:hidden"
+              className="text-foreground placeholder:text-muted-foreground flex-1 bg-transparent text-sm focus:outline-none [&::-webkit-search-cancel-button]:hidden"
             />
             {search ? (
               <button
                 type="button"
                 aria-label="Clear search"
                 onClick={() => setSearch("")}
-                className="text-[var(--color-stone)] hover:text-[var(--color-ink)]"
+                className="text-muted-foreground hover:text-foreground"
               >
                 <X className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
@@ -201,7 +200,7 @@ export function RequestLinkPicker({
               <div
                 role="status"
                 aria-live="polite"
-                className="text-body-sm px-3 py-6 text-center text-[var(--color-stone)]"
+                className="text-muted-foreground px-3 py-6 text-center text-sm"
               >
                 Loading…
               </div>
@@ -217,7 +216,7 @@ export function RequestLinkPicker({
               <div
                 role="status"
                 aria-live="polite"
-                className="text-body-sm px-3 py-6 text-center text-[var(--color-stone)]"
+                className="text-muted-foreground px-3 py-6 text-center text-sm"
               >
                 No matching requests.
               </div>
@@ -238,8 +237,8 @@ export function RequestLinkPicker({
                             setOpen(false);
                           }}
                           className={cn(
-                            "flex w-full items-center gap-3 px-3 py-2 text-left transition hover:bg-[var(--color-surface-soft)]",
-                            isSelected && "bg-[var(--color-yellow-light)]",
+                            "hover:bg-muted flex w-full items-center gap-3 px-3 py-2 text-left transition",
+                            isSelected && "bg-warning/15",
                           )}
                         >
                           <Check
@@ -247,15 +246,15 @@ export function RequestLinkPicker({
                             className={cn(
                               "h-4 w-4 shrink-0",
                               isSelected
-                                ? "text-[var(--color-brand-yellow-deep)]"
+                                ? "text-amber-800 dark:text-amber-300"
                                 : "opacity-0",
                             )}
                           />
                           <div className="min-w-0 flex-1">
-                            <p className="text-body-sm-medium truncate font-mono text-[var(--color-ink)]">
+                            <p className="text-foreground truncate font-mono text-sm font-medium">
                               {r.referenceNumber ?? r.id.slice(0, 12)}
                             </p>
-                            <p className="text-caption truncate text-[var(--color-stone)]">
+                            <p className="text-muted-foreground truncate text-xs">
                               {r.status}
                               {r.outcome ? ` · ${r.outcome}` : ""}
                               {r.requester ? ` · by ${r.requester}` : ""}
@@ -267,7 +266,7 @@ export function RequestLinkPicker({
                   })}
                 </ul>
                 {hasMore && (
-                  <div className="text-caption border-t border-[var(--color-hairline-soft)] px-3 py-2 text-center text-[var(--color-stone)]">
+                  <div className="border-border text-muted-foreground border-t px-3 py-2 text-center text-xs">
                     Showing first {items.length} results — type to narrow down
                   </div>
                 )}
@@ -275,14 +274,14 @@ export function RequestLinkPicker({
             )}
           </div>
           {value ? (
-            <div className="border-t border-[var(--color-hairline-soft)] px-3 py-2 text-right">
+            <div className="border-border border-t px-3 py-2 text-right">
               <button
                 type="button"
                 onClick={() => {
                   onChange("");
                   setSelected(null);
                 }}
-                className="text-caption-bold text-[var(--color-stone)] hover:text-[var(--color-ink)]"
+                className="text-muted-foreground hover:text-foreground text-xs font-semibold"
               >
                 Clear selection
               </button>

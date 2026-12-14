@@ -688,7 +688,7 @@ export function KnowledgeBlockEditor({
                         block.type === "quote" &&
                           "border-barq-yellow bg-muted/50 border-l-4 px-4 py-1.5",
                         block.type === "code" &&
-                          "overflow-hidden rounded-lg border bg-zinc-950 text-zinc-100 dark:bg-zinc-900",
+                          "bg-header text-header-foreground border-header-border overflow-hidden rounded-lg border",
                         block.type === "table" && "rounded-lg",
                         block.type === "properties" &&
                           "bg-muted/40 rounded-lg border border-dashed px-3 py-2",
@@ -715,7 +715,7 @@ export function KnowledgeBlockEditor({
                             }
                             placeholder="language"
                             aria-label="Code language"
-                            className="w-32 bg-transparent font-mono text-[11px] tracking-wide text-zinc-400 uppercase outline-none placeholder:text-zinc-600"
+                            className="text-header-muted placeholder:text-header-muted/60 w-32 bg-transparent font-mono text-[11px] tracking-wide uppercase outline-none"
                           />
                         </div>
                       ) : null}
@@ -783,7 +783,7 @@ export function KnowledgeBlockEditor({
                             "placeholder:text-muted-foreground/50 block w-full resize-none overflow-hidden bg-transparent outline-none disabled:opacity-60",
                             TEXT_STYLE[block.type],
                             block.type === "code" &&
-                              "overflow-x-auto px-3 py-2 placeholder:text-zinc-600",
+                              "placeholder:text-header-muted/60 overflow-x-auto px-3 py-2",
                             block.type === "table" &&
                               "bg-muted/30 overflow-x-auto rounded-lg border px-3 py-2",
                           )}

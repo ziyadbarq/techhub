@@ -2,7 +2,10 @@
 
 import { useState } from "react";
 
-import { Button, Card, Select, TextInput } from "@/components/design";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { NativeSelect } from "@/components/ui/native-select";
 
 interface Policy {
   id: string;
@@ -57,15 +60,15 @@ export function RejectionPoliciesClient({
 
   return (
     <div className="space-y-4">
-      <Card>
-        <h3 className="text-h5">Add policy</h3>
+      <Card className="p-5">
+        <h3 className="text-base font-semibold">Add policy</h3>
         <div className="mt-3 grid gap-3 md:grid-cols-[2fr_2fr_auto]">
-          <TextInput
+          <Input
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="Policy name"
           />
-          <Select
+          <NativeSelect
             value={mode}
             onChange={(e) => setMode(e.target.value as typeof mode)}
           >
@@ -73,28 +76,21 @@ export function RejectionPoliciesClient({
             <option value="RESUME_FROM_REJECTION_STEP">
               Resume from rejection step
             </option>
-          </Select>
-          <Button
-            onClick={add}
-            disabled={!name || busy}
-            variant="primary"
-            size="md"
-          >
+          </NativeSelect>
+          <Button onClick={add} disabled={!name || busy}>
             {busy ? "Adding…" : "Add"}
           </Button>
         </div>
         {error ? (
-          <p className="text-body-sm mt-3 text-[var(--color-coral-dark)]">
-            {error}
-          </p>
+          <p className="text-destructive mt-3 text-sm">{error}</p>
         ) : null}
       </Card>
 
       <Card className="overflow-hidden p-0">
         <div className="overflow-x-auto">
           <table className="min-w-full text-left">
-            <thead className="border-b border-[var(--color-hairline-soft)] bg-[var(--color-surface-soft)]">
-              <tr className="text-micro-uppercase text-stone">
+            <thead className="border-border bg-muted border-b">
+              <tr className="text-muted-foreground text-xs font-medium uppercase">
                 <th className="px-5 py-3">Name</th>
                 <th className="px-5 py-3">Restart mode</th>
               </tr>
@@ -103,13 +99,13 @@ export function RejectionPoliciesClient({
               {policies.map((p) => (
                 <tr
                   key={p.id}
-                  className="border-b border-[var(--color-hairline-soft)] last:border-0"
+                  className="border-border border-b last:border-0"
                 >
-                  <td className="text-body-sm-medium text-ink px-5 py-3">
+                  <td className="text-foreground px-5 py-3 text-sm font-medium">
                     {p.name}
                   </td>
                   <td className="px-5 py-3">
-                    <Select
+                    <NativeSelect
                       value={p.restartMode}
                       onChange={(e) => update(p.id, e.target.value)}
                       className="max-w-xs"
@@ -118,7 +114,7 @@ export function RejectionPoliciesClient({
                       <option value="RESUME_FROM_REJECTION_STEP">
                         RESUME_FROM_REJECTION_STEP
                       </option>
-                    </Select>
+                    </NativeSelect>
                   </td>
                 </tr>
               ))}
@@ -126,7 +122,7 @@ export function RejectionPoliciesClient({
                 <tr>
                   <td
                     colSpan={2}
-                    className="text-body-md text-stone px-5 py-12 text-center"
+                    className="text-muted-foreground px-5 py-12 text-center text-sm"
                   >
                     No policies yet.
                   </td>

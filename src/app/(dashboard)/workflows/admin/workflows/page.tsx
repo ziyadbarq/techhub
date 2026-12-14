@@ -1,4 +1,6 @@
-import { LinkButton } from "@/components/design";
+import Link from "next/link";
+
+import { Button } from "@/components/ui/button";
 import { listAdminWorkflowDefinitions } from "@/interface-adapters/queries/workflow-admin.query";
 import { FEATURE_FLAGS } from "@/lib/features/feature-flag-keys";
 import { requireFeature } from "@/lib/features/server";
@@ -28,15 +30,15 @@ export default async function AdminWorkflowsListPage() {
     <div className="space-y-6">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-h2 mt-1">Workflows</h1>
-          <p className="text-subtitle text-slate mt-1">
+          <h1 className="mt-1 text-3xl font-bold tracking-tight">Workflows</h1>
+          <p className="text-muted-foreground mt-1 text-base">
             {definitions.length} workflow
             {definitions.length === 1 ? "" : "s"}.
           </p>
         </div>
-        <LinkButton href="/workflows/designer/new" variant="primary">
-          New workflow
-        </LinkButton>
+        <Button asChild>
+          <Link href="/workflows/designer/new">New workflow</Link>
+        </Button>
       </header>
 
       <AdminWorkflowsTable definitions={rows} />

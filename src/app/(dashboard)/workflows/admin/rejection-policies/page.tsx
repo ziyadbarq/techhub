@@ -17,8 +17,10 @@ export default async function RejectionPoliciesPage() {
   return (
     <div className="space-y-6">
       <header className="space-y-1">
-        <h1 className="text-h2">Rejection policies</h1>
-        <p className="text-subtitle text-slate max-w-2xl">
+        <h1 className="text-3xl font-bold tracking-tight">
+          Rejection policies
+        </h1>
+        <p className="text-muted-foreground max-w-2xl text-base">
           What happens when a request is rejected — full restart vs resume from
           the rejection step.
         </p>

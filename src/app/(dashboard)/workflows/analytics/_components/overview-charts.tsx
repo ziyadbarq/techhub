@@ -20,7 +20,7 @@ import {
   YAxis,
 } from "recharts";
 
-import { Card } from "@/components/design";
+import { Card } from "@/components/ui/card";
 import type {
   WorkflowBucketCount,
   WorkflowFormOption,
@@ -142,9 +142,11 @@ export function OverviewChartsGrid({
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-[1.5fr_1fr]">
-        <Card>
-          <h3 className="text-body-md-medium text-ink">Requests over time</h3>
-          <p className="text-caption text-stone mb-3">
+        <Card className="p-5">
+          <h3 className="text-foreground text-sm font-medium">
+            Requests over time
+          </h3>
+          <p className="text-muted-foreground mb-3 text-xs">
             Daily submissions vs. closures
           </p>
           <div className="h-64">
@@ -213,11 +215,11 @@ export function OverviewChartsGrid({
           </div>
         </Card>
 
-        <Card>
-          <h3 className="text-body-md-medium text-ink">
+        <Card className="p-5">
+          <h3 className="text-foreground text-sm font-medium">
             Pending backlog SLA mix
           </h3>
-          <p className="text-caption text-stone mb-3">
+          <p className="text-muted-foreground mb-3 text-xs">
             Business days (Riyadh, Fri/Sat excluded)
           </p>
           <div className="h-48">
@@ -297,9 +299,9 @@ export function OverviewChartsGrid({
       </div>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-        <Card>
-          <h3 className="text-body-md-medium text-ink">By status</h3>
-          <p className="text-caption text-stone mb-3">
+        <Card className="p-5">
+          <h3 className="text-foreground text-sm font-medium">By status</h3>
+          <p className="text-muted-foreground mb-3 text-xs">
             {totalStatus} total request{totalStatus === 1 ? "" : "s"}
           </p>
           <div className="h-56">
@@ -344,13 +346,13 @@ export function OverviewChartsGrid({
           </div>
         </Card>
 
-        <Card>
-          <h3 className="text-body-md-medium text-ink">By outcome</h3>
-          <p className="text-caption text-stone mb-3">
+        <Card className="p-5">
+          <h3 className="text-foreground text-sm font-medium">By outcome</h3>
+          <p className="text-muted-foreground mb-3 text-xs">
             Closed / terminal requests
           </p>
           {outcomeData.length === 0 ? (
-            <div className="text-body-sm text-stone flex h-56 items-center justify-center">
+            <div className="text-muted-foreground flex h-56 items-center justify-center text-sm">
               No terminal requests yet.
             </div>
           ) : (
@@ -394,11 +396,13 @@ export function OverviewChartsGrid({
           )}
         </Card>
 
-        <Card>
-          <h3 className="text-body-md-medium text-ink">Top forms</h3>
-          <p className="text-caption text-stone mb-3">By submission volume</p>
+        <Card className="p-5">
+          <h3 className="text-foreground text-sm font-medium">Top forms</h3>
+          <p className="text-muted-foreground mb-3 text-xs">
+            By submission volume
+          </p>
           {topFormsData.length === 0 ? (
-            <div className="text-body-sm text-stone flex h-56 items-center justify-center">
+            <div className="text-muted-foreground flex h-56 items-center justify-center text-sm">
               No submissions in this period.
             </div>
           ) : (

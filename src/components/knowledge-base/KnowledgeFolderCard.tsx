@@ -42,7 +42,7 @@ function countLabel(documents: number, folders: number): string {
 function PreviewSheet({ document }: { document: FolderPreviewDocument }) {
   const isPdf = document.sourceType === "PDF";
   return (
-    <span className="flex h-full w-full flex-col rounded-md border border-black/5 bg-white p-2 text-left shadow-sm dark:border-white/10 dark:bg-zinc-800">
+    <span className="border-border bg-card flex h-full w-full flex-col rounded-md border p-2 text-left shadow-sm">
       <span className="flex items-center gap-1">
         {isPdf ? (
           <FileText className="size-3 text-red-500" aria-hidden="true" />
@@ -59,13 +59,13 @@ function PreviewSheet({ document }: { document: FolderPreviewDocument }) {
           />
         )}
       </span>
-      <span className="mt-1.5 line-clamp-2 text-[9px] leading-tight font-semibold text-zinc-700 dark:text-zinc-200">
+      <span className="text-foreground mt-1.5 line-clamp-2 text-[9px] leading-tight font-semibold">
         {document.title}
       </span>
       <span className="mt-auto space-y-1" aria-hidden="true">
-        <span className="block h-px w-full bg-zinc-200 dark:bg-zinc-600" />
-        <span className="block h-px w-4/5 bg-zinc-200 dark:bg-zinc-600" />
-        <span className="block h-px w-3/5 bg-zinc-200 dark:bg-zinc-600" />
+        <span className="bg-border block h-px w-full" />
+        <span className="bg-border block h-px w-4/5" />
+        <span className="bg-border block h-px w-3/5" />
       </span>
     </span>
   );
@@ -119,8 +119,8 @@ export function KnowledgeFolderCard({
         >
           <span className="relative mx-auto block h-28 max-w-[200px] [perspective:900px]">
             {/* Back of the folder with its tab */}
-            <span className="absolute inset-x-2 top-3 bottom-0 rounded-lg rounded-tl-none bg-slate-300 dark:bg-slate-600">
-              <span className="absolute -top-3 left-0 h-3.5 w-16 rounded-t-md bg-slate-300 dark:bg-slate-600" />
+            <span className="bg-muted absolute inset-x-2 top-3 bottom-0 rounded-lg rounded-tl-none">
+              <span className="bg-muted absolute -top-3 left-0 h-3.5 w-16 rounded-t-md" />
             </span>
 
             {/* Document previews */}
@@ -150,16 +150,16 @@ export function KnowledgeFolderCard({
 
             {/* Front flap */}
             <motion.span
-              className="absolute inset-x-2 bottom-0 z-10 flex h-[62%] items-end justify-between rounded-lg bg-gradient-to-b from-slate-200 to-slate-300 px-3 pb-2.5 shadow-[0_-1px_0_rgba(255,255,255,.6)_inset] dark:from-slate-500 dark:to-slate-600"
+              className="from-muted/80 to-muted absolute inset-x-2 bottom-0 z-10 flex h-[62%] items-end justify-between rounded-lg bg-gradient-to-b px-3 pb-2.5 shadow-[0_-1px_0_rgba(255,255,255,.6)_inset]"
               style={{ transformOrigin: "bottom center" }}
               initial={false}
               animate={{ rotateX: open ? -32 : 0 }}
               transition={reduceMotion ? { duration: 0 } : SPRING}
             >
-              <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-200">
+              <span className="text-muted-foreground text-[11px] font-semibold">
                 {documentCount === 0 && folderCount === 0 ? "Empty" : ""}
               </span>
-              <span className="rounded-md bg-white/70 px-1.5 py-0.5 text-[11px] font-semibold text-slate-700 tabular-nums dark:bg-black/25 dark:text-slate-100">
+              <span className="bg-card/80 text-foreground rounded-md px-1.5 py-0.5 text-[11px] font-semibold tabular-nums">
                 {documentCount}
               </span>
             </motion.span>

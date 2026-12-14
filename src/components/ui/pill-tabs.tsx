@@ -24,7 +24,6 @@ export function PillTab({ href, active, children }: PillTabProps) {
 }
 
 export function PillTabs({ children }: { children: ReactNode }) {
-  // Segmented control, like TechHub's tab lists.
   return (
     <div className="bg-muted text-muted-foreground inline-flex w-fit flex-wrap items-center gap-1 rounded-lg p-1">
       {children}

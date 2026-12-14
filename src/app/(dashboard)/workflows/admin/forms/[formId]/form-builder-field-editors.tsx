@@ -34,9 +34,9 @@ export function FieldEditor({
   }
 
   return (
-    <div className="text-caption mt-3 space-y-3">
+    <div className="mt-3 space-y-3 text-xs">
       <label className="block">
-        <span className="text-stone">
+        <span className="text-muted-foreground">
           {field.type === "SECTION_HEADER"
             ? "Section title"
             : "Question / label"}
@@ -44,15 +44,15 @@ export function FieldEditor({
         <input
           value={field.label}
           onChange={(e) => onChange({ label: e.target.value })}
-          className="border-hairline-strong bg-canvas text-body-sm text-ink mt-1 w-full rounded-md border px-2 py-1.5"
+          className="border-input bg-card text-foreground mt-1 w-full rounded-md border px-2 py-1.5 text-sm"
         />
       </label>
       <label className="block">
-        <span className="text-stone">Type</span>
+        <span className="text-muted-foreground">Type</span>
         <select
           value={field.type}
           onChange={(e) => onChange({ type: e.target.value })}
-          className="border-hairline-strong bg-canvas text-body-sm text-ink mt-1 w-full rounded-md border px-2 py-1.5"
+          className="border-input bg-card text-foreground mt-1 w-full rounded-md border px-2 py-1.5 text-sm"
         >
           {FIELD_TYPES.map((t) => (
             <option key={t.value} value={t.value}>
@@ -68,12 +68,12 @@ export function FieldEditor({
           onChange={(e) => onChange({ required: e.target.checked })}
           className="custom-checkbox"
         />
-        <span className="text-stone">Required</span>
+        <span className="text-muted-foreground">Required</span>
       </label>
 
       {/* Form-level visibility (PRD §4.5 — distinct from per-step state) */}
-      <div className="border-hairline-soft bg-surface-soft space-y-1.5 rounded-md border p-3">
-        <p className="text-stone">Visibility</p>
+      <div className="border-border bg-muted space-y-1.5 rounded-md border p-3">
+        <p className="text-muted-foreground">Visibility</p>
         {(
           [
             {
@@ -100,8 +100,8 @@ export function FieldEditor({
               key={opt.value}
               className={`flex cursor-pointer items-start gap-2 rounded-md border px-2 py-1.5 transition ${
                 checked
-                  ? "border-brand-yellow-deep bg-yellow-light"
-                  : "border-hairline-soft bg-canvas hover:border-hairline-strong"
+                  ? "border-brand-accent bg-warning/15"
+                  : "border-border bg-card hover:border-input"
               }`}
             >
               <input
@@ -119,8 +119,10 @@ export function FieldEditor({
                 className="mt-1 shrink-0"
               />
               <div className="min-w-0 flex-1">
-                <p className="text-body-sm-medium text-ink">{opt.label}</p>
-                <p className="text-stone text-[11px]">{opt.hint}</p>
+                <p className="text-foreground text-sm font-medium">
+                  {opt.label}
+                </p>
+                <p className="text-muted-foreground text-[11px]">{opt.hint}</p>
               </div>
             </label>
           );
@@ -130,11 +132,11 @@ export function FieldEditor({
       {/* Data source selector for LOOKUP */}
       {field.type === "LOOKUP" && (
         <label className="block">
-          <span className="text-stone">Data source</span>
+          <span className="text-muted-foreground">Data source</span>
           <select
             value={(field.config?.dataSource as string | undefined) ?? "static"}
             onChange={(e) => patchConfig({ dataSource: e.target.value })}
-            className="border-hairline-strong bg-canvas text-body-sm text-ink mt-1 w-full rounded-md border px-2 py-1.5"
+            className="border-input bg-card text-foreground mt-1 w-full rounded-md border px-2 py-1.5 text-sm"
           >
             <option value="static">Static options</option>
             <option value="ACCESS_SERVICES">Access Services catalog</option>
@@ -149,7 +151,7 @@ export function FieldEditor({
         (field.type === "LOOKUP" &&
           (field.config?.dataSource ?? "static") === "static")) && (
         <label className="block">
-          <span className="text-stone">Options (one per line)</span>
+          <span className="text-muted-foreground">Options (one per line)</span>
           <textarea
             value={optionsString}
             onChange={(e) =>
@@ -161,7 +163,7 @@ export function FieldEditor({
               })
             }
             rows={4}
-            className="border-hairline-strong bg-canvas text-body-sm text-ink mt-1 w-full rounded-md border px-2 py-1.5"
+            className="border-input bg-card text-foreground mt-1 w-full rounded-md border px-2 py-1.5 text-sm"
           />
         </label>
       )}
@@ -170,7 +172,7 @@ export function FieldEditor({
       {field.type === "LOOKUP" &&
         (field.config?.dataSource as string | undefined) ===
           "ACCESS_SERVICES" && (
-          <p className="text-body-sm text-stone rounded-md border border-[var(--color-hairline-soft)] bg-[var(--color-surface-soft)] px-3 py-2">
+          <p className="text-muted-foreground border-border bg-muted rounded-md border px-3 py-2 text-sm">
             Options are loaded live from the Access Services catalog. No manual
             options needed.
           </p>
@@ -179,14 +181,14 @@ export function FieldEditor({
       {/* SYSTEM_FIELD: systemField selector */}
       {field.type === "SYSTEM_FIELD" && (
         <label className="block">
-          <span className="text-stone">System field</span>
+          <span className="text-muted-foreground">System field</span>
           <select
             value={
               (field.config?.systemField as string | undefined) ??
               "REQUESTER_NAME"
             }
             onChange={(e) => patchConfig({ systemField: e.target.value })}
-            className="border-hairline-strong bg-canvas text-body-sm text-ink mt-1 w-full rounded-md border px-2 py-1.5"
+            className="border-input bg-card text-foreground mt-1 w-full rounded-md border px-2 py-1.5 text-sm"
           >
             <option value="REQUESTER_NAME">Requester name</option>
             <option value="REQUESTER_EMAIL">Requester email</option>
@@ -194,7 +196,7 @@ export function FieldEditor({
               Requester&apos;s manager name
             </option>
           </select>
-          <p className="text-caption text-stone mt-1">
+          <p className="text-muted-foreground mt-1 text-xs">
             Read-only. Resolved from the requester&apos;s account and never
             stored in field values. If required, it must be available when
             submitting.
@@ -252,17 +254,17 @@ export function FieldKeyEditor({
 }) {
   const [draft, setDraft] = useState(fieldKey);
   return (
-    <details className="group border-hairline-soft border-t pt-3">
-      <summary className="text-stone hover:text-ink cursor-pointer text-xs font-medium select-none">
+    <details className="group border-border border-t pt-3">
+      <summary className="text-muted-foreground hover:text-foreground cursor-pointer text-xs font-medium select-none">
         Advanced
       </summary>
       <label className="mt-2 block">
-        <span className="text-stone">Field key</span>
+        <span className="text-muted-foreground">Field key</span>
         <div className="mt-1 flex gap-2">
           <input
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
-            className="border-hairline-strong bg-canvas text-body-sm text-ink w-full rounded-md border px-2 py-1.5 font-mono"
+            className="border-input bg-card text-foreground w-full rounded-md border px-2 py-1.5 font-mono text-sm"
           />
           <button
             type="button"
@@ -272,12 +274,12 @@ export function FieldKeyEditor({
               setDraft(clean);
               onRename(clean);
             }}
-            className="border-hairline-strong hover:bg-surface rounded-md border px-2.5 text-xs font-medium disabled:opacity-40"
+            className="border-input hover:bg-muted rounded-md border px-2.5 text-xs font-medium disabled:opacity-40"
           >
             Rename
           </button>
         </div>
-        <span className="text-stone mt-1 block">
+        <span className="text-muted-foreground mt-1 block">
           Used by reports, conditions and the approval path. Conditions and
           field visibility update automatically.
         </span>
@@ -303,8 +305,8 @@ export function RequestLinkConfigEditor({
     targetFormId?: string;
   };
   return (
-    <div className="border-hairline-soft bg-surface-soft space-y-2 rounded-md border p-3">
-      <p className="text-stone">Target form</p>
+    <div className="border-border bg-muted space-y-2 rounded-md border p-3">
+      <p className="text-muted-foreground">Target form</p>
       <select
         value={cfg.targetFormName ?? ""}
         onChange={(e) => {
@@ -315,7 +317,7 @@ export function RequestLinkConfigEditor({
             targetFormId: target?.id,
           });
         }}
-        className="border-hairline-strong bg-canvas text-body-sm text-ink w-full rounded-md border px-2 py-1.5"
+        className="border-input bg-card text-foreground w-full rounded-md border px-2 py-1.5 text-sm"
       >
         <option value="">— Select form —</option>
         {siblingForms.map((f) => (
@@ -324,7 +326,7 @@ export function RequestLinkConfigEditor({
           </option>
         ))}
       </select>
-      <p className="text-stone text-[11px]">
+      <p className="text-muted-foreground text-[11px]">
         Picker will list non-final requests on the chosen form. Cancelling the
         chosen target also cancels this request via cascade (PRD §5.3).
       </p>
@@ -358,11 +360,11 @@ export function ScoredMatrixEditor({
   }
 
   return (
-    <div className="border-hairline bg-surface-soft space-y-3 rounded-md border p-3">
-      <p className="text-ink font-semibold">Scored matrix</p>
+    <div className="border-border bg-muted space-y-3 rounded-md border p-3">
+      <p className="text-foreground font-semibold">Scored matrix</p>
 
       <div>
-        <p className="text-stone">Rows (e.g., likelihood)</p>
+        <p className="text-muted-foreground">Rows (e.g., likelihood)</p>
         <ul className="mt-1 space-y-1">
           {rows.map((r, i) => (
             <li key={i} className="flex gap-1">
@@ -374,7 +376,7 @@ export function ScoredMatrixEditor({
                   setRows(next);
                 }}
                 placeholder="key"
-                className="border-hairline-strong bg-canvas text-body-sm text-ink flex-1 rounded-md border px-2 py-1 font-mono"
+                className="border-input bg-card text-foreground flex-1 rounded-md border px-2 py-1 font-mono text-sm"
               />
               <input
                 value={r.label}
@@ -384,7 +386,7 @@ export function ScoredMatrixEditor({
                   setRows(next);
                 }}
                 placeholder="Label"
-                className="border-hairline-strong bg-canvas text-body-sm text-ink flex-1 rounded-md border px-2 py-1"
+                className="border-input bg-card text-foreground flex-1 rounded-md border px-2 py-1 text-sm"
               />
               <input
                 type="number"
@@ -401,12 +403,12 @@ export function ScoredMatrixEditor({
                   setRows(next);
                 }}
                 placeholder="w"
-                className="border-hairline-strong bg-canvas text-body-sm text-ink w-14 rounded-md border px-2 py-1"
+                className="border-input bg-card text-foreground w-14 rounded-md border px-2 py-1 text-sm"
               />
               <button
                 type="button"
                 onClick={() => setRows(rows.filter((_, j) => j !== i))}
-                className="border-hairline text-coral-dark rounded-full border px-2"
+                className="border-border text-destructive rounded-full border px-2"
               >
                 ×
               </button>
@@ -425,14 +427,14 @@ export function ScoredMatrixEditor({
               },
             ])
           }
-          className="border-hairline bg-canvas text-caption-bold text-charcoal hover:bg-surface mt-2 inline-flex rounded-full border px-3 py-1"
+          className="border-border bg-card text-foreground hover:bg-muted mt-2 inline-flex rounded-full border px-3 py-1 text-xs font-semibold"
         >
           + Add row
         </button>
       </div>
 
       <div>
-        <p className="text-stone">Columns (e.g., impact)</p>
+        <p className="text-muted-foreground">Columns (e.g., impact)</p>
         <ul className="mt-1 space-y-1">
           {columns.map((c, i) => (
             <li key={i} className="flex gap-1">
@@ -444,7 +446,7 @@ export function ScoredMatrixEditor({
                   setCols(next);
                 }}
                 placeholder="key"
-                className="border-hairline-strong bg-canvas text-body-sm text-ink flex-1 rounded-md border px-2 py-1 font-mono"
+                className="border-input bg-card text-foreground flex-1 rounded-md border px-2 py-1 font-mono text-sm"
               />
               <input
                 value={c.label}
@@ -454,7 +456,7 @@ export function ScoredMatrixEditor({
                   setCols(next);
                 }}
                 placeholder="Label"
-                className="border-hairline-strong bg-canvas text-body-sm text-ink flex-1 rounded-md border px-2 py-1"
+                className="border-input bg-card text-foreground flex-1 rounded-md border px-2 py-1 text-sm"
               />
               <input
                 type="number"
@@ -471,12 +473,12 @@ export function ScoredMatrixEditor({
                   setCols(next);
                 }}
                 placeholder="w"
-                className="border-hairline-strong bg-canvas text-body-sm text-ink w-14 rounded-md border px-2 py-1"
+                className="border-input bg-card text-foreground w-14 rounded-md border px-2 py-1 text-sm"
               />
               <button
                 type="button"
                 onClick={() => setCols(columns.filter((_, j) => j !== i))}
-                className="border-hairline text-coral-dark rounded-full border px-2"
+                className="border-border text-destructive rounded-full border px-2"
               >
                 ×
               </button>
@@ -495,13 +497,13 @@ export function ScoredMatrixEditor({
               },
             ])
           }
-          className="border-hairline bg-canvas text-caption-bold text-charcoal hover:bg-surface mt-2 inline-flex rounded-full border px-3 py-1"
+          className="border-border bg-card text-foreground hover:bg-muted mt-2 inline-flex rounded-full border px-3 py-1 text-xs font-semibold"
         >
           + Add column
         </button>
       </div>
 
-      <p className="text-caption text-stone">
+      <p className="text-muted-foreground text-xs">
         Score = row.weight × column.weight. Use a Conditional Branch step to
         route on the resulting score (e.g., {'{ field: "<key>.score" }'}).
       </p>
@@ -530,29 +532,29 @@ export function RepeaterEditor({
   const subTypes = ["SHORT_TEXT", "LONG_TEXT", "NUMBER", "DATE", "CHECKBOX"];
 
   return (
-    <div className="border-hairline bg-surface-soft space-y-2 rounded-md border p-3">
-      <p className="text-ink font-semibold">Repeater sub-fields</p>
+    <div className="border-border bg-muted space-y-2 rounded-md border p-3">
+      <p className="text-foreground font-semibold">Repeater sub-fields</p>
       <div className="grid grid-cols-2 gap-2">
         <label className="block">
-          <span className="text-stone">Min rows</span>
+          <span className="text-muted-foreground">Min rows</span>
           <input
             type="number"
             value={cfg.minRows ?? 0}
             onChange={(e) =>
               patchConfig({ minRows: Number(e.target.value) || 0 })
             }
-            className="border-hairline-strong bg-canvas text-body-sm text-ink mt-1 w-full rounded-md border px-2 py-1"
+            className="border-input bg-card text-foreground mt-1 w-full rounded-md border px-2 py-1 text-sm"
           />
         </label>
         <label className="block">
-          <span className="text-stone">Max rows</span>
+          <span className="text-muted-foreground">Max rows</span>
           <input
             type="number"
             value={cfg.maxRows ?? 50}
             onChange={(e) =>
               patchConfig({ maxRows: Number(e.target.value) || 50 })
             }
-            className="border-hairline-strong bg-canvas text-body-sm text-ink mt-1 w-full rounded-md border px-2 py-1"
+            className="border-input bg-card text-foreground mt-1 w-full rounded-md border px-2 py-1 text-sm"
           />
         </label>
       </div>
@@ -568,7 +570,7 @@ export function RepeaterEditor({
                 setSubs(next);
               }}
               placeholder="key"
-              className="border-hairline-strong bg-canvas text-body-sm text-ink flex-1 rounded-md border px-2 py-1 font-mono"
+              className="border-input bg-card text-foreground flex-1 rounded-md border px-2 py-1 font-mono text-sm"
             />
             <input
               value={s.label}
@@ -578,7 +580,7 @@ export function RepeaterEditor({
                 setSubs(next);
               }}
               placeholder="Label"
-              className="border-hairline-strong bg-canvas text-body-sm text-ink flex-1 rounded-md border px-2 py-1"
+              className="border-input bg-card text-foreground flex-1 rounded-md border px-2 py-1 text-sm"
             />
             <select
               value={s.type}
@@ -587,7 +589,7 @@ export function RepeaterEditor({
                 next[i] = { ...s, type: e.target.value };
                 setSubs(next);
               }}
-              className="border-hairline-strong bg-canvas text-caption text-ink rounded-md border px-2 py-1"
+              className="border-input bg-card text-foreground rounded-md border px-2 py-1 text-xs"
             >
               {subTypes.map((t) => (
                 <option key={t} value={t}>
@@ -598,7 +600,7 @@ export function RepeaterEditor({
             <button
               type="button"
               onClick={() => setSubs(subFields.filter((_, j) => j !== i))}
-              className="border-hairline text-coral-dark rounded-full border px-2"
+              className="border-border text-destructive rounded-full border px-2"
             >
               ×
             </button>
@@ -617,7 +619,7 @@ export function RepeaterEditor({
             },
           ])
         }
-        className="border-hairline bg-canvas text-caption-bold text-charcoal hover:bg-surface inline-flex rounded-full border px-3 py-1"
+        className="border-border bg-card text-foreground hover:bg-muted inline-flex rounded-full border px-3 py-1 text-xs font-semibold"
       >
         + Add sub-field
       </button>
@@ -636,11 +638,11 @@ export function ComputedEditor({
     ? JSON.stringify(field.computedFormula, null, 2)
     : "";
   return (
-    <details className="border-hairline bg-surface-soft rounded-md border p-3">
-      <summary className="text-ink cursor-pointer font-semibold">
+    <details className="border-border bg-muted rounded-md border p-3">
+      <summary className="text-foreground cursor-pointer font-semibold">
         Computed formula (JSON)
       </summary>
-      <p className="text-caption text-stone mt-2">
+      <p className="text-muted-foreground mt-2 text-xs">
         Expression DSL —{" "}
         {`{op: "+", left: { field: "a" }, right: { field: "b" }}`}, etc.
       </p>
@@ -658,7 +660,7 @@ export function ComputedEditor({
         }}
         rows={6}
         spellCheck={false}
-        className="border-hairline-strong bg-canvas text-caption text-ink mt-2 w-full rounded-md border px-2 py-1.5 font-mono"
+        className="border-input bg-card text-foreground mt-2 w-full rounded-md border px-2 py-1.5 font-mono text-xs"
         placeholder='{"op": "+", "left": {"field": "a"}, "right": {"field": "b"}}'
       />
     </details>

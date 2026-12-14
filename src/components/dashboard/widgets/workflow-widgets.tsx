@@ -60,7 +60,7 @@ const STATUS: Record<string, { label: string; tone: string }> = {
   },
   CANCELLED: {
     label: "Cancelled",
-    tone: "bg-zinc-100 text-zinc-700 dark:bg-white/10 dark:text-zinc-200",
+    tone: "bg-muted text-muted-foreground",
   },
 };
 

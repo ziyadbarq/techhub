@@ -1,4 +1,5 @@
-import { Card, Skeleton } from "@/components/design";
+import { Card } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
 
 export default function WorkflowAnalyticsLoading() {
   return (
@@ -39,11 +40,11 @@ export default function WorkflowAnalyticsLoading() {
 
       {/* Charts */}
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-[1.5fr_1fr]">
-        <Card className="space-y-3">
+        <Card className="space-y-3 p-5">
           <Skeleton className="h-5 w-40" />
           <Skeleton className="h-60 w-full" />
         </Card>
-        <Card className="space-y-3">
+        <Card className="space-y-3 p-5">
           <Skeleton className="h-5 w-44" />
           <Skeleton className="h-60 w-full" />
         </Card>

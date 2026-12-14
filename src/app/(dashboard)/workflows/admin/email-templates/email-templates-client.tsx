@@ -4,15 +4,13 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { ArrowRight, Eye, Mail, Pencil } from "lucide-react";
 
-import {
-  Badge,
-  Button,
-  Card,
-  confirm,
-  FieldLabel,
-  TextArea,
-  TextInput,
-} from "@/components/design";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { confirm } from "@/components/ui/confirm-dialog";
+import { FieldLabel } from "@/components/ui/field-label";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 
 import {
   EMAIL_TEMPLATE_SAMPLE_VALUES,
@@ -157,10 +155,10 @@ export function EmailTemplatesClient({ initial }: { initial: Template[] }) {
 
   return (
     <div className="grid gap-4 lg:grid-cols-[300px_1fr]">
-      <Card className="lg:sticky lg:top-20 lg:max-h-[calc(100vh-7rem)] lg:self-start lg:overflow-y-auto">
+      <Card className="p-5 lg:sticky lg:top-20 lg:max-h-[calc(100vh-7rem)] lg:self-start lg:overflow-y-auto">
         <div className="flex items-center justify-between gap-2">
-          <h3 className="text-h5">Templates</h3>
-          <span className="text-caption text-stone">{list.length}</span>
+          <h3 className="text-base font-semibold">Templates</h3>
+          <span className="text-muted-foreground text-xs">{list.length}</span>
         </div>
         <ul className="mt-3 space-y-1">
           {list.map((t) => (
@@ -169,63 +167,63 @@ export function EmailTemplatesClient({ initial }: { initial: Template[] }) {
               className={
                 "flex items-center justify-between gap-2 rounded-md border px-3 py-2 transition " +
                 (editing?.id === t.id
-                  ? "border-[var(--color-brand-blue)] bg-[var(--color-surface-featured)]"
-                  : "border-[var(--color-hairline)] bg-[var(--color-canvas)] hover:border-[var(--color-hairline-strong)] hover:bg-[var(--color-surface-soft)]")
+                  ? "border-info bg-info/10"
+                  : "border-border bg-card hover:border-input hover:bg-muted")
               }
             >
               <button
                 onClick={() => startEdit(t)}
                 className="min-w-0 flex-1 truncate text-left"
               >
-                <span className="text-caption-bold text-ink block truncate font-mono">
+                <span className="text-foreground block truncate font-mono text-xs font-semibold">
                   {t.key}
                 </span>
-                <span className="text-caption text-stone block truncate">
+                <span className="text-muted-foreground block truncate text-xs">
                   {t.subject}
                 </span>
               </button>
               <button
                 onClick={() => remove(t.id)}
                 aria-label={`Delete ${t.key}`}
-                className="text-caption text-stone inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full hover:bg-[var(--color-brand-red)] hover:text-[var(--color-coral-dark)]"
+                className="text-muted-foreground hover:bg-destructive/15 hover:text-destructive inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs"
               >
                 ×
               </button>
             </li>
           ))}
           {list.length === 0 ? (
-            <li className="text-body-sm text-stone">No templates yet.</li>
+            <li className="text-muted-foreground text-sm">No templates yet.</li>
           ) : null}
         </ul>
         <div className="mt-3">
-          <Button onClick={startNew} variant="secondary" size="sm">
+          <Button onClick={startNew} variant="outline" size="sm">
             + New template
           </Button>
         </div>
       </Card>
 
-      <Card size="feature">
+      <Card className="p-6">
         <div className="flex items-start justify-between gap-3">
           <div>
-            <h3 className="text-h5">
+            <h3 className="text-base font-semibold">
               {editing ? `Edit "${editing.key}"` : "New template"}
             </h3>
-            <p className="text-caption text-stone mt-1">
+            <p className="text-muted-foreground mt-1 text-xs">
               Use{" "}
-              <code className="rounded bg-[var(--color-surface-soft)] px-1 font-mono">{`{{variable}}`}</code>{" "}
+              <code className="bg-muted rounded px-1 font-mono">{`{{variable}}`}</code>{" "}
               placeholders — they&apos;ll be replaced at send time.
             </p>
           </div>
 
-          <div className="inline-flex items-center rounded-full border border-[var(--color-hairline)] bg-[var(--color-surface-soft)] p-0.5">
+          <div className="border-border bg-muted inline-flex items-center rounded-full border p-0.5">
             <button
               type="button"
               onClick={() => setView("edit")}
               className={
-                "text-caption-bold inline-flex items-center gap-1.5 rounded-full px-3 py-1 transition " +
+                "inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition " +
                 (view === "edit"
-                  ? "bg-[var(--color-canvas)] text-[var(--color-ink)] shadow-[var(--shadow-1)]"
-                  : "text-stone hover:text-[var(--color-ink)]")
+                  ? "bg-card text-foreground shadow-xs"
+                  : "text-muted-foreground hover:text-foreground")
               }
             >
               <Pencil className="h-3.5 w-3.5" /> Edit
@@ -234,10 +232,10 @@ export function EmailTemplatesClient({ initial }: { initial: Template[] }) {
               type="button"
               onClick={() => setView("preview")}
               className={
-                "text-caption-bold inline-flex items-center gap-1.5 rounded-full px-3 py-1 transition " +
+                "inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition " +
                 (view === "preview"
-                  ? "bg-[var(--color-canvas)] text-[var(--color-ink)] shadow-[var(--shadow-1)]"
-                  : "text-stone hover:text-[var(--color-ink)]")
+                  ? "bg-card text-foreground shadow-xs"
+                  : "text-muted-foreground hover:text-foreground")
               }
             >
               <Eye className="h-3.5 w-3.5" /> Preview
@@ -255,7 +253,7 @@ export function EmailTemplatesClient({ initial }: { initial: Template[] }) {
                 >
                   Key
                 </FieldLabel>
-                <TextInput
+                <Input
                   value={draft.key}
                   onChange={(e) => setDraft({ ...draft, key: e.target.value })}
                   placeholder="e.g., request.closed"
@@ -266,7 +264,7 @@ export function EmailTemplatesClient({ initial }: { initial: Template[] }) {
 
             <div className="space-y-2">
               <FieldLabel required>Subject</FieldLabel>
-              <TextInput
+              <Input
                 value={draft.subject}
                 onChange={(e) =>
                   setDraft({ ...draft, subject: e.target.value })
@@ -278,26 +276,26 @@ export function EmailTemplatesClient({ initial }: { initial: Template[] }) {
             <div className="space-y-2">
               <div className="flex items-end justify-between gap-2">
                 <FieldLabel required>HTML body</FieldLabel>
-                <span className="text-caption text-stone">
+                <span className="text-muted-foreground text-xs">
                   Click a variable to insert →
                 </span>
               </div>
 
-              <div className="flex flex-wrap gap-1.5 rounded-lg border border-[var(--color-hairline-soft)] bg-[var(--color-surface-soft)] p-2">
+              <div className="border-border bg-muted flex flex-wrap gap-1.5 rounded-lg border p-2">
                 {INSERTABLE_VARIABLES.map((v) => (
                   <button
                     key={v.key}
                     type="button"
                     onClick={() => insertVariable(v.key)}
                     title={v.description}
-                    className="text-charcoal inline-flex items-center gap-1 rounded-full border border-[var(--color-hairline)] bg-[var(--color-canvas)] px-2.5 py-1 font-mono text-[11px] transition hover:border-[var(--color-brand-yellow-deep)] hover:bg-[var(--color-yellow-light)] hover:text-[var(--color-yellow-dark)]"
+                    className="text-foreground border-border bg-card hover:border-brand-accent hover:bg-warning/15 hover:text-warning inline-flex items-center gap-1 rounded-full border px-2.5 py-1 font-mono text-[11px] transition"
                   >
                     {`{{${v.key}}}`}
                   </button>
                 ))}
               </div>
 
-              <TextArea
+              <Textarea
                 value={draft.bodyHtml}
                 onChange={(e) =>
                   setDraft({ ...draft, bodyHtml: e.target.value })
@@ -312,7 +310,7 @@ export function EmailTemplatesClient({ initial }: { initial: Template[] }) {
               <FieldLabel helper="Optional plain-text fallback.">
                 Plain text body
               </FieldLabel>
-              <TextArea
+              <Textarea
                 value={draft.bodyText}
                 onChange={(e) =>
                   setDraft({ ...draft, bodyText: e.target.value })
@@ -321,11 +319,7 @@ export function EmailTemplatesClient({ initial }: { initial: Template[] }) {
               />
             </div>
 
-            {error ? (
-              <p className="text-body-sm text-[var(--color-coral-dark)]">
-                {error}
-              </p>
-            ) : null}
+            {error ? <p className="text-destructive text-sm">{error}</p> : null}
 
             <div className="flex items-center gap-2">
               <Button
@@ -336,7 +330,6 @@ export function EmailTemplatesClient({ initial }: { initial: Template[] }) {
                   !draft.bodyHtml ||
                   (!editing && !draft.key)
                 }
-                variant="primary"
               >
                 {busy ? "Saving…" : editing ? "Save changes" : "Create"}
               </Button>
@@ -351,31 +344,35 @@ export function EmailTemplatesClient({ initial }: { initial: Template[] }) {
           </div>
         ) : (
           <div className="mt-4 space-y-3">
-            <div className="rounded-2xl border border-[var(--color-hairline)] bg-[var(--color-surface-soft)] p-4">
-              <div className="text-caption text-stone flex items-center gap-2">
+            <div className="border-border bg-muted rounded-2xl border p-4">
+              <div className="text-muted-foreground flex items-center gap-2 text-xs">
                 <Mail className="h-3.5 w-3.5" />
-                <span className="text-micro-uppercase">Inbox preview</span>
-                <Badge tone="neutral" className="ml-auto">
+                <span className="text-xs font-medium uppercase">
+                  Inbox preview
+                </span>
+                <Badge variant="outline" className="ml-auto">
                   Sample data
                 </Badge>
               </div>
 
-              <div className="mt-3 rounded-xl border border-[var(--color-hairline-soft)] bg-[var(--color-canvas)] shadow-[var(--shadow-1)]">
-                <div className="border-b border-[var(--color-hairline-soft)] px-4 py-3">
-                  <div className="text-caption text-stone flex items-center gap-2">
-                    <span className="text-micro-uppercase">From</span>
-                    <span className="text-charcoal">
+              <div className="border-border bg-card mt-3 rounded-xl border shadow-xs">
+                <div className="border-border border-b px-4 py-3">
+                  <div className="text-muted-foreground flex items-center gap-2 text-xs">
+                    <span className="text-xs font-medium uppercase">From</span>
+                    <span className="text-foreground">
                       TechHub Workflows &lt;notifications@techhub.barq.com&gt;
                     </span>
                   </div>
-                  <div className="text-caption text-stone mt-1 flex items-center gap-2">
-                    <span className="text-micro-uppercase">To</span>
-                    <span className="text-charcoal">
+                  <div className="text-muted-foreground mt-1 flex items-center gap-2 text-xs">
+                    <span className="text-xs font-medium uppercase">To</span>
+                    <span className="text-foreground">
                       {EMAIL_TEMPLATE_SAMPLE_VALUES.requester_name} &lt;
                       {EMAIL_TEMPLATE_SAMPLE_VALUES.requester_email}&gt;
                     </span>
                   </div>
-                  <h4 className="text-h5 text-ink mt-2">{previewSubject}</h4>
+                  <h4 className="text-foreground mt-2 text-base font-semibold">
+                    {previewSubject}
+                  </h4>
                 </div>
 
                 <iframe
@@ -386,7 +383,7 @@ export function EmailTemplatesClient({ initial }: { initial: Template[] }) {
                 />
               </div>
 
-              <p className="text-caption text-stone mt-3">
+              <p className="text-muted-foreground mt-3 text-xs">
                 <ArrowRight className="mr-1 inline-block h-3 w-3" />
                 Variables are replaced with the sample values above. Real sends
                 will use the actual request data.
@@ -394,11 +391,11 @@ export function EmailTemplatesClient({ initial }: { initial: Template[] }) {
             </div>
 
             {draft.bodyText ? (
-              <details className="rounded-xl border border-[var(--color-hairline-soft)] bg-[var(--color-canvas)] p-4">
-                <summary className="text-body-sm-medium text-charcoal cursor-pointer">
+              <details className="border-border bg-card rounded-xl border p-4">
+                <summary className="text-foreground cursor-pointer text-sm font-medium">
                   Plain-text fallback
                 </summary>
-                <pre className="text-caption text-charcoal mt-3 font-mono whitespace-pre-wrap">
+                <pre className="text-foreground mt-3 font-mono text-xs whitespace-pre-wrap">
                   {substituteVariables(draft.bodyText)}
                 </pre>
               </details>

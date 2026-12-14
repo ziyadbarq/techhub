@@ -156,7 +156,7 @@ export function getQueueMeta(queueName: string) {
       label: queueName,
       description: "Background processing queue.",
       accent:
-        "from-slate-500/10 via-background to-transparent dark:from-slate-500/5",
+        "from-muted-foreground/10 via-background to-transparent dark:from-muted-foreground/5",
     }
   );
 }
