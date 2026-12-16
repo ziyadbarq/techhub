@@ -19,7 +19,7 @@ export const dynamic = "force-dynamic";
  * to its uploader.
  */
 export async function GET(
-  _request: NextRequest,
+  request: NextRequest,
   context: { params: Promise<{ id: string }> },
 ) {
   await requireFeature(FEATURE_FLAGS.WORKFLOW_ENGINE);
@@ -51,7 +51,11 @@ export async function GET(
     );
     return NextResponse.json({ error: "FILE_UNAVAILABLE" }, { status: 404 });
   }
+  const forceDownload = request.nextUrl.searchParams.get("download") === "1";
   return new NextResponse(new Uint8Array(bytes), {
-    headers: attachmentHeaders({ ...attachment, byteSize: bytes.byteLength }),
+    headers: attachmentHeaders(
+      { ...attachment, byteSize: bytes.byteLength },
+      { forceDownload },
+    ),
   });
 }

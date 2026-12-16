@@ -7,6 +7,7 @@ import { Card } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
 import { useDateFormat } from "@/contexts/user-preferences-context";
 import { UserQuickCard } from "./user-quick-card";
+import { WorkflowAttachmentList } from "./workflow-attachment-list";
 
 interface User {
   id: string;
@@ -34,12 +35,6 @@ interface AttachmentRow extends AttachmentRef {
   fieldKey: string | null;
   commentId: string | null;
   createdAt: string;
-}
-
-function formatBytes(n: number): string {
-  if (n < 1024) return `${n} B`;
-  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
-  return `${(n / 1024 / 1024).toFixed(1)} MB`;
 }
 
 export function CommentThread({ requestId }: { requestId: string }) {
@@ -174,42 +169,6 @@ export function CommentThread({ requestId }: { requestId: string }) {
         ) : null}
       </div>
 
-      {/* Attachments list (request-level: not tied to a specific comment) */}
-      {attachments.filter((a) => !a.commentId).length > 0 ? (
-        <div className="mt-6">
-          <p className="text-muted-foreground text-xs font-medium uppercase">
-            Files on this request
-          </p>
-          <ul className="mt-2 space-y-1">
-            {attachments
-              .filter((a) => !a.commentId)
-              .map((a) => (
-                <li
-                  key={a.id}
-                  className="border-border bg-muted flex items-center justify-between rounded-md border px-3 py-2"
-                >
-                  <a
-                    href={`/api/workflow/attachments/${a.id}`}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="text-info text-sm font-medium hover:underline"
-                  >
-                    {a.filename}
-                  </a>
-                  <span className="text-muted-foreground text-xs">
-                    {formatBytes(a.byteSize)} ·{" "}
-                    <UserQuickCard
-                      userId={a.uploadedBy.id}
-                      name={a.uploadedBy.name || a.uploadedBy.email}
-                    />{" "}
-                    · {formatDateTime(a.createdAt)}
-                  </span>
-                </li>
-              ))}
-          </ul>
-        </div>
-      ) : null}
-
       {/* Comment thread */}
       <div className="mt-6 space-y-4">
         {comments === null ? (
@@ -237,23 +196,16 @@ export function CommentThread({ requestId }: { requestId: string }) {
                 {c.body}
               </p>
               {c.attachments.length > 0 ? (
-                <ul className="mt-3 space-y-1">
-                  {c.attachments.map((a) => (
-                    <li key={a.id} className="text-xs">
-                      <a
-                        href={`/api/workflow/attachments/${a.id}`}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="text-info hover:underline"
-                      >
-                        {a.filename}
-                      </a>{" "}
-                      <span className="text-muted-foreground">
-                        ({formatBytes(a.byteSize)})
-                      </span>
-                    </li>
-                  ))}
-                </ul>
+                <div className="mt-3">
+                  <WorkflowAttachmentList
+                    files={c.attachments.map((a) => ({
+                      id: a.id,
+                      name: a.filename,
+                      contentType: a.contentType,
+                      byteSize: a.byteSize,
+                    }))}
+                  />
+                </div>
               ) : null}
             </div>
           ))

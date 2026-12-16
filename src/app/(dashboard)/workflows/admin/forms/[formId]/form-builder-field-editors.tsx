@@ -364,54 +364,62 @@ export function ScoredMatrixEditor({
       <p className="text-foreground font-semibold">Scored matrix</p>
 
       <div>
-        <p className="text-muted-foreground">Rows (e.g., likelihood)</p>
-        <ul className="mt-1 space-y-1">
+        <p className="text-muted-foreground text-xs">Rows (e.g., likelihood)</p>
+        <ul className="mt-1.5 space-y-2">
           {rows.map((r, i) => (
-            <li key={i} className="flex gap-1">
-              <input
-                value={r.key}
-                onChange={(e) => {
-                  const next = [...rows];
-                  next[i] = { ...r, key: e.target.value };
-                  setRows(next);
-                }}
-                placeholder="key"
-                className="border-input bg-card text-foreground flex-1 rounded-md border px-2 py-1 font-mono text-sm"
-              />
-              <input
-                value={r.label}
-                onChange={(e) => {
-                  const next = [...rows];
-                  next[i] = { ...r, label: e.target.value };
-                  setRows(next);
-                }}
-                placeholder="Label"
-                className="border-input bg-card text-foreground flex-1 rounded-md border px-2 py-1 text-sm"
-              />
-              <input
-                type="number"
-                value={r.weight ?? ""}
-                onChange={(e) => {
-                  const next = [...rows];
-                  next[i] = {
-                    ...r,
-                    weight:
-                      e.target.value === ""
-                        ? undefined
-                        : Number(e.target.value),
-                  };
-                  setRows(next);
-                }}
-                placeholder="w"
-                className="border-input bg-card text-foreground w-14 rounded-md border px-2 py-1 text-sm"
-              />
-              <button
-                type="button"
-                onClick={() => setRows(rows.filter((_, j) => j !== i))}
-                className="border-border text-destructive rounded-full border px-2"
-              >
-                ×
-              </button>
+            <li
+              key={i}
+              className="border-border bg-card/60 space-y-1.5 rounded-md border p-2"
+            >
+              <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+                <input
+                  value={r.key}
+                  onChange={(e) => {
+                    const next = [...rows];
+                    next[i] = { ...r, key: e.target.value };
+                    setRows(next);
+                  }}
+                  placeholder="key"
+                  className="border-input bg-card text-foreground min-w-0 w-full rounded-md border px-2 py-1 font-mono text-xs"
+                />
+                <input
+                  value={r.label}
+                  onChange={(e) => {
+                    const next = [...rows];
+                    next[i] = { ...r, label: e.target.value };
+                    setRows(next);
+                  }}
+                  placeholder="Label"
+                  className="border-input bg-card text-foreground min-w-0 w-full rounded-md border px-2 py-1 text-xs"
+                />
+              </div>
+              <div className="flex items-center gap-1.5">
+                <input
+                  type="number"
+                  value={r.weight ?? ""}
+                  onChange={(e) => {
+                    const next = [...rows];
+                    next[i] = {
+                      ...r,
+                      weight:
+                        e.target.value === ""
+                          ? undefined
+                          : Number(e.target.value),
+                    };
+                    setRows(next);
+                  }}
+                  placeholder="Weight"
+                  className="border-input bg-card text-foreground min-w-0 flex-1 rounded-md border px-2 py-1 text-xs"
+                />
+                <button
+                  type="button"
+                  aria-label="Remove row"
+                  onClick={() => setRows(rows.filter((_, j) => j !== i))}
+                  className="border-border text-destructive hover:bg-destructive/10 flex h-7 w-7 shrink-0 items-center justify-center rounded-md border text-sm"
+                >
+                  ×
+                </button>
+              </div>
             </li>
           ))}
         </ul>
@@ -434,54 +442,62 @@ export function ScoredMatrixEditor({
       </div>
 
       <div>
-        <p className="text-muted-foreground">Columns (e.g., impact)</p>
-        <ul className="mt-1 space-y-1">
+        <p className="text-muted-foreground text-xs">Columns (e.g., impact)</p>
+        <ul className="mt-1.5 space-y-2">
           {columns.map((c, i) => (
-            <li key={i} className="flex gap-1">
-              <input
-                value={c.key}
-                onChange={(e) => {
-                  const next = [...columns];
-                  next[i] = { ...c, key: e.target.value };
-                  setCols(next);
-                }}
-                placeholder="key"
-                className="border-input bg-card text-foreground flex-1 rounded-md border px-2 py-1 font-mono text-sm"
-              />
-              <input
-                value={c.label}
-                onChange={(e) => {
-                  const next = [...columns];
-                  next[i] = { ...c, label: e.target.value };
-                  setCols(next);
-                }}
-                placeholder="Label"
-                className="border-input bg-card text-foreground flex-1 rounded-md border px-2 py-1 text-sm"
-              />
-              <input
-                type="number"
-                value={c.weight ?? ""}
-                onChange={(e) => {
-                  const next = [...columns];
-                  next[i] = {
-                    ...c,
-                    weight:
-                      e.target.value === ""
-                        ? undefined
-                        : Number(e.target.value),
-                  };
-                  setCols(next);
-                }}
-                placeholder="w"
-                className="border-input bg-card text-foreground w-14 rounded-md border px-2 py-1 text-sm"
-              />
-              <button
-                type="button"
-                onClick={() => setCols(columns.filter((_, j) => j !== i))}
-                className="border-border text-destructive rounded-full border px-2"
-              >
-                ×
-              </button>
+            <li
+              key={i}
+              className="border-border bg-card/60 space-y-1.5 rounded-md border p-2"
+            >
+              <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+                <input
+                  value={c.key}
+                  onChange={(e) => {
+                    const next = [...columns];
+                    next[i] = { ...c, key: e.target.value };
+                    setCols(next);
+                  }}
+                  placeholder="key"
+                  className="border-input bg-card text-foreground min-w-0 w-full rounded-md border px-2 py-1 font-mono text-xs"
+                />
+                <input
+                  value={c.label}
+                  onChange={(e) => {
+                    const next = [...columns];
+                    next[i] = { ...c, label: e.target.value };
+                    setCols(next);
+                  }}
+                  placeholder="Label"
+                  className="border-input bg-card text-foreground min-w-0 w-full rounded-md border px-2 py-1 text-xs"
+                />
+              </div>
+              <div className="flex items-center gap-1.5">
+                <input
+                  type="number"
+                  value={c.weight ?? ""}
+                  onChange={(e) => {
+                    const next = [...columns];
+                    next[i] = {
+                      ...c,
+                      weight:
+                        e.target.value === ""
+                          ? undefined
+                          : Number(e.target.value),
+                    };
+                    setCols(next);
+                  }}
+                  placeholder="Weight"
+                  className="border-input bg-card text-foreground min-w-0 flex-1 rounded-md border px-2 py-1 text-xs"
+                />
+                <button
+                  type="button"
+                  aria-label="Remove column"
+                  onClick={() => setCols(columns.filter((_, j) => j !== i))}
+                  className="border-border text-destructive hover:bg-destructive/10 flex h-7 w-7 shrink-0 items-center justify-center rounded-md border text-sm"
+                >
+                  ×
+                </button>
+              </div>
             </li>
           ))}
         </ul>
@@ -534,9 +550,9 @@ export function RepeaterEditor({
   return (
     <div className="border-border bg-muted space-y-2 rounded-md border p-3">
       <p className="text-foreground font-semibold">Repeater sub-fields</p>
-      <div className="grid grid-cols-2 gap-2">
-        <label className="block">
-          <span className="text-muted-foreground">Min rows</span>
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+        <label className="block min-w-0">
+          <span className="text-muted-foreground text-xs">Min rows</span>
           <input
             type="number"
             value={cfg.minRows ?? 0}
@@ -546,8 +562,8 @@ export function RepeaterEditor({
             className="border-input bg-card text-foreground mt-1 w-full rounded-md border px-2 py-1 text-sm"
           />
         </label>
-        <label className="block">
-          <span className="text-muted-foreground">Max rows</span>
+        <label className="block min-w-0">
+          <span className="text-muted-foreground text-xs">Max rows</span>
           <input
             type="number"
             value={cfg.maxRows ?? 50}
@@ -559,51 +575,59 @@ export function RepeaterEditor({
         </label>
       </div>
 
-      <ul className="space-y-1">
+      <ul className="space-y-2">
         {subFields.map((s, i) => (
-          <li key={i} className="flex gap-1">
-            <input
-              value={s.key}
-              onChange={(e) => {
-                const next = [...subFields];
-                next[i] = { ...s, key: e.target.value };
-                setSubs(next);
-              }}
-              placeholder="key"
-              className="border-input bg-card text-foreground flex-1 rounded-md border px-2 py-1 font-mono text-sm"
-            />
-            <input
-              value={s.label}
-              onChange={(e) => {
-                const next = [...subFields];
-                next[i] = { ...s, label: e.target.value };
-                setSubs(next);
-              }}
-              placeholder="Label"
-              className="border-input bg-card text-foreground flex-1 rounded-md border px-2 py-1 text-sm"
-            />
-            <select
-              value={s.type}
-              onChange={(e) => {
-                const next = [...subFields];
-                next[i] = { ...s, type: e.target.value };
-                setSubs(next);
-              }}
-              className="border-input bg-card text-foreground rounded-md border px-2 py-1 text-xs"
-            >
-              {subTypes.map((t) => (
-                <option key={t} value={t}>
-                  {t}
-                </option>
-              ))}
-            </select>
-            <button
-              type="button"
-              onClick={() => setSubs(subFields.filter((_, j) => j !== i))}
-              className="border-border text-destructive rounded-full border px-2"
-            >
-              ×
-            </button>
+          <li
+            key={i}
+            className="border-border bg-card/60 space-y-1.5 rounded-md border p-2"
+          >
+            <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+              <input
+                value={s.key}
+                onChange={(e) => {
+                  const next = [...subFields];
+                  next[i] = { ...s, key: e.target.value };
+                  setSubs(next);
+                }}
+                placeholder="key"
+                className="border-input bg-card text-foreground min-w-0 w-full rounded-md border px-2 py-1 font-mono text-xs"
+              />
+              <input
+                value={s.label}
+                onChange={(e) => {
+                  const next = [...subFields];
+                  next[i] = { ...s, label: e.target.value };
+                  setSubs(next);
+                }}
+                placeholder="Label"
+                className="border-input bg-card text-foreground min-w-0 w-full rounded-md border px-2 py-1 text-xs"
+              />
+            </div>
+            <div className="flex items-center gap-1.5">
+              <select
+                value={s.type}
+                onChange={(e) => {
+                  const next = [...subFields];
+                  next[i] = { ...s, type: e.target.value };
+                  setSubs(next);
+                }}
+                className="border-input bg-card text-foreground min-w-0 flex-1 rounded-md border px-2 py-1 text-xs"
+              >
+                {subTypes.map((t) => (
+                  <option key={t} value={t}>
+                    {t}
+                  </option>
+                ))}
+              </select>
+              <button
+                type="button"
+                aria-label="Remove sub-field"
+                onClick={() => setSubs(subFields.filter((_, j) => j !== i))}
+                className="border-border text-destructive hover:bg-destructive/10 flex h-7 w-7 shrink-0 items-center justify-center rounded-md border text-sm"
+              >
+                ×
+              </button>
+            </div>
           </li>
         ))}
       </ul>

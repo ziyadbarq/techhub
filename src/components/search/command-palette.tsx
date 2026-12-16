@@ -296,13 +296,19 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
   const navigationResults = React.useMemo(() => {
     if (!lowerQuery || selectedEntityFilter) return [];
 
-    return visibleNavItems
-      .filter((item) => {
-        const haystack =
-          `${item.title} ${item.description ?? ""} ${item.href}`.toLowerCase();
-        return haystack.includes(lowerQuery);
-      })
-      .slice(0, 6);
+    const seen = new Set<string>();
+    const matches: typeof visibleNavItems = [];
+    for (const item of visibleNavItems) {
+      if (seen.has(item.href)) continue;
+      const haystack =
+        `${item.title} ${item.description ?? ""} ${item.href}`.toLowerCase();
+      if (haystack.includes(lowerQuery)) {
+        seen.add(item.href);
+        matches.push(item);
+        if (matches.length >= 6) break;
+      }
+    }
+    return matches;
   }, [lowerQuery, visibleNavItems, selectedEntityFilter]);
 
   // Reset on close and cancel any in-flight response application

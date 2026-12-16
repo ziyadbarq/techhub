@@ -10,6 +10,7 @@
 
 import { Download, ExternalLink } from "lucide-react";
 
+import { ProtectedPdfViewer } from "@/components/knowledge-base/ProtectedPdfViewer";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -23,7 +24,10 @@ import type { AttachmentDTO } from "@/interface-adapters/presenters/attachment.p
 export type PreviewableAttachment = Pick<
   AttachmentDTO,
   "id" | "fileName" | "isPDF" | "isImage" | "formattedFileSize"
->;
+> & {
+  previewUrl?: string;
+  downloadUrl?: string;
+};
 
 export function canPreviewAttachment(attachment: PreviewableAttachment) {
   return attachment.isPDF || attachment.isImage;
@@ -43,7 +47,10 @@ export function AttachmentPreviewDialog({
   onOpenChange,
 }: AttachmentPreviewDialogProps) {
   const previewUrl = attachment
-    ? `/api/attachments/${attachment.id}/preview`
+    ? (attachment.previewUrl ?? `/api/attachments/${attachment.id}/preview`)
+    : "";
+  const downloadUrl = attachment
+    ? (attachment.downloadUrl ?? attachmentDownloadUrl(attachment.id))
     : "";
 
   return (
@@ -67,7 +74,7 @@ export function AttachmentPreviewDialog({
                 </a>
               </Button>
               <Button asChild size="sm" className="gap-2">
-                <a href={attachmentDownloadUrl(attachment.id)}>
+                <a href={downloadUrl}>
                   <Download className="h-4 w-4" />
                   Download
                 </a>
@@ -78,12 +85,13 @@ export function AttachmentPreviewDialog({
 
         <div className="bg-muted min-h-0 flex-1 overflow-hidden rounded-md border">
           {attachment?.isPDF ? (
-            <iframe
-              key={attachment.id}
-              src={previewUrl}
-              title={attachment.fileName}
-              className="h-full w-full"
-            />
+            <div className="h-full overflow-y-auto p-4">
+              <ProtectedPdfViewer
+                key={attachment.id}
+                src={previewUrl}
+                isProtected={false}
+              />
+            </div>
           ) : attachment?.isImage ? (
             <div className="flex h-full items-center justify-center overflow-auto p-4">
               {/* eslint-disable-next-line @next/next/no-img-element */}

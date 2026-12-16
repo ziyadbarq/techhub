@@ -669,6 +669,7 @@ export async function getRequestDetailRecords(requestId: string) {
     serviceSnapshots,
     decisions,
     roles,
+    attachments,
   ] = await Promise.all([
     prisma.stepInstance.findMany({
       where: { requestId },
@@ -719,6 +720,7 @@ export async function getRequestDetailRecords(requestId: string) {
     prisma.role.findMany({
       select: { id: true, name: true, displayName: true },
     }),
+    listRequestAttachments(requestId),
   ]);
 
   return {
@@ -730,6 +732,7 @@ export async function getRequestDetailRecords(requestId: string) {
     serviceSnapshots,
     decisions,
     roles,
+    attachments,
   };
 }
 

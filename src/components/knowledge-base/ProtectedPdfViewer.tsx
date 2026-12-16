@@ -30,7 +30,13 @@ type LoadState =
  * This keeps the policy inside TechHub for normal use. It can't stop a
  * screenshot, or someone determined pulling the file out of the browser.
  */
-export function ProtectedPdfViewer({ src }: { src: string }) {
+export function ProtectedPdfViewer({
+  src,
+  isProtected = true,
+}: {
+  src: string;
+  isProtected?: boolean;
+}) {
   const [state, setState] = useState<LoadState>({ status: "loading" });
 
   useEffect(() => {
@@ -91,8 +97,9 @@ export function ProtectedPdfViewer({ src }: { src: string }) {
     };
   }, [src]);
 
-  // Ctrl/Cmd+P and +S would print or save the page; neither is wanted here.
+  // Ctrl/Cmd+P and +S would print or save the page; neither is wanted in protected mode.
   useEffect(() => {
+    if (!isProtected) return;
     function onKey(event: KeyboardEvent) {
       if (!(event.ctrlKey || event.metaKey)) return;
       const key = event.key.toLowerCase();
@@ -103,20 +110,27 @@ export function ProtectedPdfViewer({ src }: { src: string }) {
     }
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, []);
+  }, [isProtected]);
 
   return (
     <div>
       <div
-        className="select-none print:hidden"
-        onContextMenu={(event) => event.preventDefault()}
-        onDragStart={(event) => event.preventDefault()}
-        onCopy={(event) => event.preventDefault()}
+        className={isProtected ? "select-none print:hidden" : undefined}
+        onContextMenu={
+          isProtected ? (event) => event.preventDefault() : undefined
+        }
+        onDragStart={
+          isProtected ? (event) => event.preventDefault() : undefined
+        }
+        onCopy={isProtected ? (event) => event.preventDefault() : undefined}
       >
-        <p className="text-muted-foreground mb-4 flex items-center gap-1.5 text-xs">
-          <ShieldCheck className="h-3.5 w-3.5" />
-          View-only document. Copying, downloading and printing are turned off.
-        </p>
+        {isProtected ? (
+          <p className="text-muted-foreground mb-4 flex items-center gap-1.5 text-xs">
+            <ShieldCheck className="h-3.5 w-3.5" />
+            View-only document. Copying, downloading and printing are turned
+            off.
+          </p>
+        ) : null}
         {state.status === "loading" ? (
           <div className="text-muted-foreground flex items-center justify-center gap-2 py-24 text-sm">
             <Loader2 className="h-4 w-4 animate-spin" /> Opening document…

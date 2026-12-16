@@ -25,14 +25,18 @@ const INLINE_TYPES = new Set([
   "text/plain",
 ]);
 
-export function attachmentHeaders(attachment: {
-  filename: string;
-  contentType: string;
-  byteSize: number;
-}): HeadersInit {
-  const disposition = INLINE_TYPES.has(attachment.contentType)
-    ? "inline"
-    : "attachment";
+export function attachmentHeaders(
+  attachment: {
+    filename: string;
+    contentType: string;
+    byteSize: number;
+  },
+  options?: { forceDownload?: boolean },
+): HeadersInit {
+  const disposition =
+    !options?.forceDownload && INLINE_TYPES.has(attachment.contentType)
+      ? "inline"
+      : "attachment";
   const ascii = attachment.filename
     .replace(/[^\x20-\x7e]/g, "_")
     .replace(/["\\]/g, "_");
@@ -41,8 +45,9 @@ export function attachmentHeaders(attachment: {
     "Content-Disposition": `${disposition}; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(attachment.filename)}`,
     "Content-Length": String(attachment.byteSize),
     "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "SAMEORIGIN",
     "Content-Security-Policy":
-      "sandbox; default-src 'none'; img-src 'self'; style-src 'unsafe-inline'",
+      "default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; frame-ancestors 'self'",
     "Cache-Control": "private, no-store",
   };
 }

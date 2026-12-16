@@ -7,6 +7,12 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { CommentThread } from "@/components/workflows/comment-thread";
+import { SmartText } from "@/components/workflows/smart-text";
+import { TagPillList } from "@/components/workflows/tag-pill-list";
+import {
+  WorkflowAttachmentList,
+  type WorkflowAttachmentItem,
+} from "@/components/workflows/workflow-attachment-list";
 import {
   UserQuickCard,
   UserQuickList,
@@ -99,7 +105,10 @@ export default async function RequestDetailPage({
     serviceSnapshots,
     decisions,
     roles,
+    attachments,
   } = await getRequestDetailRecords(req.id);
+
+  const attachmentById = new Map(attachments.map((att) => [att.id, att]));
 
   const fieldValues: Record<string, unknown> = {};
   for (const row of fieldValuesRows) {
@@ -284,11 +293,17 @@ export default async function RequestDetailPage({
         f.type === "LONG_TEXT" ||
         f.type === "FILE" ||
         f.type === "REPEATER" ||
-        (typeof value === "string" && value.length > 60);
+        (typeof value === "string" && value.length > 60) ||
+        (Array.isArray(value) && value.length > 4);
       let node: ReactNode;
       if (serviceName) node = serviceName;
       else if (people) node = <UserQuickList users={people} max={10} />;
-      else if (f.type === "FILE") node = <FileList value={value} />;
+      else if (f.type === "FILE")
+        node = (
+          <WorkflowAttachmentList
+            files={resolveFileItems(value, attachmentById)}
+          />
+        );
       else if (linkInfo)
         node = (
           <span className="inline-flex flex-wrap items-center gap-2">
@@ -302,18 +317,12 @@ export default async function RequestDetailPage({
         Array.isArray(value) &&
         value.every((v) => typeof v === "string")
       )
-        node = (
-          <span className="flex flex-wrap gap-1.5">
-            {value.map((v) => (
-              <span
-                key={v}
-                className="border-border bg-muted text-foreground rounded-full border px-2.5 py-0.5 text-xs"
-              >
-                {v}
-              </span>
-            ))}
-          </span>
-        );
+        node = <TagPillList items={value} />;
+      else if (
+        typeof value === "string" &&
+        (f.type === "LONG_TEXT" || value.length > 80 || value.includes("\n"))
+      )
+        node = <SmartText text={value} />;
       else node = renderFieldValue(value, f);
       return {
         field: f,
@@ -371,7 +380,7 @@ export default async function RequestDetailPage({
           </h1>
           <p className="text-muted-foreground mt-1 text-sm">
             {req.submittedAt
-              ? `Submitted ${format(new Date(req.submittedAt), "EEE, d MMM yyyy 'at' HH:mm")}`
+              ? `Submitted ${format(new Date(req.submittedAt), "EEE, d MMM yyyy 'at' h:mm a")}`
               : "Not submitted yet"}
             {activeName && !isTerminal ? (
               <>
@@ -616,29 +625,28 @@ function initials(name: string): string {
   ).toUpperCase();
 }
 
-/** A FILE field's attachments as download links (the route checks access). */
-function FileList({ value }: { value: unknown }) {
-  const files = (Array.isArray(value) ? value : []).filter(
-    (item): item is { id: string; name?: string } =>
-      !!item && typeof item === "object" && typeof item.id === "string",
-  );
-  if (files.length === 0) return <>—</>;
-  return (
-    <ul className="space-y-1">
-      {files.map((file) => (
-        <li key={file.id}>
-          <a
-            href={`/api/workflow/attachments/${file.id}`}
-            target="_blank"
-            rel="noreferrer"
-            className="text-info hover:underline"
-          >
-            {file.name || "Attachment"}
-          </a>
-        </li>
-      ))}
-    </ul>
-  );
+/** Resolves a FILE field's value into enriched attachment items using DB metadata. */
+function resolveFileItems(
+  value: unknown,
+  attachmentById: Map<
+    string,
+    { id: string; filename: string; contentType: string; byteSize: number }
+  >,
+): WorkflowAttachmentItem[] {
+  return (Array.isArray(value) ? value : [])
+    .filter(
+      (item): item is { id: string; name?: string; size?: number } =>
+        !!item && typeof item === "object" && typeof item.id === "string",
+    )
+    .map((file) => {
+      const meta = attachmentById.get(file.id);
+      return {
+        id: file.id,
+        name: meta?.filename || file.name || "Attachment",
+        contentType: meta?.contentType ?? null,
+        byteSize: meta?.byteSize ?? (typeof file.size === "number" ? file.size : null),
+      };
+    });
 }
 
 function renderFieldValue(v: unknown, field?: { type: string }): string {
@@ -651,7 +659,7 @@ function renderFieldValue(v: unknown, field?: { type: string }): string {
     const d = new Date(v);
     return Number.isNaN(d.getTime())
       ? v.replace("T", " ")
-      : format(d, "EEE, d MMM yyyy 'at' HH:mm");
+      : format(d, "EEE, d MMM yyyy 'at' h:mm a");
   }
   if (typeof v === "boolean") return v ? "Yes" : "No";
   if (Array.isArray(v)) return v.length === 0 ? "—" : v.join(", ");
