@@ -4,6 +4,18 @@ This repository now uses CI-calculated semantic versions for deployed builds.
 
 The goal is to avoid noisy `package.json` version churn on every feature branch while still producing meaningful release versions on the health page and in image tags.
 
+## Branching & Release Flow
+
+All changes follow a structured BRF/BPP-to-production workflow:
+
+1. **BRF / BPP**: Work is scoped to a BRF/BPP (or Epic if the change is too big).
+2. **Development Branch**: Create a development branch based on the BPP or Epic.
+3. **MR to `deploy`**: When a branch is complete, open a Merge Request (MR) into the `deploy` branch.
+4. **AR & Release Tag**: Once all changes are ready for deployment, create an AR referencing a code tag from the `deploy` branch plus the image ID from the deployed pipeline.
+5. **Merge to `prod`**: Once deployed to production, merge `deploy` into `prod`.
+
+This guarantees traceability across what is live in production (`prod`), what is staged for deployment (`deploy`), and which BPP/Epic each branch implements.
+
 ## Summary
 
 - Developers and AI agents do not bump `package.json` for normal feature work.

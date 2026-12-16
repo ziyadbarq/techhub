@@ -315,6 +315,16 @@ Keep messages concise with relevant context.
 
 ## Git Workflow
 
+**Branching & Release Workflow**:
+
+1. **BRF / BPP**: Every change starts from a BRF/BPP (or Epic if the change is too big).
+2. **Development**: Create a branch based on the BPP or Epic.
+3. **Merge to `deploy`**: Each completed branch opens a Merge Request (MR) to the `deploy` branch.
+4. **Release / AR**: Once all changes are ready for deployment, create an AR with a code tag from the `deploy` branch + the image ID from the deployed pipeline.
+5. **Production Promotion**: Once deployed to production, merge the `deploy` branch into `prod`.
+
+This ensures clear visibility into what is deployed in production (`prod`), what is queued for deployment (`deploy`), and which BPP/Epic each development branch is based on. See [VERSIONING_AND_RELEASES.md](docs/guides/VERSIONING_AND_RELEASES.md).
+
 **Dual Remote Setup**: Repository uses two remotes for backup and CI/CD
 
 - `github` → GitHub (https://github.com/azzuwayed/techhub.git) - Backup repository
